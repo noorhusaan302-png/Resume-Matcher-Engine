@@ -1,4 +1,4 @@
-# gpt2-engine
+# GPT-2-Engine
 
 A GPT-2 (124M) inference engine written from scratch in C++ and CUDA. No PyTorch,
 no BLAS, no ML libraries at run time. It loads the original weights, tokenizes
