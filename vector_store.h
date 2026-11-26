@@ -1,0 +1,40 @@
+// vector_store.h - where job-requirement vectors live, and how to find the nearest ones.
+//
+// Two interchangeable backends behind one interface:
+//   BruteStore   built in. Compares the query with every stored vector. Exact,
+//                zero setup, and fast enough for thousands of vectors.
+//   QdrantStore  talks to a Qdrant server over its REST API. Qdrant builds an
+//                index (HNSW) so search stays fast at millions of vectors.
+#pragma once
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+struct StoredPoint {
+    uint64_t id;               // unique per chunk
+    std::string job_id;        // which job the chunk belongs to
+    std::vector<float> vec;    // unit-length embedding
+};
+
+struct SearchHit {
+    uint64_t id;
+    std::string job_id;
+    float score;               // cosine similarity, higher is closer
+};
+
+class VectorStore {
+  public:
+    virtual ~VectorStore() {}
+    virtual const char *name() const = 0;
+    virtual bool upsert(const std::vector<StoredPoint> &points, std::string &err) = 0;
+    virtual bool remove_job(const std::string &job_id, std::string &err) = 0;
+    virtual bool search(const std::vector<float> &query, int k, std::vector<SearchHit> &hits, std::string &err) = 0;
+};
+
+std::unique_ptr<VectorStore> make_brute_store();
+
+// url like http://127.0.0.1:6333 . Creates the collection if it does not exist.
+// Returns nullptr and sets err if the server cannot be reached or refuses.
+std::unique_ptr<VectorStore> make_qdrant_store(const std::string &url, const std::string &collection,
+                                               int dim, std::string &err);

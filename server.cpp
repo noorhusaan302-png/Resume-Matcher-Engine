@@ -1,15 +1,21 @@
 // server.cpp - HTTP server written on raw POSIX sockets, no libraries.
 //
-//   GET  /                  the demo page (demo.html)
-//   POST /v1/completions    same request and response shape as OpenAI's completions API
-//   GET  /v1/models         lists the one model
-//   GET  /stats             request and token counters
-//   GET  /health            "ok"
+//   GET    /                  the page (demo.html)
+//   POST   /v1/completions    GPT-2 text, same request and response shape as OpenAI's completions API
+//   POST   /v1/embeddings     MiniLM embeddings, same shape as OpenAI's embeddings API
+//   GET    /v1/jobs           the saved job posts
+//   POST   /v1/jobs           add a job post {title, company, url, text}
+//   DELETE /v1/jobs/{id}      remove one
+//   POST   /v1/match          {resume, top_k, threshold} -> jobs ranked by fit
+//   GET    /v1/models         lists the loaded models
+//   GET    /stats             request, token and cache counters
+//   GET    /health            "ok"
 //
-// One thread per connection. There is only one engine (one KV cache), so a
+// One thread per connection. There is only one GPT-2 engine (one KV cache), so a
 // mutex lets one request generate at a time; the others wait their turn.
 #include "server.h"
 #include "generate.h"
+#include "json.h"
 #include <arpa/inet.h>
 #include <atomic>
 #include <cctype>
@@ -31,7 +37,10 @@
 
 // Limits. A public server has to assume every request is hostile.
 static const size_t MAX_HEADER = 16 * 1024;     // bytes of HTTP headers
-static const size_t MAX_BODY = 64 * 1024;       // bytes of JSON
+static const size_t MAX_BODY = 64 * 1024;       // bytes of JSON for a completion
+static const size_t MAX_BODY_MATCH = 256 * 1024; // resumes and job posts are longer
+static const int MAX_EMBED_INPUTS = 64;         // texts per /v1/embeddings request
+static const int MAX_TOP_K = 50;                // jobs returned by /v1/match
 static const int MAX_NEW_TOKENS = 512;          // per request
 static const int MAX_CONNECTIONS = 32;          // open at once
 static const int IO_TIMEOUT_S = 10;             // a silent client is dropped after this
@@ -40,18 +49,22 @@ static const double READ_DEADLINE_S = 20;       // the whole request must arrive
 namespace {
 
 struct Server {
-    Engine &engine;
-    const Tokenizer &tok;
-    const Model &model;
+    Engine *engine;                              // GPT-2. Null if its files are not there.
+    const Tokenizer *tok;
+    const Model *model;
+    Matcher *matcher;                            // the resume matcher. Null if MiniLM is not there.
+    EmbedCache *cache;
     ServerOptions opt;
     std::string demo_page;
     std::mutex engine_lock;                      // one generation at a time
+    std::mutex embed_lock;                       // one embedding job at a time (each already uses every core)
     std::atomic<int> open_connections{0};
     std::atomic<long> n_requests{0}, n_completions{0}, n_tokens{0}, next_id{1};
+    std::atomic<long> n_matches{0}, n_embeddings{0};
     double started = 0;
 
-    Server(Engine &e, const Tokenizer &t, const Model &m, const ServerOptions &o)
-        : engine(e), tok(t), model(m), opt(o) {}
+    Server(Engine *e, const Tokenizer *t, const Model *m, Matcher *mt, EmbedCache *c, const ServerOptions &o)
+        : engine(e), tok(t), model(m), matcher(mt), cache(c), opt(o) {}
 };
 
 double now_s() {
@@ -88,6 +101,7 @@ const char *status_text(int code) {
         case 405: return "Method Not Allowed";
         case 411: return "Length Required";
         case 413: return "Payload Too Large";
+        case 500: return "Internal Server Error";
         case 431: return "Request Header Fields Too Large";
         case 503: return "Service Unavailable";
         default:  return "Error";
@@ -141,24 +155,6 @@ std::string take_valid_utf8(std::string &pending, bool flush) {
     }
     pending.erase(0, i);
     return out;
-}
-
-// Put a string inside JSON quotes safely.
-std::string json_string(const std::string &s) {
-    std::string o = "\"";
-    for (unsigned char c : s) {
-        switch (c) {
-            case '"':  o += "\\\""; break;
-            case '\\': o += "\\\\"; break;
-            case '\n': o += "\\n"; break;
-            case '\r': o += "\\r"; break;
-            case '\t': o += "\\t"; break;
-            default:
-                if (c < 0x20) { char b[8]; snprintf(b, sizeof(b), "\\u%04x", c); o += b; }
-                else o += (char)c;
-        }
-    }
-    return o + "\"";
 }
 
 std::string error_json(const std::string &msg) {
@@ -334,8 +330,8 @@ void handle_completion(Server &sv, int fd, const std::string &body) {
     std::string err;
     if (!parse_request(body, req, err)) { send_response(fd, 400, "application/json", error_json(err)); return; }
 
-    std::vector<int> prompt = sv.tok.encode(req.prompt);
-    int max_pos = sv.model.cfg.max_pos;
+    std::vector<int> prompt = sv.tok->encode(req.prompt);
+    int max_pos = sv.model->cfg.max_pos;
     if (prompt.empty() || (int)prompt.size() >= max_pos) {
         send_response(fd, 400, "application/json",
                       error_json("prompt is too long: the limit is " + std::to_string(max_pos - 1) + " tokens"));
@@ -366,8 +362,8 @@ void handle_completion(Server &sv, int fd, const std::string &body) {
     std::string pending, text;
     bool alive = true, hit_eos = false;
     double t0 = now_s();
-    std::vector<int> out = generate(sv.engine, prompt, sv.model.cfg.vocab, max_pos, o, [&](int t) {
-        pending += sv.tok.decode(t);
+    std::vector<int> out = generate(*sv.engine, prompt, sv.model->cfg.vocab, max_pos, o, [&](int t) {
+        pending += sv.tok->decode(t);
         std::string piece = take_valid_utf8(pending, false);
         if (req.stream) {
             if (!piece.empty())
@@ -404,6 +400,260 @@ void handle_completion(Server &sv, int fd, const std::string &body) {
     } else {
         send_response(fd, 200, "application/json",
                       head + json_string(text + tail) + ",\"finish_reason\":" + finish + "}]" + extra);
+    }
+}
+
+// ---------------------------------------------------------------- embeddings and the matcher
+
+bool starts_with(const std::string &s, const char *p) { return s.compare(0, strlen(p), p) == 0; }
+
+void send_json(int fd, int code, const std::string &body) { send_response(fd, code, "application/json", body); }
+void send_error(int fd, int code, const std::string &msg) { send_json(fd, code, error_json(msg)); }
+
+std::string json_list(const std::vector<std::string> &v) {
+    std::string o = "[";
+    for (size_t i = 0; i < v.size(); i++) o += (i ? "," : "") + json_string(v[i]);
+    return o + "]";
+}
+
+// Every request body here is one JSON object.
+bool parse_object(int fd, const std::string &body, Json &j) {
+    std::string err;
+    if (!json_parse(body, j, err, 16)) { send_error(fd, 400, "bad JSON: " + err); return false; }
+    if (!j.is_object()) { send_error(fd, 400, "body must be a JSON object"); return false; }
+    return true;
+}
+
+// Text from the outside must be valid UTF-8 before it is stored or echoed back.
+std::string clean_utf8(std::string s) { return take_valid_utf8(s, true); }
+
+void handle_embeddings(Server &sv, int fd, const std::string &body) {
+    Json j;
+    if (!parse_object(fd, body, j)) return;
+    std::vector<std::string> texts;
+    const Json &in = j["input"];
+    if (in.is_string()) texts.push_back(in.s);
+    else if (in.is_array()) {
+        for (const Json &e : in.a) {
+            if (!e.is_string()) { send_error(fd, 400, "input must be a string or a list of strings"); return; }
+            texts.push_back(e.s);
+        }
+    } else { send_error(fd, 400, "input is required: a string or a list of strings"); return; }
+    if (texts.empty() || (int)texts.size() > MAX_EMBED_INPUTS) {
+        send_error(fd, 400, "input must hold 1 to " + std::to_string(MAX_EMBED_INPUTS) + " texts");
+        return;
+    }
+    for (std::string &t : texts) {
+        t = clean_utf8(t);
+        if (t.empty()) { send_error(fd, 400, "input texts must not be empty"); return; }
+    }
+
+    long tokens = 0;
+    std::vector<std::vector<float>> vecs;
+    {
+        std::lock_guard<std::mutex> g(sv.embed_lock);
+        vecs = sv.matcher->embed_all(texts, nullptr, nullptr, &tokens);
+    }
+    sv.n_embeddings += (long)texts.size();
+
+    std::string out = "{\"object\":\"list\",\"model\":\"all-MiniLM-L6-v2\",\"data\":[";
+    for (size_t i = 0; i < vecs.size(); i++) {
+        out += (i ? "," : "");
+        out += "{\"object\":\"embedding\",\"index\":" + std::to_string(i) + ",\"embedding\":" + json_floats(vecs[i]) + "}";
+    }
+    out += "],\"usage\":{\"prompt_tokens\":" + std::to_string(tokens) + ",\"total_tokens\":" + std::to_string(tokens) + "}}";
+    send_json(fd, 200, out);
+}
+
+// One job as JSON. `full` adds every line the post was cut into.
+std::string job_json(const Job &job, bool full) {
+    std::vector<std::string> skills = find_skills(job.text);
+    std::string o = "{\"id\":" + json_string(job.id) + ",\"title\":" + json_string(job.title) + ",\"company\":" +
+                    json_string(job.company) + ",\"url\":" + json_string(job.url) + ",\"requirements\":" +
+                    std::to_string(job.n_scored) + ",\"skills\":" + json_list(skills);
+    if (full) {
+        o += ",\"lines\":[";
+        bool first = true;
+        for (const JobChunk &c : job.chunks) {
+            o += first ? "" : ",";
+            first = false;
+            o += "{\"text\":" + json_string(c.text) + ",\"kind\":\"" + kind_name(c.kind) + "\"}";
+        }
+        o += "]";
+    }
+    return o + "}";
+}
+
+void handle_jobs_list(Server &sv, int fd) {
+    std::string o = "{\"object\":\"list\",\"data\":[";
+    bool first = true;
+    for (const std::shared_ptr<const Job> &j : sv.matcher->jobs()) {
+        o += first ? "" : ",";
+        first = false;
+        o += job_json(*j, false);
+    }
+    send_json(fd, 200, o + "]}");
+}
+
+void handle_job_add(Server &sv, int fd, const std::string &body) {
+    Json j;
+    if (!parse_object(fd, body, j)) return;
+    auto text_of = [&](const char *key, std::string &out) {
+        const Json &v = j[key];
+        if (v.is_null()) return true;
+        if (!v.is_string()) return false;
+        out = clean_utf8(v.s);
+        return true;
+    };
+    std::string title, company, url, text;
+    if (!text_of("title", title) || !text_of("company", company) || !text_of("url", url) || !text_of("text", text)) {
+        send_error(fd, 400, "title, company, url and text must be strings");
+        return;
+    }
+    // Only web links are stored: the page shows this as a clickable link.
+    if (!url.empty() && !starts_with(url, "http://") && !starts_with(url, "https://")) {
+        send_error(fd, 400, "url must start with http:// or https://");
+        return;
+    }
+    Job job;
+    std::string err;
+    bool ok;
+    {
+        std::lock_guard<std::mutex> g(sv.embed_lock);
+        ok = sv.matcher->add_job(title, company, url, text, job, err);
+    }
+    if (!ok) { send_error(fd, 400, err); return; }
+    printf("job added   %s  (%d requirement lines)\n", job.id.c_str(), job.n_scored);
+    fflush(stdout);
+    send_json(fd, 200, job_json(job, true));
+}
+
+void handle_job_delete(Server &sv, int fd, const std::string &id) {
+    bool valid = !id.empty() && id.size() <= 32;
+    for (char c : id) if (!isxdigit((unsigned char)c)) valid = false;
+    if (!valid || !sv.matcher->remove_job(id)) { send_error(fd, 404, "no such job"); return; }
+    send_json(fd, 200, "{\"id\":" + json_string(id) + ",\"deleted\":true}");
+}
+
+void handle_match(Server &sv, int fd, const std::string &body) {
+    Json j;
+    if (!parse_object(fd, body, j)) return;
+    if (!j["resume"].is_string()) { send_error(fd, 400, "resume is required (the resume as plain text)"); return; }
+    std::string resume = clean_utf8(j["resume"].s);
+    if (resume.size() > Matcher::MAX_RESUME_TEXT) {
+        send_error(fd, 400, "resume is too long (limit " + std::to_string(Matcher::MAX_RESUME_TEXT) + " characters)");
+        return;
+    }
+    double top_k = 10, threshold = 0.5;
+    if (!j["top_k"].is_null()) {
+        if (!j["top_k"].is_number()) { send_error(fd, 400, "top_k must be a number"); return; }
+        top_k = j["top_k"].n;
+    }
+    if (!j["threshold"].is_null()) {
+        if (!j["threshold"].is_number()) { send_error(fd, 400, "threshold must be a number"); return; }
+        threshold = j["threshold"].n;
+    }
+    if (!(top_k >= 1 && top_k <= MAX_TOP_K)) { send_error(fd, 400, "top_k must be between 1 and " + std::to_string(MAX_TOP_K)); return; }
+    if (!(threshold >= 0 && threshold <= 1)) { send_error(fd, 400, "threshold must be between 0 and 1"); return; }
+
+    MatchResult r;
+    {
+        std::lock_guard<std::mutex> g(sv.embed_lock);
+        r = sv.matcher->match(resume, (int)top_k, (float)threshold);
+    }
+    sv.n_matches++;
+    printf("match       %d resume lines  %d of %d jobs scored  cache %zu hit / %zu miss  %.2f s\n", r.resume_lines,
+           r.jobs_considered, r.jobs_total, r.cache_hits, r.cache_misses, r.seconds);
+    fflush(stdout);
+
+    std::string o = "{\"object\":\"match\",\"jobs\":[";
+    for (size_t i = 0; i < r.jobs.size(); i++) {
+        const JobMatch &m = r.jobs[i];
+        o += (i ? "," : "");
+        o += "{\"id\":" + json_string(m.id) + ",\"title\":" + json_string(m.title) + ",\"company\":" +
+             json_string(m.company) + ",\"url\":" + json_string(m.url) + ",\"fit\":" + json_number(m.fit, 4) +
+             ",\"matched\":" + std::to_string(m.matched) + ",\"total\":" + std::to_string(m.total) +
+             ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" + json_list(m.skills_missing) +
+             ",\"requirements\":[";
+        for (size_t k = 0; k < m.reqs.size(); k++) {
+            const ReqMatch &q = m.reqs[k];
+            o += (k ? "," : "");
+            o += "{\"text\":" + json_string(q.requirement) + ",\"kind\":" + json_string(q.kind) + ",\"score\":" +
+                 json_number(q.score, 4) + ",\"meaning\":" + json_number(q.semantic, 4) + ",\"matched\":" +
+                 (q.matched ? "true" : "false") + ",\"resume_line\":" + json_string(q.resume_line) +
+                 ",\"skills_have\":" + json_list(q.skills_have) + ",\"skills_missing\":" + json_list(q.skills_missing) + "}";
+        }
+        o += "]}";
+    }
+    o += "],\"resume_lines\":" + std::to_string(r.resume_lines) + ",\"jobs_total\":" + std::to_string(r.jobs_total) +
+         ",\"jobs_scored\":" + std::to_string(r.jobs_considered) + ",\"threshold\":" + json_number(threshold, 3) +
+         ",\"cache\":{\"hits\":" + std::to_string(r.cache_hits) + ",\"misses\":" + std::to_string(r.cache_misses) +
+         "},\"seconds\":" + json_number(r.seconds, 4) + ",\"vector_store\":" + json_string(r.store);
+    if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);
+    send_json(fd, 200, o + "}");
+}
+
+std::string stats_json(Server &sv) {
+    char b[600];
+    snprintf(b, sizeof(b),
+             "{\"backend\":\"%s\",\"uptime_seconds\":%.0f,\"requests\":%ld,\"gpt2\":%s,\"matcher\":%s,"
+             "\"completions\":%ld,\"tokens_generated\":%ld,\"max_new_tokens\":%d,\"context_tokens\":%d",
+             sv.opt.backend.c_str(), now_s() - sv.started, sv.n_requests.load(), sv.engine ? "true" : "false",
+             sv.matcher ? "true" : "false", sv.n_completions.load(), sv.n_tokens.load(), MAX_NEW_TOKENS,
+             sv.model ? sv.model->cfg.max_pos : 0);
+    std::string o = b;
+    if (sv.matcher) {
+        EmbedCache::Stats c = sv.cache->stats();
+        snprintf(b, sizeof(b),
+                 ",\"matches\":%ld,\"texts_embedded\":%ld,\"jobs\":%zu,\"vector_store\":\"%s\",\"embed_backend\":\"%s\","
+                 "\"embedding_cache\":{\"entries\":%zu,\"capacity\":%zu,\"hits\":%zu,\"misses\":%zu,\"loaded_from_disk\":%zu}",
+                 sv.n_matches.load(), sv.n_embeddings.load(), sv.matcher->jobs().size(), sv.opt.vector_store.c_str(), sv.opt.embed_backend.c_str(),
+                 c.entries, c.capacity, c.hits, c.misses, c.loaded_from_disk);
+        o += b;
+    }
+    return o + "}";
+}
+
+// Decide what a request is asking for.
+void route(Server &sv, int fd, const std::string &method, const std::string &path, const std::string &body) {
+    bool get = method == "GET", post = method == "POST";
+    const char *no_gpt2 = "GPT-2 is not loaded on this server (run export.py, then restart)";
+    const char *no_minilm = "the embedding model is not loaded on this server (run export_minilm.py, then restart)";
+
+    if (path == "/v1/completions") {
+        if (!post) send_error(fd, 405, "use POST");
+        else if (!sv.engine) send_error(fd, 503, no_gpt2);
+        else handle_completion(sv, fd, body);
+    } else if (path == "/v1/embeddings" || path == "/v1/match") {
+        if (!post) send_error(fd, 405, "use POST");
+        else if (!sv.matcher) send_error(fd, 503, no_minilm);
+        else if (path == "/v1/match") handle_match(sv, fd, body);
+        else handle_embeddings(sv, fd, body);
+    } else if (path == "/v1/jobs") {
+        if (!get && !post) send_error(fd, 405, "use GET or POST");
+        else if (!sv.matcher) send_error(fd, 503, no_minilm);
+        else if (get) handle_jobs_list(sv, fd);
+        else handle_job_add(sv, fd, body);
+    } else if (starts_with(path, "/v1/jobs/")) {
+        if (method != "DELETE") send_error(fd, 405, "use DELETE");
+        else if (!sv.matcher) send_error(fd, 503, no_minilm);
+        else handle_job_delete(sv, fd, path.substr(9));
+    } else if (!get) {
+        send_error(fd, 405, "use GET");
+    } else if (path == "/" || path == "/index.html") {
+        send_response(fd, 200, "text/html; charset=utf-8", sv.demo_page);
+    } else if (path == "/health") {
+        send_response(fd, 200, "text/plain", "ok\n");
+    } else if (path == "/v1/models") {
+        std::string o = "{\"object\":\"list\",\"data\":[";
+        if (sv.engine) o += "{\"id\":\"gpt2\",\"object\":\"model\",\"owned_by\":\"openai-community\"}";
+        if (sv.engine && sv.matcher) o += ",";
+        if (sv.matcher) o += "{\"id\":\"all-MiniLM-L6-v2\",\"object\":\"model\",\"owned_by\":\"sentence-transformers\"}";
+        send_json(fd, 200, o + "]}");
+    } else if (path == "/stats") {
+        send_json(fd, 200, stats_json(sv));
+    } else {
+        send_error(fd, 404, "not found");
     }
 }
 
@@ -450,7 +700,8 @@ int read_request(int fd, std::string &method, std::string &path, std::string &bo
     body = buf.substr(header_end + 4);
     if (method == "POST") {
         if (chunked || content_length < 0) return 411;
-        if ((size_t)content_length > MAX_BODY) return 413;
+        bool big = path == "/v1/match" || path == "/v1/jobs" || path == "/v1/embeddings";
+        if ((size_t)content_length > (big ? MAX_BODY_MATCH : MAX_BODY)) return 413;
         while (body.size() < (size_t)content_length) {
             ssize_t n = recv(fd, tmp, sizeof(tmp), 0);
             if (n <= 0 || now_s() > deadline) return -1;
@@ -482,30 +733,7 @@ void handle_connection(Server &sv, int fd) {
         ssize_t n;
         while (swallowed < 1024 * 1024 && (n = recv(fd, sink, sizeof(sink), 0)) > 0) swallowed += (size_t)n;
     } else if (rc == 0) {
-        if (path == "/v1/completions") {
-            if (method == "POST") handle_completion(sv, fd, body);
-            else send_response(fd, 405, "application/json", error_json("use POST"));
-        } else if (method != "GET") {
-            send_response(fd, 405, "application/json", error_json("use GET"));
-        } else if (path == "/" || path == "/index.html") {
-            send_response(fd, 200, "text/html; charset=utf-8", sv.demo_page);
-        } else if (path == "/health") {
-            send_response(fd, 200, "text/plain", "ok\n");
-        } else if (path == "/v1/models") {
-            send_response(fd, 200, "application/json",
-                          "{\"object\":\"list\",\"data\":[{\"id\":\"gpt2\",\"object\":\"model\","
-                          "\"owned_by\":\"openai-community\"}]}");
-        } else if (path == "/stats") {
-            char b[320];
-            snprintf(b, sizeof(b),
-                     "{\"backend\":\"%s\",\"uptime_seconds\":%.0f,\"requests\":%ld,\"completions\":%ld,"
-                     "\"tokens_generated\":%ld,\"max_new_tokens\":%d,\"context_tokens\":%d}",
-                     sv.opt.backend.c_str(), now_s() - sv.started, sv.n_requests.load(),
-                     sv.n_completions.load(), sv.n_tokens.load(), MAX_NEW_TOKENS, sv.model.cfg.max_pos);
-            send_response(fd, 200, "application/json", b);
-        } else {
-            send_response(fd, 404, "application/json", error_json("not found"));
-        }
+        route(sv, fd, method, path, body);
     }
     close(fd);
     sv.open_connections--;
@@ -513,8 +741,9 @@ void handle_connection(Server &sv, int fd) {
 
 }  // namespace
 
-int run_server(Engine &e, const Tokenizer &tok, const Model &m, const ServerOptions &o) {
-    Server sv(e, tok, m, o);
+int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher, EmbedCache *cache,
+               const ServerOptions &o) {
+    Server sv(e, tok, m, matcher, cache, o);
     sv.started = now_s();
 
     std::ifstream page("demo.html", std::ios::binary);
@@ -539,8 +768,10 @@ int run_server(Engine &e, const Tokenizer &tok, const Model &m, const ServerOpti
     if (bind(listener, (sockaddr *)&addr, sizeof(addr)) < 0) { perror("bind"); return 1; }
     if (listen(listener, 64) < 0) { perror("listen"); return 1; }
 
-    printf("gpt2-engine server (%s) on http://%s:%d   Ctrl-C to stop\n", o.backend.c_str(),
-           o.host.c_str(), o.port);
+    printf("gpt2-engine server on http://%s:%d   Ctrl-C to stop\n", o.host.c_str(), o.port);
+    printf("  GPT-2:          %s\n", e ? ("loaded, " + o.backend).c_str() : "not loaded (no gpt2_124M.bin)");
+    if (matcher) printf("  resume matcher: loaded, %s, %zu saved jobs, vector store: %s\n", o.embed_backend.c_str(), matcher->jobs().size(), o.vector_store.c_str());
+    else printf("  resume matcher: not loaded (no minilm.bin)\n");
     fflush(stdout);
 
     while (true) {

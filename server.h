@@ -1,5 +1,7 @@
 // server.h - a small HTTP server so other programs (and a browser) can use the engine.
 #pragma once
+#include "embed_cache.h"
+#include "matcher.h"
 #include "model.h"
 #include "tokenizer.h"
 #include <string>
@@ -8,7 +10,12 @@ struct ServerOptions {
     std::string host = "127.0.0.1";   // only this computer. Use 0.0.0.0 to accept outside connections.
     int port = 8080;
     std::string backend = "cpu";      // just for display: "cpu" or "cuda"
+    std::string vector_store = "built-in";   // just for display: "built-in" or "qdrant"
+    std::string embed_backend = "cpu";       // just for display: where MiniLM runs
 };
 
 // Runs until the process is killed. Returns non-zero if it could not start.
-int run_server(Engine &e, const Tokenizer &tok, const Model &m, const ServerOptions &o);
+// GPT-2 (e, tok, m) and the matcher (matcher, cache) are each optional: pass
+// null for the one whose model files are missing, and its routes answer 503.
+int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher, EmbedCache *cache,
+               const ServerOptions &o);

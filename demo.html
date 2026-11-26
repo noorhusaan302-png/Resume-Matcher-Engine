@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GPT-2 Engine | Noor</title>
-<meta name="description" content="GPT-2 Engine: GPT-2 running on an inference engine written in C++ and CUDA.">
+<title>Resume Match | Noor</title>
+<meta name="description" content="Resume Match: ranks job posts against a resume, running on an inference engine written in C++ and CUDA.">
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -118,11 +118,93 @@ html,body{cursor:var(--cur)}
 a,button{cursor:var(--cur-link)}
 }
 @media (hover:hover) and (pointer:fine) and (prefers-color-scheme:light){:root:not([data-theme="dark"]){--cur:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220.55%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%2219%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%226.5%22%20fill%3D%22%233350d6%22/%3E%3C/svg%3E") 20 20,auto;--cur-link:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220.5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2231%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2215.5%22%20fill%3D%22%233350d6%22/%3E%3C/svg%3E") 32 32,pointer}}
-@media (hover:hover) and (pointer:fine){.btn,.ghost,.chip,.copy,.theme,input[type=range]{cursor:var(--cur-link)}button:disabled{cursor:var(--cur)}}
+@media (hover:hover) and (pointer:fine){.btn,.ghost,.chip,.copy,.attach,.theme,input[type=range]{cursor:var(--cur-link)}button:disabled{cursor:var(--cur)}}
 
 /* the portfolio's dark/light switch */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.4s;animation-timing-function:ease}
 html.theming,html.theming *{transition:background-color .35s ease,color .35s ease,border-color .35s ease,fill .35s ease!important}
+
+/* the two views */
+.tabs{display:flex;gap:6px;margin-bottom:26px;font-family:var(--mono);font-size:.78rem}
+.tab{font:inherit;color:var(--muted);background:none;border:1px solid var(--rule);border-radius:999px;padding:7px 16px;cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+.tab:hover{color:var(--ink);border-color:var(--accent)}
+.tab[aria-selected="true"]{color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
+[hidden]{display:none!important}
+
+/* matcher */
+#resume{min-height:300px}
+.field{display:block;width:100%;border:0;border-bottom:1px solid var(--rule);outline:0;background:transparent;color:var(--ink);font:.86rem/1.6 var(--mono);padding:11px 16px}
+.field::placeholder,textarea::placeholder{color:var(--faint)}
+.field:focus{border-bottom-color:var(--accent)}
+.pair{display:grid;grid-template-columns:1fr 1fr}
+.pair .field+.field{border-left:1px solid var(--rule)}
+#jobtext{min-height:128px;padding:12px 16px;flex:1;width:100%}
+.joblist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule);max-height:220px;overflow:auto}
+.joblist li{display:flex;gap:12px;align-items:baseline;padding:10px 16px;border-bottom:1px solid var(--rule);font-family:var(--mono);font-size:.8rem}
+.joblist li:last-child{border-bottom:0}
+.joblist .t{color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.joblist .c{color:var(--faint)}
+.joblist .n{margin-left:auto;color:var(--faint);white-space:nowrap}
+.joblist .empty{color:var(--faint)}
+.x{font:inherit;color:var(--faint);background:none;border:0;cursor:pointer;padding:0 2px;transition:color .2s}
+.x:hover{color:var(--bad)}
+.msg{color:var(--bad)}
+.knob1{padding:16px;border-top:1px solid var(--rule)}
+.knob1 label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+.knob1 output{color:var(--ink);letter-spacing:0;font-variant-numeric:tabular-nums}
+
+/* files: the paperclip button, and what the panels do while a file is dragged */
+#rpanel,#jpanel{position:relative}
+.attach{display:inline-flex;align-items:center;gap:7px;color:var(--muted);border:1px solid var(--rule);border-radius:999px;padding:4px 11px 4px 9px}
+.attach:hover{border-color:var(--accent);color:var(--ink)}
+.attach .clip{width:13px;height:13px;color:var(--accent);flex:none}
+.attach.busy .clip{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.term.cando{border-style:dashed;border-color:var(--accent)}
+.term.cando .attach{border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+.dropover{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;pointer-events:none;border-radius:9px;background:var(--panel);background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 60px var(--accent-soft);font-family:var(--mono)}
+.term.over .dropover{display:flex}
+.dropover svg{width:38px;height:38px;color:var(--accent);margin-bottom:6px}
+.dropover b{font-family:var(--display);font-size:1.3rem;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.dropover span{font-size:.76rem;color:var(--muted)}
+.term.over.bad .dropover{box-shadow:inset 0 0 0 2px var(--bad)}
+.term.over.bad .dropover svg{color:var(--bad)}
+@media (prefers-reduced-motion:no-preference){.term.over .dropover svg{animation:pin .7s ease-in-out infinite alternate}@keyframes pin{from{transform:translateY(-7px) rotate(-8deg)}to{transform:translateY(3px) rotate(0)}}
+.term.cando .attach .clip{animation:wig .6s ease-in-out infinite alternate}@keyframes wig{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}}
+.results{margin-top:44px}
+.meta{font-family:var(--mono);font-size:.76rem;color:var(--faint);margin:-8px 0 20px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;margin-bottom:16px;overflow:hidden;animation:rise .45s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card .top{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:18px 20px}
+.rank{font-family:var(--mono);font-size:.74rem;color:var(--faint)}
+.card h2{font-family:var(--display);font-size:1.25rem;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+.card h2 a{text-decoration:none;border-bottom:1px solid var(--rule);transition:border-color .2s}
+.card h2 a:hover{border-color:var(--accent)}
+.card .co{font-family:var(--mono);font-size:.78rem;color:var(--muted);margin-top:4px}
+.fit{text-align:right;font-family:var(--mono)}
+.fit b{display:block;font-family:var(--display);font-size:2rem;line-height:1;color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+.fit span{font-size:.7rem;color:var(--faint)}
+.meter{height:3px;background:var(--rule)}
+.meter i{display:block;height:100%;background:var(--accent);width:0;transition:width .8s cubic-bezier(.2,.7,.2,1)}
+.tags{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:14px 20px 0;font-family:var(--mono);font-size:.72rem}
+.tags .lab{color:var(--faint);letter-spacing:.14em;text-transform:uppercase;font-size:.66rem;margin-right:4px}
+.tag{border-radius:999px;padding:3px 10px;background:var(--accent-soft);color:var(--accent)}
+.tag.miss{background:none;border:1px dashed var(--rule);color:var(--muted)}
+.card details{padding:14px 20px 18px}
+.card summary{font-family:var(--mono);font-size:.76rem;color:var(--muted);cursor:pointer;list-style:none;display:inline-block;border-bottom:1px solid var(--rule);padding-bottom:2px;transition:color .2s,border-color .2s}
+.card summary::-webkit-details-marker{display:none}
+.card summary:hover{color:var(--ink);border-color:var(--accent)}
+.reqs{list-style:none;margin:14px 0 0;padding:0}
+.reqs li{display:grid;grid-template-columns:46px 1fr;gap:14px;padding:11px 0;border-top:1px solid var(--rule);font-size:.88rem;line-height:1.55}
+.reqs .sc{font-family:var(--mono);font-size:.78rem;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
+.reqs li.no .sc{color:var(--faint)}
+.reqs li.no .rq{color:var(--muted)}
+.reqs .kind{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-left:8px;white-space:nowrap}
+.reqs .from{font-family:var(--mono);font-size:.76rem;color:var(--faint);margin-top:4px;overflow-wrap:anywhere}
+.reqs .from::before{content:"closest line in the resume: ";color:var(--faint)}
+.reqs .from.none::before{content:""}
+@media (prefers-reduced-motion:reduce){.card{animation:none}.meter i{transition:none}}
+@media (hover:hover) and (pointer:fine){.tab,.x,summary{cursor:var(--cur-link)}}
 
 footer{margin-top:64px;padding-top:26px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:.78rem;color:var(--muted)}
 footer p{max-width:62ch}
@@ -130,6 +212,7 @@ footer p{max-width:62ch}
 @media (max-width:820px){
 .bench{grid-template-columns:1fr}.hero{padding-block:36px 44px}
 .knobs{grid-template-columns:1fr}
+.card .top{grid-template-columns:1fr auto}.rank{display:none}
 nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 }
 </style>
@@ -144,11 +227,55 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 </nav>
 
 <header class="hero">
-<div class="status" id="status"><i></i><span id="backend">waking up GPT-2</span></div>
-<h1>GPT-2 <span>Engine</span></h1>
-<p class="lede">No PyTorch and no libraries. <b>C++ and CUDA</b> the whole way down, from the tokenizer to the GPU kernels. Start a sentence and it finishes it.</p>
+<div class="status" id="status"><i></i><span id="backend">waking up</span></div>
+<h1 id="h1m">Resume <span>Match</span></h1>
+<h1 id="h1g" hidden>GPT-2 <span>Engine</span></h1>
+<p class="lede" id="ledem">Paste a resume and the job posts you are looking at. It reads every requirement, finds the line in the resume that answers it, and ranks the jobs by fit. The model runs on an engine written in <b>C++ and CUDA</b>, with no PyTorch and no libraries.</p>
+<p class="lede" id="ledeg" hidden>No PyTorch and no libraries. <b>C++ and CUDA</b> the whole way down, from the tokenizer to the GPU kernels. Start a sentence and it finishes it.</p>
 </header>
 
+<div class="tabs" role="tablist">
+  <button class="tab" id="tabm" type="button" role="tab" aria-selected="true">match</button>
+  <button class="tab" id="tabg" type="button" role="tab" aria-selected="false">generate</button>
+</div>
+
+<section id="viewm">
+<div class="bench" id="mbench">
+  <div class="term" id="rpanel">
+    <div class="dropover" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><b>Drop it here</b><span>PDF, Word, image or text</span></div>
+    <div class="bar"><i></i><i></i><i></i>resume<span class="right"><button class="copy attach" id="rfile" type="button"><svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>add a file</span></button><input id="rpick" type="file" accept=".pdf,.docx,.txt,.md,.text,.png,.jpg,.jpeg,.webp,.gif,.bmp,application/pdf,text/plain,image/*" hidden></span></div>
+    <div class="in"><span class="p" aria-hidden="true">$</span>
+      <textarea id="resume" maxlength="30000" spellcheck="false" aria-label="Resume text" placeholder="Paste the resume here, or drop a file on this box: PDF, Word, a screenshot or photo, or text."></textarea></div>
+    <div class="knob1"><label for="thr">Counts as a match at <output id="thrv"></output></label><input id="thr" type="range" min="0.2" max="0.8" step="0.01" value="0.5"></div>
+    <div class="actions">
+      <button class="btn" id="mgo" type="button">Match</button>
+      <button class="ghost" id="rclear" type="button" hidden>remove resume</button>
+      <span class="msg" id="merr" role="alert"></span>
+    </div>
+  </div>
+
+  <div class="term" id="jpanel">
+    <div class="dropover" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><b>Drop it here</b><span>PDF, Word, image or text</span></div>
+    <div class="bar"><i></i><i></i><i></i>jobs<span id="jobcount" style="letter-spacing:.04em;text-transform:none"></span><span class="right"><button class="copy attach" id="jfile" type="button"><svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>add a file</span></button><input id="jpick" type="file" accept=".pdf,.docx,.txt,.md,.text,.png,.jpg,.jpeg,.webp,.gif,.bmp,application/pdf,text/plain,image/*" hidden></span></div>
+    <div class="pair"><input class="field" id="jtitle" maxlength="300" placeholder="Job title" aria-label="Job title"><input class="field" id="jco" maxlength="300" placeholder="Company" aria-label="Company"></div>
+    <input class="field" id="jurl" maxlength="1000" placeholder="Link (optional)" aria-label="Link to the job post" inputmode="url">
+    <textarea id="jobtext" maxlength="60000" spellcheck="false" aria-label="Job description" placeholder="Paste the whole job description, or drop a file here. A screenshot of the post works too."></textarea>
+    <div class="actions">
+      <button class="btn" id="jadd" type="button">Add job</button>
+      <span class="msg" id="jerr" role="alert"></span>
+    </div>
+    <ul class="joblist" id="joblist"><li class="empty">No jobs saved yet.</li></ul>
+  </div>
+</div>
+
+<div class="results" id="results" hidden>
+  <div class="eyebrow">Ranked</div>
+  <p class="meta" id="meta"></p>
+  <div id="cards" aria-live="polite"></div>
+</div>
+</section>
+
+<section id="viewg" hidden>
 <div class="eyebrow">Try it</div>
 <div class="bench" id="bench">
   <div class="term">
@@ -178,9 +305,11 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
     <div id="out" aria-live="polite"><span class="hint">Hit Generate and watch it type.</span></div>
   </div>
 </div>
+</section>
 
 <footer>
-<p>Heads up: GPT-2 is from 2019, so it rambles and repeats itself. Set temp to 0 and it gives the same answer every time.</p>
+<p id="footm">The score mixes two things: how close each requirement is in meaning to a line in the resume, and whether the tools it names are in the resume. A low score on one line is a prompt to look, not a verdict.</p>
+<p id="footg" hidden>Heads up: GPT-2 is from 2019, so it rambles and repeats itself. Set temp to 0 and it gives the same answer every time.</p>
 </footer>
 </div>
 
@@ -211,7 +340,8 @@ const $ = id => document.getElementById(id);
 })();
 
 // sliders
-for (const [id, out, fmt] of [["max", "maxv", v => v], ["temp", "tempv", v => (+v).toFixed(2)], ["topk", "topkv", v => v]]) {
+for (const [id, out, fmt] of [["max", "maxv", v => v], ["temp", "tempv", v => (+v).toFixed(2)], ["topk", "topkv", v => v],
+                              ["thr", "thrv", v => Math.round(v * 100) + "%"]]) {
   const el = $(id);
   const show = () => {
     $(out).textContent = fmt(el.value);
@@ -226,12 +356,416 @@ $("chips").addEventListener("click", e => {
   if (e.target.classList.contains("chip")) { $("prompt").value = e.target.textContent; $("prompt").focus(); }
 });
 
-// which backend is this server using?
+// the two views: match (resume vs jobs) and generate (GPT-2)
+let server = { gpt2: true, matcher: true, backend: "cpu" };
+function statusLine(view) {
+  if (view === "g") {
+    if (!server.gpt2) return "GPT-2 is not loaded";
+    return server.backend === "cuda" ? "GPT-2 is live · NVIDIA GPU (CUDA)" : "GPT-2 is live · CPU";
+  }
+  if (!server.matcher) return "the matcher is not loaded";
+  return "MiniLM is live · " + (server.embed_backend === "cuda" ? "NVIDIA GPU (CUDA)" : "CPU") +
+    (server.vector_store === "qdrant" ? " · Qdrant vector search" : "");
+}
+function show(view) {
+  for (const v of ["m", "g"]) {
+    const on = v === view;
+    $("view" + v).hidden = !on; $("h1" + v).hidden = !on; $("lede" + v).hidden = !on; $("foot" + v).hidden = !on;
+    $("tab" + v).setAttribute("aria-selected", on ? "true" : "false");
+  }
+  document.title = (view === "g" ? "GPT-2 Engine" : "Resume Match") + " | Noor";
+  $("backend").textContent = statusLine(view);
+  $("status").classList.toggle("on", view === "g" ? server.gpt2 : server.matcher);
+  for (const el of document.querySelectorAll("#view" + view + " input[type=range]")) el.dispatchEvent(new Event("input"));
+}
+let view = "m";
+$("tabm").addEventListener("click", () => show(view = "m"));
+$("tabg").addEventListener("click", () => show(view = "g"));
+
 fetch("/stats").then(r => r.json()).then(s => {
-  const gpu = s.backend === "cuda";
-  $("backend").textContent = gpu ? "GPT-2 is live · NVIDIA GPU (CUDA)" : "GPT-2 is live · CPU";
-  $("status").classList.add("on");
-}).catch(() => { $("backend").textContent = "GPT-2 is offline"; });
+  server = s;
+  if (!s.matcher && s.gpt2) view = "g";
+  $("tabm").hidden = !s.matcher; $("tabg").hidden = !s.gpt2;
+  show(view);
+  if (s.matcher) loadJobs();
+}).catch(() => { $("backend").textContent = "the server is offline"; });
+
+// ---------------------------------------------------------------- matcher
+
+async function api(path, method, body) {
+  const res = await fetch(path, {
+    method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data && data.error ? data.error.message : "server said " + res.status);
+  return data;
+}
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// the resume stays in this browser between visits
+try { $("resume").value = localStorage.getItem("resume") || ""; } catch (e) {}
+const showClear = () => { $("rclear").hidden = !$("resume").value.trim(); };
+$("resume").addEventListener("input", () => { showClear(); try { localStorage.setItem("resume", $("resume").value); } catch (e) {} });
+$("rclear").addEventListener("click", () => {          // wipe the box, the saved copy, and the old results
+  $("resume").value = "";
+  try { localStorage.removeItem("resume"); } catch (e) {}
+  $("merr").textContent = "";
+  $("cards").textContent = "";
+  $("results").hidden = true;
+  showClear();
+  $("resume").focus();
+});
+showClear();
+
+// ---------------------------------------------------------------- reading files (PDF, Word, text)
+// Files are read here in the browser and only their text is sent to the server.
+
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+let pdfjsReady = null;
+function loadPdfjs() {                       // fetched the first time a PDF is opened
+  if (!pdfjsReady) pdfjsReady = new Promise((ok, fail) => {
+    const sc = document.createElement("script");
+    sc.src = PDFJS + "pdf.min.js";
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; ok(window.pdfjsLib); };
+    sc.onerror = () => { pdfjsReady = null; fail(new Error("could not load the PDF reader (needs internet the first time)")); };
+    document.head.append(sc);
+  });
+  return pdfjsReady;
+}
+
+// Pictures have no text in them, so the letters have to be recognised (OCR).
+const TESS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+let ocrReady = null;
+function loadOcr() {                         // fetched the first time an image is opened
+  if (!ocrReady) ocrReady = new Promise((ok, fail) => {
+    const sc = document.createElement("script");
+    sc.src = TESS;
+    sc.onload = () => window.Tesseract.createWorker("eng").then(ok, e => { ocrReady = null; fail(new Error("could not start the image reader")); });
+    sc.onerror = () => { ocrReady = null; fail(new Error("could not load the image reader (needs internet the first time)")); };
+    document.head.append(sc);
+  });
+  return ocrReady;
+}
+async function ocr(image) {                  // a File, Blob or canvas
+  const worker = await loadOcr();
+  const { data } = await worker.recognize(image);
+  return (data.text || "").trim();
+}
+
+// A PDF stores loose pieces of text with x,y positions, not lines. Put pieces
+// that share a height on one line, left to right, and add spaces across gaps.
+async function pdfText(buf) {
+  const lib = await loadPdfjs();
+  const doc = await lib.getDocument({ data: buf }).promise;
+  if (doc.numPages > 30) throw new Error("that PDF has " + doc.numPages + " pages, the limit is 30");
+  const out = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const items = (await page.getTextContent()).items.filter(it => it.str && it.str.trim());
+    const rows = [];
+    for (const it of items) {
+      const x = it.transform[4], y = it.transform[5], h = it.height || 10;
+      let row = rows.find(r => Math.abs(r.y - y) < Math.max(2, h * 0.35));
+      if (!row) rows.push(row = { y, parts: [] });
+      row.parts.push({ x, end: x + it.width, str: it.str, h });
+    }
+    rows.sort((a, b) => b.y - a.y);
+    for (const r of rows) {
+      r.parts.sort((a, b) => a.x - b.x);
+      let line = "", last = null;
+      for (const p of r.parts) {
+        if (last && p.x - last.end > p.h * 0.18 && !line.endsWith(" ") && !p.str.startsWith(" ")) line += " ";
+        line += p.str;
+        last = p;
+      }
+      out.push(line.replace(/\s+/g, " ").trim());
+    }
+    out.push("");
+  }
+  let text = out.join("\n").trim();
+  if (!text) {                               // a scan: every page is a picture. Draw each page and read it.
+    if (doc.numPages > 5) throw new Error("that PDF is a scan with " + doc.numPages + " pages, the limit for scans is 5");
+    const pages = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const vp = page.getViewport({ scale: 2 });
+      const canvas = document.createElement("canvas");
+      canvas.width = vp.width; canvas.height = vp.height;
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+      pages.push(await ocr(canvas));
+    }
+    text = pages.join("\n\n").trim();
+  }
+  return text;
+}
+
+// A .docx is a zip file. The text is in word/document.xml inside it.
+async function docxText(buf) {
+  const v = new DataView(buf), bytes = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 66000); i--)
+    if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("that does not look like a Word file");
+  let p = v.getUint32(eocd + 16, true);
+  const count = v.getUint16(eocd + 10, true);
+  for (let k = 0; k < count && p + 46 <= bytes.length; k++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+    const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true);
+    const local = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (name !== "word/document.xml") continue;
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const raw = bytes.subarray(start, start + csize);
+    let xml;
+    if (method === 0) xml = new TextDecoder().decode(raw);
+    else if (method === 8 && window.DecompressionStream) {
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      xml = await new Response(stream).text();
+    } else throw new Error("this browser cannot open Word files, save it as PDF instead");
+    const dom = new DOMParser().parseFromString(xml, "application/xml");
+    const lines = [];
+    for (const para of dom.getElementsByTagName("w:p")) {
+      let line = "";
+      const walk = node => {
+        for (const c of node.childNodes) {
+          if (c.nodeName === "w:t") line += c.textContent;
+          else if (c.nodeName === "w:tab") line += " ";
+          else if (c.nodeName === "w:br" || c.nodeName === "w:cr") line += "\n";
+          else walk(c);
+        }
+      };
+      walk(para);
+      const numbered = para.getElementsByTagName("w:numPr").length > 0;
+      if (line.trim()) lines.push((numbered ? "• " : "") + line.trim());
+    }
+    return lines.join("\n");
+  }
+  throw new Error("that Word file has no document text");
+}
+
+async function fileText(file) {
+  if (file.size > 10 * 1024 * 1024) throw new Error("that file is over 10 MB");
+  const name = file.name.toLowerCase();
+  const buf = await file.arrayBuffer();
+  const head = new Uint8Array(buf.slice(0, 4));
+  if (name.endsWith(".pdf") || (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46)) {
+    const t = await pdfText(buf);
+    if (!t) throw new Error("could not find any text in that PDF");
+    return t;
+  }
+  const png = head[0] === 0x89 && head[1] === 0x50, jpg = head[0] === 0xff && head[1] === 0xd8;
+  if (png || jpg || file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp)$/.test(name)) {
+    if (/\.(heic|heif)$/.test(name) || /hei[cf]/.test(file.type)) throw new Error("HEIC photos are not supported, export it as JPG or PNG");
+    let t;
+    try { t = await ocr(file); } catch (e) { throw new Error(/image reader/.test(e.message) ? e.message : "could not read that image"); }
+    if (!t) throw new Error("could not find any text in that image");
+    return t;
+  }
+  if (name.endsWith(".docx")) return docxText(buf);
+  if (name.endsWith(".doc")) throw new Error("old .doc files are not supported, save it as .docx or PDF");
+  if (head[0] === 0x50 && head[1] === 0x4b) return docxText(buf);
+  return new TextDecoder().decode(buf);
+}
+
+// Can this kind of file be read? While dragging, the browser only tells us the type.
+function kindOf(type) {
+  if (type === "application/pdf") return "PDF";
+  if (type.startsWith("image/")) return /hei[cf]/.test(type) ? null : "image";
+  if (type.includes("wordprocessingml")) return "Word file";
+  if (type.startsWith("text/") || type === "") return "file";
+  return null;
+}
+function hasFiles(e) { return e.dataTransfer && [...e.dataTransfer.types].includes("Files"); }
+
+// one "add a file" button per panel, and the whole panel takes a dropped file
+function attachFile(panel, box, button, picker, errId, limit, after) {
+  const label = $(button).querySelector("span"), p = $(panel);
+  const take = async file => {
+    if (!file) return;
+    $(errId).textContent = "";
+    const old = label.textContent;
+    label.textContent = "reading " + (file.name.length > 24 ? file.name.slice(0, 22) + "…" : file.name);
+    $(button).classList.add("busy");
+    $(button).disabled = true;
+    try {
+      let t = (await fileText(file)).replace(/\r\n?/g, "\n");
+      if (t.length > limit) { t = t.slice(0, limit); $(errId).textContent = "that file was long, kept the first " + limit + " characters"; }
+      $(box).value = t;
+      $(box).dispatchEvent(new Event("input"));
+      if (after) after(file);
+      label.textContent = "added " + (file.name.length > 24 ? file.name.slice(0, 22) + "…" : file.name);
+      setTimeout(() => { label.textContent = old; }, 2500);
+    } catch (e) { $(errId).textContent = e.message || "could not read that file"; label.textContent = old; }
+    $(button).classList.remove("busy");
+    $(button).disabled = false;
+    $(picker).value = "";
+  };
+  $(button).addEventListener("click", () => $(picker).click());
+  $(picker).addEventListener("change", () => take($(picker).files[0]));
+
+  let depth = 0;                             // dragenter/leave fire for every child, so count them
+  const over = p.querySelector(".dropover b"), sub = p.querySelector(".dropover span");
+  p.addEventListener("dragenter", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    const item = e.dataTransfer.items && e.dataTransfer.items[0];
+    const kind = item ? kindOf(item.type) : "file";
+    p.classList.add("over");
+    p.classList.toggle("bad", !kind);
+    over.textContent = kind ? "Drop the " + kind + " here" : "Can't read that kind of file";
+    sub.textContent = kind ? "it gets added to this box" : "use a PDF, Word file, image or text file";
+  });
+  p.addEventListener("dragover", e => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = p.classList.contains("bad") ? "none" : "copy"; } });
+  p.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; p.classList.remove("over", "bad"); } });
+  p.addEventListener("drop", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth = 0;
+    const bad = p.classList.contains("bad");
+    p.classList.remove("over", "bad");
+    if (!bad) take(e.dataTransfer.files[0]);
+  });
+}
+// While a file is being dragged anywhere over the page, both panels show they take files.
+// A file dropped outside them is ignored (the browser would otherwise open it and leave the page).
+(function () {
+  let depth = 0;
+  const mark = on => { for (const id of ["rpanel", "jpanel"]) $(id).classList.toggle("cando", on); };
+  window.addEventListener("dragenter", e => { if (hasFiles(e)) { depth++; mark(true); } });
+  window.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; mark(false); } });
+  window.addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", e => { if (hasFiles(e)) e.preventDefault(); depth = 0; mark(false); });
+})();
+attachFile("rpanel", "resume", "rfile", "rpick", "merr", 30000);
+attachFile("jpanel", "jobtext", "jfile", "jpick", "jerr", 60000, file => {
+  if (!$("jtitle").value.trim()) $("jtitle").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 120);
+});
+
+async function loadJobs() {
+  let jobs = [];
+  try { jobs = (await api("/v1/jobs", "GET")).data; } catch (e) { $("jerr").textContent = e.message; return; }
+  const list = $("joblist");
+  list.textContent = "";
+  $("jobcount").textContent = jobs.length ? jobs.length + " saved" : "";
+  if (!jobs.length) { list.append(el("li", "empty", "No jobs saved yet.")); return; }
+  for (const j of jobs) {
+    const li = el("li");
+    const t = el("span", "t", j.title);
+    if (j.company) t.append(el("span", "c", "  " + j.company));
+    const x = el("button", "x", "remove");
+    x.type = "button";
+    x.setAttribute("aria-label", "Remove " + j.title);
+    x.addEventListener("click", async () => {
+      x.disabled = true;
+      try { await api("/v1/jobs/" + encodeURIComponent(j.id), "DELETE"); } catch (e) { $("jerr").textContent = e.message; }
+      loadJobs();
+    });
+    li.append(t, el("span", "n", j.requirements + " lines"), x);
+    list.append(li);
+  }
+}
+
+$("jadd").addEventListener("click", async () => {
+  $("jerr").textContent = "";
+  const body = { title: $("jtitle").value.trim(), company: $("jco").value.trim(), url: $("jurl").value.trim(), text: $("jobtext").value };
+  if (!body.title) { $("jerr").textContent = "give it a title"; return; }
+  if (!body.text.trim()) { $("jerr").textContent = "paste the job description"; return; }
+  $("jadd").disabled = true;
+  try {
+    await api("/v1/jobs", "POST", body);
+    for (const id of ["jtitle", "jco", "jurl", "jobtext"]) $(id).value = "";
+    await loadJobs();
+  } catch (e) { $("jerr").textContent = e.message; }
+  $("jadd").disabled = false;
+});
+
+function tags(label, names, cls) {
+  const row = el("div", "tags");
+  row.append(el("span", "lab", label));
+  for (const n of names) row.append(el("span", "tag" + (cls ? " " + cls : ""), n));
+  return row;
+}
+
+function card(job, i) {
+  const c = el("article", "card");
+  c.style.animationDelay = Math.min(i, 8) * 60 + "ms";
+  const top = el("div", "top");
+  const mid = el("div");
+  const h = el("h2");
+  if (/^https?:\/\//i.test(job.url)) {
+    const a = el("a", "", job.title);
+    a.href = job.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    h.append(a);
+  } else h.textContent = job.title;
+  mid.append(h);
+  if (job.company) mid.append(el("div", "co", job.company));
+  const fit = el("div", "fit");
+  fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", job.matched + " of " + job.total + " lines matched"));
+  top.append(el("span", "rank", String(i + 1).padStart(2, "0")), mid, fit);
+  const meter = el("div", "meter"), bar = el("i");
+  meter.append(bar);
+  requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = Math.round(job.fit * 100) + "%"; }));
+  c.append(top, meter);
+  if (job.skills_have.length) c.append(tags("in the resume", job.skills_have));
+  if (job.skills_missing.length) c.append(tags("not in the resume", job.skills_missing, "miss"));
+
+  const d = el("details"), list = el("ul", "reqs");
+  d.append(el("summary", "", "line by line"));
+  for (const r of job.requirements) {
+    const li = el("li", r.matched ? "" : "no");
+    const right = el("div");
+    const rq = el("div", "rq", r.text);
+    rq.append(el("span", "kind", r.kind));
+    right.append(rq);
+    right.append(r.matched ? el("div", "from", r.resume_line) : el("div", "from none", "nothing in the resume comes close"));
+    li.append(el("span", "sc", Math.round(r.score * 100) + "%"), right);
+    list.append(li);
+  }
+  d.append(list);
+  c.append(d);
+  return c;
+}
+
+async function match() {
+  $("merr").textContent = "";
+  const resume = $("resume").value;
+  if (!resume.trim()) { $("merr").textContent = "paste a resume first"; return; }
+  const go = $("mgo");
+  go.classList.remove("fire"); void go.offsetWidth; go.classList.add("fire");
+  go.disabled = true;
+  $("mbench").classList.add("running");
+  try {
+    const r = await api("/v1/match", "POST", { resume, threshold: +$("thr").value, top_k: 25 });
+    const cards = $("cards");
+    cards.textContent = "";
+    $("results").hidden = false;
+    if (!r.jobs_total) $("meta").textContent = "Add a job post on the right first.";
+    else {
+      const cached = r.cache.misses === 0 ? "every line came from the cache" : r.cache.misses + " lines embedded, " + r.cache.hits + " from the cache";
+      $("meta").textContent = r.resume_lines + " resume lines against " + r.jobs_total + (r.jobs_total === 1 ? " job" : " jobs") +
+        " in " + (r.seconds < 1 ? Math.max(1, Math.round(r.seconds * 1000)) + " ms" : r.seconds.toFixed(1) + " s") + " · " + cached +
+        (r.warning ? " · " + r.warning : "");
+    }
+    r.jobs.forEach((j, i) => cards.append(card(j, i)));
+    if (r.jobs.length) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { $("merr").textContent = e.message || "something broke"; }
+  go.disabled = false;
+  $("mbench").classList.remove("running");
+}
+$("mgo").addEventListener("click", match);
+$("resume").addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !$("mgo").disabled) match();
+});
+
+// ---------------------------------------------------------------- generate
 
 let controller = null;
 function setBusy(busy) {

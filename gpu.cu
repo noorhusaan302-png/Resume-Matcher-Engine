@@ -8,27 +8,9 @@
 //
 // The steps are exactly the ones in model.cpp (CpuEngine::step). Read that first.
 #include "model.h"
-#include <cstdio>
-#include <cstdlib>
-#include <vector>
-
-#ifdef GPU_EMULATE
-#include "cuda_shim.h"                 // no GPU: run the kernels as plain loops
-#else
-#include <cuda_runtime.h>
-// Launch a kernel with enough 256-thread blocks to cover n outputs.
-#define LAUNCH(kernel, n, ...) kernel<<<((n) + 255) / 256, 256>>>(__VA_ARGS__)
-#endif
+#include "gpu_common.h"
 #include <cmath>
-
-#define CHECK(call)                                                              \
-    do {                                                                         \
-        cudaError_t err_ = (call);                                               \
-        if (err_ != cudaSuccess) {                                               \
-            printf("CUDA error %s:%d: %s\n", __FILE__, __LINE__, cudaGetErrorString(err_)); \
-            exit(1);                                                             \
-        }                                                                        \
-    } while (0)
+#include <vector>
 
 // ---------------------------------------------------------------- kernels
 

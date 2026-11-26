@@ -1,7 +1,7 @@
 # Study guide
 
 Read the code in this order: `model.cpp` (bottom half, `CpuEngine::step`), then
-`gpu.cu`, then `tokenizer.cpp`, then `generate.h` and `main.cpp`, then `server.cpp`. Everything in the GPU file is a
+`gpu.cu`, then `tokenizer.cpp`, then `generate.h` and `main.cpp`, then `server.cpp`. For the matcher: `encoder.cpp`, then `matcher.cpp`, then `vector_store.cpp`. Everything in the GPU file is a
 copy of a step you already saw on the CPU.
 
 ## The numbers to know
@@ -135,3 +135,63 @@ Writing to a socket the client already closed sends SIGPIPE, which kills the pro
 
 **What is missing before real production use?**
 HTTPS, login or API keys, per-user rate limiting, and batching so several requests can share the GPU. In a deployment a reverse proxy such as nginx would handle HTTPS and rate limits in front of it.
+
+## The embedding model (MiniLM)
+
+**What is an embedding?**
+A list of numbers (384 here) that stands for a text's meaning. Two texts that mean similar things get lists that point the same way. "How similar" is the cosine similarity; the vectors are scaled to length 1, so that is just a dot product.
+
+**How is MiniLM different from GPT-2?**
+Same building blocks (attention, MLP, layernorm, residuals), three differences. Attention is bidirectional: every token looks at every other token, so there is no causal mask and no KV cache. Layernorm comes after each part instead of before. And there is no next-token output: the token vectors are averaged (mean pooling) and normalized into one sentence vector. See `Encoder::embed_ids` in `encoder.cpp`.
+
+**Why no KV cache here?**
+A KV cache works because old tokens never change when a new one is added. In an encoder every token sees the whole text, so there is nothing to reuse. The saving comes from a different cache: the same text always gives the same embedding, so `embed_cache.h` stores finished embeddings by text.
+
+**How does the embedding cache work?**
+A hash map from the text's hash to its vector, plus a linked list ordered by last use. A hit moves the entry to the front; when the cache is full the entry at the back is dropped (LRU). New entries are appended to a file so a restart loads them back.
+
+**What is WordPiece?**
+MiniLM's tokenizer. Lowercase the text, strip accents, split on spaces and punctuation, then cut each word into the longest pieces found in the vocabulary, left to right ("embeddings" becomes "em", "##bed", "##ding", "##s"). `[CLS]` goes first and `[SEP]` last.
+
+## The matcher
+
+**Walk me through a match.**
+Cut the resume and each job post into lines. Embed every line (cached). Retrieve: each resume line asks the vector store for its nearest job lines, and each hit is a vote for that job. The top-voted jobs are the candidates. Rerank: for every requirement of every candidate, find the resume line with the highest cosine similarity, check which named skills in the requirement appear in the resume, and blend the two. The job's fit is the weighted average over its requirements.
+
+**Why two stages?**
+Scoring a job exactly means comparing every requirement with every resume line. That is fine for 30 jobs and wasteful for 30,000. The vector search is a cheap way to throw out jobs that are clearly unrelated, so the exact scoring only runs on the few that might fit. With fewer than about 30 jobs the first stage is skipped.
+
+**Why not use cosine similarity alone?**
+Embeddings blur exact names. "Experience with PostgreSQL" and "used MySQL" are close in meaning, which is right for search and wrong for telling someone what is missing. So named skills are also checked literally against a list, and the result shows both.
+
+**What does Qdrant do that the built-in search does not?**
+The built-in store compares the query with every vector, which is exact and fast up to tens of thousands of vectors. Qdrant builds an index (HNSW, a graph you walk toward the nearest vectors) so a search touches a small fraction of the vectors, and it keeps the data on disk. Both sit behind the same four-method interface in `vector_store.h`.
+
+**How does the code talk to Qdrant?**
+Plain HTTP on a socket: create the collection (size 384, cosine distance), upsert points (id, vector, the job id as payload), delete by a payload filter, and query for the nearest points. No client library.
+
+**How do you know the embeddings are right?**
+`verify_minilm.py` runs the same texts through this encoder and through PyTorch and compares all 384 numbers, and compares the tokenizer's ids with Hugging Face's.
+
+**What would you improve?**
+Tune the weights and the match bar against jobs where the right answer is known. Use a cross-encoder for the rerank stage. Read PDFs directly. Run the encoder on the GPU in batches.
+
+## MiniLM on the GPU
+
+**How is the GPU version of MiniLM different from the GPU version of GPT-2?**
+GPT-2 generates, so its GPU engine handles one token per step and keeps a KV cache. MiniLM has no steps, so its GPU code (`gpu_encoder.cu`) is built around a batch: B texts padded to T tokens each, giving B·T rows that every kernel processes at once. Same rule in both files: one thread per output number.
+
+**What is padding and why is it needed?**
+A batch has to be a rectangle, but texts have different lengths. Short texts are filled up to the longest one with a dummy token. Two things keep the dummies from changing the answer: the attention-score kernel gives padded positions a huge negative score, so softmax gives them weight 0, and the pooling kernel averages only each text's real tokens. `verify_minilm.py` checks a mixed-length batch against PyTorch run one text at a time.
+
+**Why sort texts by length before batching?**
+Padding is wasted work. Sorting puts texts of similar length in the same batch, so little padding is needed.
+
+**Why does the GPU help more here than for GPT-2?**
+GPT-2 with a KV cache does a small amount of work per token, one token at a time, so much of the time goes to launching kernels. A batch of embeddings is one big rectangle of independent work, which is exactly what a GPU is for.
+
+**What limits the batch size?**
+Memory. The attention scores are B·H·T·T numbers, which grows with the square of the text length. The code caps a batch at 8 million scores and 8192 rows and starts a new batch when the next text would not fit.
+
+**Why is layernorm two kernels here but one in gpu.cu?**
+In `gpu.cu` every thread recomputes the mean and variance itself, which is fine for one row of 768. With thousands of rows that is too wasteful, so one kernel computes each row's mean and spread once, and a second applies them.
