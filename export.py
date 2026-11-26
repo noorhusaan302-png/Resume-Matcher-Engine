@@ -24,7 +24,7 @@ def load_model(random=False):
             for p in m.parameters():
                 p.add_(0.02 * torch.randn_like(p))
     else:
-        m = GPT2LMHeadModel.from_pretrained("gpt2")   # GPT-2 small, 124M
+        m = GPT2LMHeadModel.from_pretrained("openai-community/gpt2")   # GPT-2 small, 124M
     return m.eval()
 
 
@@ -82,7 +82,7 @@ def tokenizer_files(tok_dir=None):
                 return os.path.join(tok_dir, v), os.path.join(tok_dir, m)
         raise FileNotFoundError("no vocab.json / encoder.json in " + tok_dir)
     from huggingface_hub import hf_hub_download
-    return hf_hub_download("gpt2", "vocab.json"), hf_hub_download("gpt2", "merges.txt")
+    return hf_hub_download("openai-community/gpt2", "vocab.json"), hf_hub_download("openai-community/gpt2", "merges.txt")
 
 
 def export_tokenizer(vocab_path, merges_path, out="tokenizer.bin"):
