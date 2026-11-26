@@ -775,7 +775,7 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
 
     std::ifstream page("demo.html", std::ios::binary);
     if (page) { std::stringstream ss; ss << page.rdbuf(); sv.demo_page = ss.str(); }
-    else sv.demo_page = "<!doctype html><meta charset=utf-8><title>gpt2-engine</title>"
+    else sv.demo_page = "<!doctype html><meta charset=utf-8><title>Resume-Matcher-Engine</title>"
                         "<p>demo.html not found. POST to /v1/completions.";
 
     signal(SIGPIPE, SIG_IGN);    // a client hanging up must not kill the server
@@ -795,7 +795,7 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
     if (bind(listener, (sockaddr *)&addr, sizeof(addr)) < 0) { perror("bind"); return 1; }
     if (listen(listener, 64) < 0) { perror("listen"); return 1; }
 
-    printf("gpt2-engine server on http://%s:%d   Ctrl-C to stop\n", o.host.c_str(), o.port);
+    printf("Resume-Matcher-Engine server on http://%s:%d   Ctrl-C to stop\n", o.host.c_str(), o.port);
     printf("  GPT-2:          %s\n", e ? ("loaded, " + o.backend).c_str() : "not loaded (no gpt2_124M.bin)");
     if (matcher) printf("  resume matcher: loaded, %s, %zu saved jobs, vector store: %s, reranker: %s, scoring: %s\n", o.embed_backend.c_str(),
                        matcher->jobs().size(), o.vector_store.c_str(), o.reranker ? "on" : "off", o.scoring.c_str());

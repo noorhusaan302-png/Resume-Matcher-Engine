@@ -1,4 +1,4 @@
-# GPT-2-Engine
+# Resume-Matcher-Engine
 
 An inference engine written from scratch in C++ and CUDA, and a resume-to-job
 matcher built on top of it. No PyTorch, no BLAS, no ML libraries at run time.
