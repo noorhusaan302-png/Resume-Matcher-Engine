@@ -1,20 +1,92 @@
 # Resume-Matcher-Engine
 
-An inference engine written from scratch in C++ and CUDA, and a resume-to-job
-matcher built on top of it. No PyTorch, no BLAS, no ML libraries at run time.
+**Paste a resume and some job posts. It tells you which jobs fit, why, and what is missing.**
 
-It runs two models from their original weights:
+Many tools like this send your text to a large AI company's servers. This one runs
+its own AI models, on an engine written from scratch for this project, on your
+own computer.
 
-- **all-MiniLM-L6-v2**, which turns a sentence into 384 numbers (an embedding).
-  The matcher uses it to compare resume lines with job requirements.
-- **GPT-2 (124M)**, which generates text.
+---
 
-## The problem it solves
+## If you have never written code
 
-Applying to internships means reading dozens of job posts and guessing which
-ones fit. The matcher takes a resume and a pile of job posts and ranks the jobs
-by fit. For each one it shows which requirements the resume covers, the resume
-line that covers each, and which named skills are missing.
+**The problem.** Applying for jobs means reading dozens of posts and guessing
+which ones you actually fit.
+
+**What this does.** You give it your resume (paste it, or drop in a PDF, Word
+file, or even a screenshot) and the job posts you are looking at. It reads every
+requirement in every post and looks for the line in your resume that answers it.
+Then it ranks the jobs.
+
+For each job you get something like this:
+
+```
+Software Engineer Intern, Acme                                    63% fit
+11 of 19 requirements matched
+
+In your resume:      Python, C++, Linux, Git, networking
+Not in your resume:  signal processing, simulation
+
+  98%  "Familiarity with Linux, concurrency, or networking"
+        closest line in your resume: "Backend & Systems: ... socket programming, Linux/Unix"
+  41%  "Develop embedded and real-time software"
+        nothing in your resume comes close
+```
+
+So instead of a vague feeling, you see which lines of the post you cover, which
+line of your resume covers each one, and which skills the post asks for that
+your resume never mentions.
+
+**How it works, without the jargon.** Think of a librarian who has read a
+one-sentence summary of every line in your resume. When a job post says
+"experience with databases", the librarian finds the lines whose summaries are
+closest in meaning, even if they use different words ("stored orders in
+PostgreSQL"). A second, smaller model, trained here on examples a person marked
+by hand, then decides whether that is close enough to count.
+
+**A few words used below**
+
+- *Model*: a program that learned a skill from examples instead of being given rules.
+- *Embedding*: a list of numbers that stands for the meaning of a sentence. Sentences that mean similar things get similar numbers.
+- *Engine*: the code that actually runs a model. Almost everyone uses a ready-made one. This project has its own.
+- *GPU*: a graphics card. It can do thousands of small calculations at once, which is what these models need.
+
+**A fair warning.** The score is a guide. It was tuned on a small number of
+resumes and job posts. Use it to decide where to look closer, not to decide for you.
+
+---
+
+## If you are hiring
+
+| | |
+|---|---|
+| What it is | A working resume-to-job matcher, with a web page and an API, on a custom inference engine |
+| Written in | C++17 and CUDA, about 5,200 lines. Python only for exporting weights and for tests |
+| ML libraries used at run time | None. No PyTorch and no BLAS. Vector search is built in, with Qdrant as an option |
+| Models it runs | all-MiniLM-L6-v2 (embeddings), GPT-2 124M (text), a cross-encoder reranker, and a scorer trained in this repo |
+| Is it correct? | Every model's output is compared with PyTorch. Embeddings agree to about 0.0000001, GPT-2's scores to about 0.0002 |
+| Speed, measured on a Tesla T4 | Embeddings: 673 texts/sec on the GPU against 15.6 on one CPU thread (43x). GPT-2: 170 tokens/sec against 18.5 (9.2x) |
+| Does the matching work? | 95.4% of 237 hand-labelled requirement lines land on the right side, on job posts the scorer never saw in training |
+| Tested how | A server test suite, plus runs under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with concurrent clients |
+
+What it shows: systems programming (sockets, threads, caches, a GPU backend),
+machine learning from the inside (attention, tokenizers, training by gradient
+descent), and measuring before claiming. The section
+[How well it works, and what was tried](#how-well-it-works-and-what-was-tried)
+includes three ideas that were tested and dropped, with the numbers.
+
+---
+
+## If you write code
+
+An inference engine in C++ and CUDA, and a retrieve-then-score matcher on top of
+it. It runs these from their original weights:
+
+- **all-MiniLM-L6-v2**: a BERT-style encoder that turns a sentence into a 384-number
+  embedding. On the CPU, and batched on the GPU with its own CUDA kernels.
+- **GPT-2 (124M)**: text generation with a KV cache, on the CPU and on the GPU.
+- **cross-encoder/ms-marco-MiniLM-L-6-v2**: a reranker. Runs and matches PyTorch; off by default because it did not help (see below).
+- **A logistic-regression scorer**: trained here, by gradient descent written out in `scorer.cpp`.
 
 How a match is scored:
 
