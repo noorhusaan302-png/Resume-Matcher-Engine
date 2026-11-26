@@ -3,90 +3,27 @@
 //   ./gpt2 "Once upon a time"                 generate (greedy)
 //   ./gpt2 "Once upon a time" -n 80 --temp 0.8 --topk 40 --seed 7
 //   ./gpt2 --bench                            tokens/sec, with and without KV cache
+//   ./gpt2 --serve                            web server + demo page on port 8080
 //   add --gpu to any of these in a GPU build
 //
 // Test hooks used by verify.py:
 //   ./gpt2 --encode "some text"               print token ids
 //   ./gpt2 --ids 1,2,3 --dump-logits out.bin  feed ids, save the last logits
 //   ./gpt2 --ids 1,2,3 --gen-ids 20           feed ids, print 20 greedy ids
+#include "generate.h"
 #include "model.h"
+#include "server.h"
 #include "tokenizer.h"
-#include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <random>
 #include <string>
 #include <vector>
-
-static const int EOS = 50256;   // <|endoftext|>
 
 static double now() {
     using namespace std::chrono;
     return duration<double>(steady_clock::now().time_since_epoch()).count();
-}
-
-// Pick the next token from the logits.
-//   temp <= 0 : greedy, always the highest score
-//   otherwise : keep the top_k best, soften with temperature, roll the dice
-static int sample(const float *logits, int V, float temp, int top_k, std::mt19937 &rng) {
-    if (temp <= 0) return (int)(std::max_element(logits, logits + V) - logits);
-
-    std::vector<int> idx(V);
-    for (int i = 0; i < V; i++) idx[i] = i;
-    int k = (top_k > 0 && top_k < V) ? top_k : V;
-    std::partial_sort(idx.begin(), idx.begin() + k, idx.end(),
-                      [&](int a, int b) { return logits[a] > logits[b]; });
-
-    std::vector<double> prob(k);
-    double mx = logits[idx[0]], sum = 0;
-    for (int i = 0; i < k; i++) { prob[i] = exp((logits[idx[i]] - mx) / temp); sum += prob[i]; }
-    double r = std::uniform_real_distribution<double>(0, sum)(rng);
-    for (int i = 0; i < k; i++) {
-        r -= prob[i];
-        if (r <= 0) return idx[i];
-    }
-    return idx[k - 1];
-}
-
-struct GenOptions {
-    int n_new = 50;
-    float temp = 0;       // 0 = greedy
-    int top_k = 40;
-    unsigned seed = 1;
-    bool use_cache = true;
-    bool stop_at_eos = true;
-};
-
-// Feed the prompt, then keep generating. Calls on_token for each new token.
-template <class F>
-static std::vector<int> generate(Engine &e, const std::vector<int> &prompt, int V, int max_pos,
-                                 const GenOptions &o, F on_token) {
-    std::mt19937 rng(o.seed);
-    std::vector<int> ctx = prompt, out;
-    const float *logits = nullptr;
-
-    e.reset();
-    for (int t : ctx) logits = e.step(t);
-
-    while ((int)out.size() < o.n_new && (int)ctx.size() < max_pos && logits) {
-        int next = sample(logits, V, o.temp, o.top_k, rng);
-        if (o.stop_at_eos && next == EOS) break;
-        out.push_back(next);
-        ctx.push_back(next);
-        on_token(next);
-        if ((int)out.size() == o.n_new || (int)ctx.size() >= max_pos) break;
-
-        if (o.use_cache) {
-            logits = e.step(next);                    // just the 1 new token
-        } else {
-            e.reset();                                // throw the cache away...
-            for (int t : ctx) logits = e.step(t);     // ...and redo every token
-        }
-    }
-    return out;
 }
 
 static std::vector<int> parse_ids(const char *s) {
@@ -104,7 +41,7 @@ static void bench(Engine &e, const Tokenizer &tok, const Model &m) {
         tok.encode("The quick brown fox jumps over the lazy dog. In a land far away, there was");
     GenOptions o;
     o.stop_at_eos = false;
-    auto nothing = [](int) {};
+    auto nothing = [](int) { return true; };
 
     // time to read the prompt
     e.reset();
@@ -140,7 +77,8 @@ int main(int argc, char **argv) {
     std::string prompt_text, encode_text;
     const char *ids_arg = nullptr, *dump_path = nullptr;
     int gen_ids = 0;
-    bool do_bench = false, use_gpu = false, have_prompt = false;
+    bool do_bench = false, use_gpu = false, have_prompt = false, do_serve = false;
+    ServerOptions so;
 
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
@@ -155,6 +93,9 @@ int main(int argc, char **argv) {
         else if (a == "--no-cache") o.use_cache = false;
         else if (a == "--gpu") use_gpu = true;
         else if (a == "--bench") do_bench = true;
+        else if (a == "--serve") do_serve = true;
+        else if (a == "--port") so.port = atoi(next());
+        else if (a == "--host") so.host = next();
         else if (a == "--encode") encode_text = next();
         else if (a == "--ids") ids_arg = next();
         else if (a == "--dump-logits") dump_path = next();
@@ -201,10 +142,13 @@ int main(int argc, char **argv) {
         } else {
             o.n_new = gen_ids;
             o.stop_at_eos = false;
-            std::vector<int> out = generate(*e, ids, m.cfg.vocab, m.cfg.max_pos, o, [](int) {});
+            std::vector<int> out = generate(*e, ids, m.cfg.vocab, m.cfg.max_pos, o, [](int) { return true; });
             for (size_t i = 0; i < out.size(); i++) printf(i ? ",%d" : "%d", out[i]);
             printf("\n");
         }
+    } else if (do_serve) {
+        so.backend = use_gpu ? "cuda" : "cpu";
+        rc = run_server(*e, tok, m, so);
     } else if (do_bench) {
         bench(*e, tok, m);
     } else if (have_prompt) {
@@ -219,6 +163,7 @@ int main(int argc, char **argv) {
             std::vector<int> out = generate(*e, prompt, m.cfg.vocab, m.cfg.max_pos, o, [&](int t) {
                 printf("%s", tok.decode(t).c_str());
                 fflush(stdout);
+                return true;
             });
             double s = now() - t0;
             printf("\n\n[%d tokens in %.2f s, %.1f tok/s incl. prompt]\n", (int)out.size(), s,
@@ -226,7 +171,8 @@ int main(int argc, char **argv) {
         }
     } else {
         printf("usage: %s \"prompt\" [-n N] [--temp T] [--topk K] [--seed S] [--no-cache] [--gpu]\n"
-               "       %s --bench [--gpu]\n", argv[0], argv[0]);
+               "       %s --bench [--gpu]\n"
+               "       %s --serve [--port 8080] [--host 127.0.0.1] [--gpu]\n", argv[0], argv[0], argv[0]);
         rc = 1;
     }
 

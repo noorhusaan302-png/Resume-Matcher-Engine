@@ -1,7 +1,7 @@
 # Study guide
 
 Read the code in this order: `model.cpp` (bottom half, `CpuEngine::step`), then
-`gpu.cu`, then `tokenizer.cpp`, then `main.cpp`. Everything in the GPU file is a
+`gpu.cu`, then `tokenizer.cpp`, then `generate.h` and `main.cpp`, then `server.cpp`. Everything in the GPU file is a
 copy of a step you already saw on the CPU.
 
 ## The numbers to know
@@ -112,3 +112,26 @@ Every thread in a head reads the whole row to find the max and the sum. If threa
 
 **How does the weight get onto the GPU?**
 One `cudaMalloc` for all 124M floats and one `cudaMemcpy`. Each weight's GPU address is the same offset as its CPU address (`dev()` in `gpu.cu`).
+
+## The server
+
+**How does the server work?**
+Plain POSIX sockets: `socket`, `bind`, `listen`, then `accept` in a loop. Each connection gets its own thread, which reads one HTTP request, answers it and closes.
+
+**Two people send a prompt at the same moment. What happens?**
+There is one engine with one KV cache, so a mutex (`engine_lock`) lets one request generate at a time. The second waits in line. Running both at once would mix their tokens into the same cache.
+
+**How does streaming work?**
+Server-sent events. The response has no length; after each token the server writes `data: {json}` followed by a blank line, and the browser reads them as they arrive. It ends with `data: [DONE]`, the same as OpenAI's API.
+
+**Why is there UTF-8 handling in the server?**
+A token is raw bytes and can end halfway through a character (an emoji is 4 bytes and may be split across tokens). JSON must be valid UTF-8, so `take_valid_utf8` holds back an unfinished character until the rest arrives.
+
+**How do you protect a server that anyone can reach?**
+Limits on everything a client controls: 16 KB of headers, 64 KB of body, 512 new tokens, 32 open connections, a 10 second silence timeout and a 20 second deadline for the whole request. Bad input gets a 400 with a reason. If the client disconnects, generation stops so the engine is not working for nobody.
+
+**Why is SIGPIPE ignored?**
+Writing to a socket the client already closed sends SIGPIPE, which kills the process by default. Ignoring it turns that into a failed `send`, which the code handles.
+
+**What is missing before real production use?**
+HTTPS, login or API keys, per-user rate limiting, and batching so several requests can share the GPU. In a deployment a reverse proxy such as nginx would handle HTTPS and rate limits in front of it.

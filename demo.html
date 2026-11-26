@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPT-2 Engine</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1c1b19; --muted: #6b6860; --line: #dedbd2;
+    --accent: #1f6f5c; --accent-ink: #ffffff; --gen: #0f5c4a; --gen-bg: #e3f1ec; --warn: #a23b2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e9e7e1; --muted: #9a978f; --line: #30343a;
+      --accent: #4fb39a; --accent-ink: #0d1512; --gen: #8fdcc6; --gen-bg: #1c3a33; --warn: #f08a76;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 56px; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  textarea {
+    width: 100%; min-height: 96px; resize: vertical; padding: 12px 14px;
+    font: inherit; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px;
+  }
+  textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 18px 0; }
+  .controls output { float: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: inherit; font-weight: 600; padding: 10px 20px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);
+  }
+  button.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .stats { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; margin-left: auto; }
+  .stats b { color: var(--ink); font-weight: 600; }
+  #out {
+    margin-top: 20px; padding: 16px 18px; min-height: 140px; white-space: pre-wrap; overflow-wrap: anywhere;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  }
+  #out .gen { color: var(--gen); background: var(--gen-bg); border-radius: 3px; }
+  #out .hint { color: var(--muted); }
+  #err { color: var(--warn); margin-top: 10px; min-height: 1.4em; }
+  footer { margin-top: 30px; color: var(--muted); font-size: 0.85rem; }
+  footer a { color: inherit; }
+  @media (max-width: 560px) { .controls { grid-template-columns: 1fr; } .stats { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>GPT-2 Engine</h1>
+  <p class="sub">GPT-2 (124M) running on an inference engine written from scratch in C++ and CUDA.
+     Type the start of some text and it continues it.</p>
+
+  <label for="prompt">Prompt</label>
+  <textarea id="prompt" maxlength="4000" spellcheck="false">The best way to learn how computers work is</textarea>
+
+  <div class="controls">
+    <div><label for="max">Length <output id="maxv"></output></label>
+         <input id="max" type="range" min="16" max="256" step="8" value="96"></div>
+    <div><label for="temp">Temperature <output id="tempv"></output></label>
+         <input id="temp" type="range" min="0" max="1.5" step="0.05" value="0.8"></div>
+    <div><label for="topk">Top-k <output id="topkv"></output></label>
+         <input id="topk" type="range" min="1" max="200" step="1" value="40"></div>
+  </div>
+
+  <div class="row">
+    <button id="go">Generate</button>
+    <button id="stop" class="ghost" disabled>Stop</button>
+    <span class="stats" id="stats" aria-live="polite"></span>
+  </div>
+
+  <div id="out" aria-live="polite"><span class="hint">The continuation appears here, one token at a time.</span></div>
+  <div id="err" role="alert"></div>
+
+  <footer>
+    GPT-2 is a small model from 2019, so expect it to ramble and repeat itself.
+    Temperature 0 always picks the most likely token.
+    <span id="backend"></span>
+    Source: <a href="https://github.com/noorhusaan302-png/GPT-2-Engine">github.com/noorhusaan302-png/GPT-2-Engine</a>
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const sliders = [["max", "maxv", v => v + " tokens"], ["temp", "tempv", v => (+v).toFixed(2)], ["topk", "topkv", v => v]];
+for (const [id, out, fmt] of sliders) {
+  const show = () => { $(out).textContent = fmt($(id).value); };
+  $(id).addEventListener("input", show);
+  show();
+}
+
+fetch("/stats").then(r => r.json()).then(s => {
+  $("backend").textContent = "Running on " + (s.backend === "cuda" ? "an NVIDIA GPU (CUDA)" : "the CPU") + ".";
+}).catch(() => {});
+
+let controller = null;
+
+function setBusy(busy) {
+  $("go").disabled = busy;
+  $("stop").disabled = !busy;
+}
+
+async function run() {
+  const prompt = $("prompt").value;
+  if (!prompt.trim()) { $("err").textContent = "Type a prompt first."; return; }
+  $("err").textContent = "";
+  $("stats").textContent = "";
+
+  // Show the prompt, then a highlighted span the generated text is appended to.
+  const out = $("out");
+  out.textContent = prompt;
+  const gen = document.createElement("span");
+  gen.className = "gen";
+  out.appendChild(gen);
+
+  controller = new AbortController();
+  setBusy(true);
+  const started = performance.now();
+  let pieces = 0;
+
+  try {
+    const res = await fetch("/v1/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: "gpt2", prompt, stream: true,
+        max_tokens: +$("max").value, temperature: +$("temp").value, top_k: +$("topk").value,
+      }),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => null);
+      throw new Error(e && e.error ? e.error.message : "Server error " + res.status);
+    }
+
+    // The server streams "data: {json}\n\n" events. Read them as they arrive.
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let cut;
+      while ((cut = buffer.indexOf("\n\n")) >= 0) {
+        const line = buffer.slice(0, cut);
+        buffer = buffer.slice(cut + 2);
+        if (!line.startsWith("data: ")) continue;
+        const data = line.slice(6);
+        if (data === "[DONE]") continue;
+        const msg = JSON.parse(data);
+        const piece = msg.choices[0].text;
+        if (piece) { gen.textContent += piece; pieces++; }
+        if (msg.timings) {
+          $("stats").innerHTML = "";
+          const b = document.createElement("b");
+          b.textContent = msg.timings.tokens_per_second.toFixed(1) + " tokens/sec";
+          $("stats").append(b, " · " + msg.usage.completion_tokens + " tokens in " +
+                               msg.timings.seconds.toFixed(2) + " s");
+        } else {
+          const secs = (performance.now() - started) / 1000;
+          $("stats").textContent = pieces + " tokens · " + secs.toFixed(1) + " s";
+        }
+      }
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") $("err").textContent = e.message || "Something went wrong.";
+  } finally {
+    setBusy(false);
+    controller = null;
+  }
+}
+
+$("go").addEventListener("click", run);
+$("stop").addEventListener("click", () => { if (controller) controller.abort(); });
+$("prompt").addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !$("go").disabled) run();
+});
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 CXX      ?= g++
-CXXFLAGS ?= -O3 -std=c++17 -Wall
-SRC       = main.cpp model.cpp tokenizer.cpp
-HDR       = model.h tokenizer.h
+CXXFLAGS ?= -O3 -std=c++17 -Wall -pthread
+SRC       = main.cpp model.cpp tokenizer.cpp server.cpp
+HDR       = model.h tokenizer.h generate.h server.h
 
 # CPU engine. Works anywhere, including a Mac.
 gpt2: $(SRC) $(HDR)
@@ -14,7 +14,7 @@ gpt2_emu: $(SRC) $(HDR) gpu.cu cuda_shim.h
 
 # The real thing. Needs an NVIDIA GPU and the CUDA toolkit (nvcc).
 gpt2_cuda: $(SRC) $(HDR) gpu.cu
-	nvcc -O3 -std=c++17 -DWITH_GPU $(SRC) gpu.cu -o $@
+	nvcc -O3 -std=c++17 -DWITH_GPU $(SRC) gpu.cu -o $@ -lpthread
 
 verify: gpt2
 	python verify.py
