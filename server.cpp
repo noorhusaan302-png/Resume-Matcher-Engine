@@ -471,6 +471,16 @@ void handle_connection(Server &sv, int fd) {
     sv.n_requests++;
     if (rc > 0) {
         send_response(fd, rc, "application/json", error_json(status_text(rc)));
+        // The client may still be sending (say, a body that was too big). Closing
+        // now would reset the connection and it would never see our answer. So:
+        // say we are done writing, then swallow what is left for a moment.
+        shutdown(fd, SHUT_WR);
+        timeval quick{1, 0};
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &quick, sizeof(quick));
+        char sink[4096];
+        size_t swallowed = 0;
+        ssize_t n;
+        while (swallowed < 1024 * 1024 && (n = recv(fd, sink, sizeof(sink), 0)) > 0) swallowed += (size_t)n;
     } else if (rc == 0) {
         if (path == "/v1/completions") {
             if (method == "POST") handle_completion(sv, fd, body);

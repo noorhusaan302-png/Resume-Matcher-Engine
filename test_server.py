@@ -19,7 +19,10 @@ def call(path, body=None, raw=None):
         with urllib.request.urlopen(req, timeout=120) as r:
             return r.status, r.read().decode()
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode()
+        try:
+            return e.code, e.read().decode()
+        except OSError:
+            return e.code, ""
 
 
 def check(name, ok, detail=""):
