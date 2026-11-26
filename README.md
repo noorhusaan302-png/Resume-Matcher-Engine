@@ -44,17 +44,17 @@ No resume or job text is sent to a third-party AI API. The models run on your ma
 For each job, a fit score, the skills you have and lack, and every requirement with the resume line that answers it. An example, shortened:
 
 ```text
-Software Engineering Intern                                       63% fit
-Acme Avionics                                      11 of 19 lines matched
+Software Engineering Intern                               63% fit
+Acme Avionics                              11 of 19 lines matched
 
-IN THE RESUME       Python  C++  Rust  CI/CD  Linux  Git  concurrency  networking
-NOT IN THE RESUME   signal processing  simulation  real-time systems  observability
+IN THE RESUME       Python  C++  Rust  Linux  Git  networking
+NOT IN THE RESUME   signal processing  simulation  observability
 
- 98%  Familiarity with Linux, embedded systems, concurrency, networking ...   preferred
-      closest line in the resume: Backend & Systems: REST/HTTP APIs, JSON, ... socket programming, Linux/Unix
- 73%  Expand automated unit, integration, and hardware-in-the-loop testing    responsibility
-      closest line in the resume: Verified with 18 integration tests against a mock LLM ...
- 41%  Develop embedded and real-time software for sensor processing           responsibility
+ 98%  Familiarity with Linux, concurrency, networking ...
+      resume: "Backend & Systems: ... socket programming, Linux"
+ 73%  Expand automated unit and integration testing
+      resume: "Verified with 18 integration tests against ..."
+ 41%  Develop embedded and real-time software
       nothing in the resume comes close
 ```
 
@@ -164,8 +164,8 @@ Needs an NVIDIA GPU and the CUDA toolkit.
 ```bash
 make engine_cuda
 ./engine_cuda --serve --gpu
-./engine_cuda --bench-embed --gpu                    # texts/sec, CPU against GPU
-python verify_minilm.py --bin ./engine_cuda --gpu    # same checks, on the GPU
+./engine_cuda --bench-embed --gpu                   # CPU against GPU
+python verify_minilm.py --bin ./engine_cuda --gpu   # checks, on the GPU
 ```
 
 No GPU? `make engine_emu` builds the same kernels as plain CPU loops, so their logic can still be tested. It is slow and is not a benchmark.
@@ -195,7 +195,7 @@ python verify.py            # compares against PyTorch
 ```bash
 curl http://127.0.0.1:8080/v1/match \
   -H "Content-Type: application/json" \
-  -d '{"resume": "Languages: Python, SQL\n- Built a REST API in Java.", "top_k": 5}'
+  -d '{"resume": "Languages: Python, SQL. Built a REST API.", "top_k": 5}'
 ```
 
 | Route | What it does |
@@ -215,39 +215,41 @@ The server is written on raw POSIX sockets: one thread per connection, size limi
 ## Train the Scorer
 
 ```bash
-./engine --train-scorer data/scorer_train.tsv     # prints the loss and the table above, writes scorer.txt
+./engine --train-scorer data/scorer_train.tsv     # writes scorer.txt
 ```
 
-Logistic regression by batch gradient descent with a small L2 penalty, written out in `scorer.cpp`. `data/scorer_train.tsv` holds the 237 labelled lines as numbers only: no resume or job text. Delete `scorer.txt` and the hand-tuned formula is used instead.
+It prints the loss as it falls and the comparison table above. Logistic regression by batch gradient descent with a small L2 penalty, written out in `scorer.cpp`. `data/scorer_train.tsv` holds the 237 labelled lines as numbers only: no resume or job text. Delete `scorer.txt` and the hand-tuned formula is used instead.
 
 ---
 
 ## Project Structure
 
 ```text
-├── matcher.h / matcher.cpp            # Splits resumes and job posts, the skills list, retrieve then score
-├── scorer.h / scorer.cpp              # Logistic regression: predicting, and training by gradient descent
-├── scorer.txt                         # The trained weights
-├── resume.h / resume.cpp              # Resume text to fields (name, education, projects, jobs)
-├── encoder.h / encoder.cpp            # MiniLM and the reranker on the CPU
-├── wordpiece.h / wordpiece.cpp        # MiniLM's tokenizer (matches Hugging Face)
-├── gpu_encoder.cu                     # MiniLM's CUDA kernels: many texts in one batch
-├── model.h / model.cpp                # GPT-2 weight loader and CPU engine
-├── tokenizer.h / tokenizer.cpp        # GPT-2's tokenizer (byte-pair encoding)
-├── gpu.cu                             # GPT-2's CUDA kernels and KV cache
-├── gpu_common.h / cuda_shim.h         # Kernel launch macro; fake CUDA for machines with no GPU
-├── ops.h                              # Math both models share: matmul, layernorm, GELU
-├── embed_cache.h                      # LRU cache of embeddings, saved to disk
-├── vector_store.h / vector_store.cpp  # Built-in search and the Qdrant client
-├── server.h / server.cpp              # HTTP server on raw sockets
-├── json.h / json.cpp                  # Small JSON reader and writer
-├── main.cpp                           # Command line and benchmarks
-├── demo.html                          # The page
-├── export*.py / verify*.py            # Download weights; check every model against PyTorch
-├── test_server.py                     # Checks a running server
-├── data/                              # The labelled lines the scorer was trained on
-├── docs/                              # Badge images for this page
-└── STUDY.md                           # How it all works, as questions and answers
+├── matcher.*          # Splits resumes and job posts, skills list, scoring
+├── scorer.*           # Logistic regression: predict, and train
+├── scorer.txt         # The trained weights
+├── resume.*           # Resume text to fields
+├── encoder.*          # MiniLM and the reranker on the CPU
+├── wordpiece.*        # MiniLM's tokenizer (matches Hugging Face)
+├── gpu_encoder.cu     # MiniLM's CUDA kernels: many texts in one batch
+├── model.*            # GPT-2 weight loader and CPU engine
+├── tokenizer.*        # GPT-2's tokenizer (byte-pair encoding)
+├── gpu.cu             # GPT-2's CUDA kernels and KV cache
+├── gpu_common.h       # Kernel launch macro and error checks
+├── cuda_shim.h        # Fake CUDA, for machines with no GPU
+├── ops.h              # Shared math: matmul, layernorm, GELU
+├── embed_cache.h      # LRU cache of embeddings, saved to disk
+├── vector_store.*     # Built-in search and the Qdrant client
+├── server.*           # HTTP server on raw sockets
+├── json.*             # Small JSON reader and writer
+├── main.cpp           # Command line and benchmarks
+├── demo.html          # The page
+├── export*.py         # Download weights into flat binary files
+├── verify*.py         # Check every model against PyTorch
+├── test_server.py     # Checks a running server
+├── data/              # The labelled lines the scorer was trained on
+├── docs/              # Badge images for this page
+└── STUDY.md           # How it all works, as questions and answers
 ```
 
 ---
@@ -255,9 +257,9 @@ Logistic regression by batch gradient descent with a small L2 penalty, written o
 ## Testing
 
 ```bash
-python verify_minilm.py     # tokenizer and embeddings against Hugging Face and PyTorch
+python verify_minilm.py     # tokenizer and embeddings against PyTorch
 python verify.py            # GPT-2 against PyTorch
-python verify_reranker.py   # reranker against PyTorch (after: python export_reranker.py)
+python verify_reranker.py   # reranker (after: python export_reranker.py)
 ./engine --serve &
 python test_server.py       # every route, good input and bad
 ```
