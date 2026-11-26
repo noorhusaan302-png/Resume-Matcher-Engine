@@ -1,4 +1,4 @@
-scorer v1 (logistic regression trained by ./gpt2 --train-scorer on 237 labelled lines)
+scorer v1 (logistic regression trained by ./engine --train-scorer on 237 labelled lines)
 features cos cos3 skill has_skills
 mean 0.30051097 0.22578186 0.11533038 0.52742616
 sd 0.1600062 0.11758845 0.3078353 0.49924724

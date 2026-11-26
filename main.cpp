@@ -1,25 +1,25 @@
 // main.cpp - command line: generate text, benchmark, and a few test hooks.
 //
-//   ./gpt2 "Once upon a time"                 generate (greedy)
-//   ./gpt2 "Once upon a time" -n 80 --temp 0.8 --topk 40 --seed 7
-//   ./gpt2 --bench                            tokens/sec, with and without KV cache
-//   ./gpt2 --serve                            web server + page on port 8080
-//   ./gpt2 --serve --qdrant http://127.0.0.1:6333    keep job vectors in Qdrant
-//   ./gpt2 --match resume.txt                 rank the saved jobs (jobs.json) for a resume
-//   ./gpt2 --train-scorer data/scorer_train.tsv   train the scoring model, write scorer.txt
+//   ./engine "Once upon a time"                 generate (greedy)
+//   ./engine "Once upon a time" -n 80 --temp 0.8 --topk 40 --seed 7
+//   ./engine --bench                            tokens/sec, with and without KV cache
+//   ./engine --serve                            web server + page on port 8080
+//   ./engine --serve --qdrant http://127.0.0.1:6333    keep job vectors in Qdrant
+//   ./engine --match resume.txt                 rank the saved jobs (jobs.json) for a resume
+//   ./engine --train-scorer data/scorer_train.tsv   train the scoring model, write scorer.txt
 //   add --gpu to the GPT-2 commands in a GPU build
 //
 // Test hooks used by verify.py:
-//   ./gpt2 --encode "some text"               print token ids
-//   ./gpt2 --ids 1,2,3 --dump-logits out.bin  feed ids, save the last logits
-//   ./gpt2 --ids 1,2,3 --gen-ids 20           feed ids, print 20 greedy ids
-//   ./gpt2 --lm-score pairs.txt               GPT-2 as a judge: per line "context<TAB>target",
+//   ./engine --encode "some text"               print token ids
+//   ./engine --ids 1,2,3 --dump-logits out.bin  feed ids, save the last logits
+//   ./engine --ids 1,2,3 --gen-ids 20           feed ids, print 20 greedy ids
+//   ./engine --lm-score pairs.txt               GPT-2 as a judge: per line "context<TAB>target",
 //                                             print the average log-probability of the target's tokens
-//   ./gpt2 --rerank "requirement" "resume line"   the reranker's score for one pair
-//   ./gpt2 --wordpiece "some text"            print MiniLM (WordPiece) token ids
-//   ./gpt2 --embed "text" --dump-embedding e.bin   save the text's MiniLM embedding
-//   ./gpt2 --embed-file lines.txt --dump-embedding e.bin   one embedding per line of the file
-//   ./gpt2 --bench-embed                      embeddings/sec (add --gpu in a GPU build)
+//   ./engine --rerank "requirement" "resume line"   the reranker's score for one pair
+//   ./engine --wordpiece "some text"            print MiniLM (WordPiece) token ids
+//   ./engine --embed "text" --dump-embedding e.bin   save the text's MiniLM embedding
+//   ./engine --embed-file lines.txt --dump-embedding e.bin   one embedding per line of the file
+//   ./engine --bench-embed                      embeddings/sec (add --gpu in a GPU build)
 #include "embed_cache.h"
 #include "encoder.h"
 #include "generate.h"
@@ -118,7 +118,7 @@ struct MatchStack {
 #ifdef WITH_GPU
             gpu.reset(make_gpu_embedder(enc));
 #else
-            printf("this build has no GPU backend (make gpt2_cuda)\n");
+            printf("this build has no GPU backend (make engine_cuda)\n");
             return false;
 #endif
         }
@@ -156,7 +156,7 @@ static int match_cli(MatchStack &ms, const char *resume_path, int top_k) {
     std::stringstream ss;
     ss << f.rdbuf();
     MatchResult r = ms.matcher->match(ss.str(), top_k, 0.5f);
-    if (r.jobs_total == 0) { printf("no saved jobs yet. Add some on the page (./gpt2 --serve) first.\n"); return 1; }
+    if (r.jobs_total == 0) { printf("no saved jobs yet. Add some on the page (./engine --serve) first.\n"); return 1; }
     if (!r.warning.empty()) printf("warning: %s\n", r.warning.c_str());
     for (size_t i = 0; i < r.jobs.size(); i++) {
         const JobMatch &m = r.jobs[i];
@@ -229,7 +229,7 @@ static int bench_embed(bool use_gpu) {
         double g = report("GPU, batched:", N, now() - t0);
         printf("GPU vs 1 CPU thread: %.1fx    GPU vs %d CPU threads: %.1fx\n", g / one, threads, g / all);
 #else
-        printf("this build has no GPU backend (make gpt2_cuda)\n");
+        printf("this build has no GPU backend (make engine_cuda)\n");
         return 1;
 #endif
     }
@@ -328,7 +328,7 @@ int main(int argc, char **argv) {
             std::unique_ptr<BatchEmbedder> gpu(make_gpu_embedder(enc));
             vecs = gpu->embed_batch(ids);
 #else
-            printf("this build has no GPU backend (make gpt2_cuda)\n");
+            printf("this build has no GPU backend (make engine_cuda)\n");
             return 1;
 #endif
         } else {
@@ -370,7 +370,7 @@ int main(int argc, char **argv) {
 #ifdef WITH_GPU
                 e = make_gpu_engine(m);
 #else
-                printf("this build has no GPU backend (make gpt2_cuda)\n");
+                printf("this build has no GPU backend (make engine_cuda)\n");
                 return 1;
 #endif
             } else {
@@ -406,7 +406,7 @@ int main(int argc, char **argv) {
 #ifdef WITH_GPU
         e = make_gpu_engine(m);
 #else
-        printf("this build has no GPU backend (make gpt2_cuda)\n");
+        printf("this build has no GPU backend (make engine_cuda)\n");
         return 1;
 #endif
     } else {

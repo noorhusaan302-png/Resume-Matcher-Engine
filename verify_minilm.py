@@ -15,7 +15,7 @@ from transformers import BertTokenizer, BertTokenizerFast
 from export_minilm import load_model
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--bin", default="./gpt2")
+ap.add_argument("--bin", default="./engine")
 ap.add_argument("--random", action="store_true")
 ap.add_argument("--gpu", action="store_true")
 args = ap.parse_args()

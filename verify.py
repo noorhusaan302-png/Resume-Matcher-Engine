@@ -2,8 +2,8 @@
 verify.py - check the C++ engine against PyTorch / the official GPT-2 tokenizer.
 
     python verify.py                      # CPU engine, real GPT-2 weights
-    python verify.py --bin ./gpt2_emu --gpu      # the CUDA kernels, emulated on the CPU
-    python verify.py --bin ./gpt2_cuda --gpu     # the CUDA kernels on a real GPU
+    python verify.py --bin ./engine_emu --gpu      # the CUDA kernels, emulated on the CPU
+    python verify.py --bin ./engine_cuda --gpu     # the CUDA kernels on a real GPU
     python verify.py --random             # if you exported with --random
 
 Three checks:
@@ -18,7 +18,7 @@ import torch
 from export import load_model, bytes_to_unicode, tokenizer_files
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--bin", default="./gpt2")
+ap.add_argument("--bin", default="./engine")
 ap.add_argument("--gpu", action="store_true")
 ap.add_argument("--random", action="store_true")
 ap.add_argument("--tok-dir")

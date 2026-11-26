@@ -186,7 +186,7 @@ int train_scorer(const char *tsv_path, const char *out_path) {
 
     FILE *o = fopen(out_path, "w");
     if (!o) { printf("can't write %s\n", out_path); return 1; }
-    fprintf(o, "scorer v1 (logistic regression trained by ./gpt2 --train-scorer on %zu labelled lines)\nfeatures", rows.size());
+    fprintf(o, "scorer v1 (logistic regression trained by ./engine --train-scorer on %zu labelled lines)\nfeatures", rows.size());
     for (const std::string &n : names) fprintf(o, " %s", n.c_str());
     fprintf(o, "\nmean");
     for (double v : m.mean) fprintf(o, " %.8g", v);
