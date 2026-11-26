@@ -1,0 +1,7 @@
+*.bin
+gpt2
+gpt2_emu
+gpt2_cuda
+venv/
+__pycache__/
+tokfiles/
