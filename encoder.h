@@ -43,6 +43,14 @@ class Encoder {
     std::vector<float> embed(const std::string &text, int *n_tokens = nullptr) const;
     std::vector<float> embed_ids(const std::vector<int> &ids) const;
 
+    // Reranker files only (see export_reranker.py): how well does `passage` answer `query`?
+    // Higher is better; the number is a raw score (a logit), not a 0..1 value.
+    float relevance(const std::string &query, const std::string &passage) const;
+    bool has_head() const { return pool_w != nullptr; }
+
+    // Every token's final vector, [T, C]. `types` = segment per token, or null for all 0.
+    std::vector<float> forward(const std::vector<int> &ids, const std::vector<int> *types) const;
+
     // The weights: one block of memory, and pointers into it. Public so the
     // GPU version (gpu_encoder.cu) can upload the block and find each piece.
     float *buf = nullptr;
@@ -50,6 +58,8 @@ class Encoder {
     float *word_emb = nullptr, *pos_emb = nullptr, *type_emb = nullptr;
     float *emb_ln_w = nullptr, *emb_ln_b = nullptr;
     std::vector<EncoderLayer> layers;
+    float *pool_w = nullptr, *pool_b = nullptr;       // reranker head: [C, C], [C]
+    float *cls_w = nullptr, *cls_b = nullptr;         //                [C], [1]
 };
 
 // Embeds many texts at once. The GPU version pads them to one length and runs

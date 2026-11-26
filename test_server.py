@@ -173,6 +173,43 @@ else:
     code, text = call("/v1/jobs/" + jid, method="DELETE")
     check("404 when deleting it again", code == 404, code)
 
+# ---------------------------------------------------------------- resume parsing (no model needed)
+FULL = """JANE Q. DOE
+jane.doe@example.com | 555-123-4567 | github.com/janedoe
+
+EDUCATION
+University of Maryland College Park, MD
+B.S. in Computer Science | Expected May 2027
+
+SKILLS
+Languages: Python, Go, C++
+Tools: Docker, Git
+
+PROJECTS
+Chess Engine - C++, SDL | GitHub Jan - Mar 2026
+- Wrote a minimax search with alpha-beta pruning.
+- Added an opening book of 2,000 positions.
+
+EXPERIENCE
+Acme Corp Reston, VA
+Software Engineering Intern Jun 2025 - Aug 2025
+- Built a REST API in Go used by 3 teams.
+"""
+code, text = call("/v1/parse", {"resume": FULL})
+p = json.loads(text) if code == 200 else {}
+ok = code == 200 and p["name"] == "Jane Q. Doe" and p["email"] == "jane.doe@example.com" and p["phone"] == "555-123-4567" \
+     and p["education"]["school"] == "University of Maryland" and p["education"]["degree"] == "B.S. in Computer Science" \
+     and p["education"]["graduation"] == "Expected May 2027" \
+     and [s["category"] for s in p["skills"]] == ["Languages", "Tools"] and p["skills"][0]["items"] == ["Python", "Go", "C++"] \
+     and len(p["projects"]) == 1 and p["projects"][0]["title"] == "Chess Engine" and p["projects"][0]["tech"] == "C++, SDL" \
+     and p["projects"][0]["dates"] == "Jan - Mar 2026" and len(p["projects"][0]["bullets"]) == 2 \
+     and len(p["experience"]) == 1 and p["experience"][0]["title"] == "Software Engineering Intern" \
+     and p["experience"][0]["org"] == "Acme Corp" and p["experience"][0]["dates"] == "Jun 2025 - Aug 2025" \
+     and "Docker" in p["recognised_skills"]
+check("POST /v1/parse reads name, contact, education, skills, projects and jobs", ok, (code, text[:500]))
+code, text = call("/v1/parse", {"resume": 7})
+check("400 when a resume to parse is not a string", code == 400, code)
+
 code, _ = call("/nope")
 check("404 for an unknown path", code == 404, code)
 

@@ -12,6 +12,8 @@ struct ServerOptions {
     std::string backend = "cpu";      // just for display: "cpu" or "cuda"
     std::string vector_store = "built-in";   // just for display: "built-in" or "qdrant"
     std::string embed_backend = "cpu";       // just for display: where MiniLM runs
+    bool reranker = false;                   // just for display: is the reranker loaded
+    std::string scoring = "hand-tuned";      // just for display: "trained" or "hand-tuned"
 };
 
 // Runs until the process is killed. Returns non-zero if it could not start.

@@ -24,7 +24,7 @@ bool Encoder::load(const char *weights_path, const char *vocab_path) {
     FILE *f = fopen(weights_path, "rb");
     if (!f) { printf("can't open %s (run: python export_minilm.py)\n", weights_path); return false; }
     int h[8];
-    if (fread(h, sizeof(int), 8, f) != 8 || h[0] != 23456) {
+    if (fread(h, sizeof(int), 8, f) != 8 || (h[0] != 23456 && h[0] != 23457)) {
         printf("%s: bad header\n", weights_path);
         fclose(f);
         return false;
@@ -35,7 +35,8 @@ bool Encoder::load(const char *weights_path, const char *vocab_path) {
 
     // per layer: qkv 3C*C + 3C, out C*C + C, two layernorms 4C, MLP 2*C*I + I + C
     size_t per_layer = 4 * C * C + 2 * C * I + I + 9 * C;
-    total = V * C + P * C + Ty * C + 2 * C + L * per_layer;
+    bool head = (h[0] == 23457);                 // a reranker file: the same model plus a scoring head
+    total = V * C + P * C + Ty * C + 2 * C + L * per_layer + (head ? C * C + C + C + 1 : 0);
     buf = (float *)malloc(total * sizeof(float));
     if (!buf) { printf("out of memory\n"); fclose(f); return false; }
     size_t got = fread(buf, sizeof(float), total, f);
@@ -59,6 +60,10 @@ bool Encoder::load(const char *weights_path, const char *vocab_path) {
         l.ff2_w = take(cur, I * C);     l.ff2_b = take(cur, C);
         l.ln2_w = take(cur, C);         l.ln2_b = take(cur, C);
     }
+    if (head) {
+        pool_w = take(cur, C * C); pool_b = take(cur, C);
+        cls_w = take(cur, C);      cls_b = take(cur, 1);
+    }
     if ((size_t)(cur - buf) != total) return false;
 
     if (!tok.load(vocab_path)) return false;
@@ -78,22 +83,61 @@ std::vector<float> Encoder::embed(const std::string &text, int *n_tokens) const 
     return embed_ids(ids);
 }
 
-std::vector<float> Encoder::embed_ids(const std::vector<int> &ids_in) const {
+std::vector<float> Encoder::embed_ids(const std::vector<int> &ids) const {
+    const int C = cfg.hidden;
+    std::vector<float> x = forward(ids, nullptr);
+    const int T = (int)(x.size() / C);
+    if (T == 0) return std::vector<float>(C, 0.0f);
+
+    // Mean pooling, then scale to length 1.
+    std::vector<float> e(C, 0.0f);
+    for (int t = 0; t < T; t++)
+        for (int i = 0; i < C; i++) e[i] += x[(size_t)t * C + i];
+    double norm = 0;
+    for (int i = 0; i < C; i++) { e[i] /= T; norm += (double)e[i] * e[i]; }
+    float inv = norm > 0 ? (float)(1.0 / sqrt(norm)) : 0.0f;
+    for (int i = 0; i < C; i++) e[i] *= inv;
+    return e;
+}
+
+// The reranker: both texts go through the model as ONE sequence,
+//     [CLS] requirement [SEP] resume line [SEP]
+// so every word of one can attend to every word of the other. The [CLS] token's
+// final vector then goes through a small head that turns it into one score.
+float Encoder::relevance(const std::string &query, const std::string &passage) const {
+    if (!pool_w) return 0.0f;
+    const int C = cfg.hidden;
+    std::vector<int> a = tok.encode(query, 96), b = tok.encode(passage, 256);   // each is [CLS] ... [SEP]
+    std::vector<int> ids = a, types(a.size(), 0);                               // segment 0: the requirement
+    for (size_t i = 1; i < b.size(); i++) { ids.push_back(b[i]); types.push_back(1); }   // segment 1: the resume line
+    std::vector<float> x = forward(ids, &types);
+    if (x.empty()) return 0.0f;
+
+    std::vector<float> pooled(C);
+    linear(pooled.data(), x.data(), pool_w, pool_b, C, C);                     // x.data() = the [CLS] row
+    for (int i = 0; i < C; i++) pooled[i] = tanhf(pooled[i]);
+    return dot(pooled.data(), cls_w, C) + cls_b[0];
+}
+
+// Run the tokens through the model. Returns every token's final vector: [T, C].
+// `types` says which segment each token belongs to (all 0 for a single text).
+std::vector<float> Encoder::forward(const std::vector<int> &ids_in, const std::vector<int> *types) const {
     const int C = cfg.hidden, I = cfg.inter, H = cfg.n_head, hd = C / H;
     std::vector<int> ids = ids_in;
     if ((int)ids.size() > cfg.max_pos) ids.resize(cfg.max_pos);
     const int T = (int)ids.size();
-    if (T == 0) return std::vector<float>(C, 0.0f);
+    if (T == 0) return {};
 
     std::vector<float> x((size_t)T * C), tmp((size_t)T * C), qkv((size_t)T * 3 * C), ctx((size_t)T * C);
     std::vector<float> ff(I), scores(T);
 
-    // 1. Embedding: which token + which position + segment 0, then layernorm.
+    // 1. Embedding: which token + which position + which segment, then layernorm.
     for (int t = 0; t < T; t++) {
         int id = (ids[t] >= 0 && ids[t] < cfg.vocab) ? ids[t] : tok.unk;
         float *xt = &x[(size_t)t * C];
+        int ty = types && (*types)[t] > 0 && (*types)[t] < cfg.type_vocab ? (*types)[t] : 0;
         for (int i = 0; i < C; i++)
-            xt[i] = word_emb[(size_t)id * C + i] + pos_emb[(size_t)t * C + i] + type_emb[i];
+            xt[i] = word_emb[(size_t)id * C + i] + pos_emb[(size_t)t * C + i] + type_emb[(size_t)ty * C + i];
         layernorm(xt, xt, emb_ln_w, emb_ln_b, C, 1e-12f);
     }
 
@@ -139,15 +183,7 @@ std::vector<float> Encoder::embed_ids(const std::vector<int> &ids_in) const {
         }
     }
 
-    // 4. Mean pooling, then scale to length 1.
-    std::vector<float> e(C, 0.0f);
-    for (int t = 0; t < T; t++)
-        for (int i = 0; i < C; i++) e[i] += x[(size_t)t * C + i];
-    double norm = 0;
-    for (int i = 0; i < C; i++) { e[i] /= T; norm += (double)e[i] * e[i]; }
-    float inv = norm > 0 ? (float)(1.0 / sqrt(norm)) : 0.0f;
-    for (int i = 0; i < C; i++) e[i] *= inv;
-    return e;
+    return x;
 }
 
 float cosine(const std::vector<float> &a, const std::vector<float> &b) {

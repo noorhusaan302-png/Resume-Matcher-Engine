@@ -1,7 +1,7 @@
 # Study guide
 
 Read the code in this order: `model.cpp` (bottom half, `CpuEngine::step`), then
-`gpu.cu`, then `tokenizer.cpp`, then `generate.h` and `main.cpp`, then `server.cpp`. For the matcher: `encoder.cpp`, then `matcher.cpp`, then `vector_store.cpp`. Everything in the GPU file is a
+`gpu.cu`, then `tokenizer.cpp`, then `generate.h` and `main.cpp`, then `server.cpp`. For the matcher: `encoder.cpp`, then `matcher.cpp`, then `scorer.cpp`, then `vector_store.cpp`. Everything in the GPU file is a
 copy of a step you already saw on the CPU.
 
 ## The numbers to know
@@ -195,3 +195,45 @@ Memory. The attention scores are B·H·T·T numbers, which grows with the square
 
 **Why is layernorm two kernels here but one in gpu.cu?**
 In `gpu.cu` every thread recomputes the mean and variance itself, which is fine for one row of 768. With thousands of rows that is too wasteful, so one kernel computes each row's mean and spread once, and a second applies them.
+
+## Training (the scorer)
+
+**Is anything in this project trained, or is it all downloaded?**
+MiniLM and GPT-2 are downloaded. The scorer is trained here. It is logistic regression: score = sigmoid(w . features + bias). The features are four numbers the matcher measures for each requirement; the weights w are learned.
+
+**Walk me through the training.**
+Start with all weights at 0, so every prediction is 0.5. For each labelled line, compare the prediction with the label (1 = met, 0 = not met). The error (prediction minus label) times each feature is that feature's gradient. Average the gradients over all lines and move each weight a small step the other way. Repeat 3000 times. The loss (log loss) falls from 0.69 to 0.13. See `fit()` in `scorer.cpp`.
+
+**Why scale the features first?**
+Cosine similarity runs 0.0 to 0.8 and "has skills" is 0 or 1. Subtracting each feature's mean and dividing by its spread puts them on the same footing, so one step size works for all of them and the weights can be compared with each other.
+
+**What is the L2 penalty for?**
+With 237 examples a model can latch onto quirks of those examples. The penalty pulls every weight slightly toward 0 on each step, which keeps any one feature from dominating.
+
+**How do you know it is not just memorising?**
+Leave-one-post-out cross-validation: train on five job posts, test on the sixth, repeat for each. Lines from the test post are never seen in training. That gave an AUC of 0.989 against 0.977 for the hand-tuned formula.
+
+**What is AUC?**
+Pick one "met" line and one "not met" line at random. AUC is the chance the model scores the met one higher. 1.0 is perfect, 0.5 is a coin flip.
+
+**What are the weaknesses of this training?**
+Small data (237 lines), labelled by one person, and many of the negatives are easy (a nursing resume against a software post). The honest claim is "a little better than hand-tuning on held-out posts", not "accurate in general".
+
+## Experiments that did not work
+
+**Why is the reranker not used?**
+A cross-encoder reads the requirement and a resume line together, which is usually more accurate than comparing two separate embeddings. The engine runs one and it matches PyTorch. But on the labelled lines it scored an AUC of 0.887 on its own against 0.974 for the embedding, and adding it to the scorer did not improve held-out accuracy. It was trained on web search queries, which look nothing like resume lines. It is off by default (`--reranker` turns it on).
+
+**Why is GPT-2 not in the matcher?**
+Two tests. As a second opinion on each match it scored an AUC of 0.67. As a detector of garbled uploads it was only a little better than counting broken-up words. Neither justified it.
+
+**Why keep failed experiments in the README?**
+They answer the question "did you consider X?" with a number instead of a guess.
+
+## Resume parsing
+
+**How does the resume parser work?**
+Rules. Find the section headings (Education, Skills, Projects, Experience). Before the first heading: pull out the email (has an @), the phone (10 or more digits), links, and the name. In Skills: "Category: a, b, c" lines. In Projects and Experience: a line that is not a bullet starts a new entry; a date range at its end is cut off as the dates; bullets attach to the entry above them. See `resume.cpp`.
+
+**Why rules and not a model?**
+Resumes follow a few layouts, so rules get most of them and every decision can be read in the code. The cost is that an unusual layout is read wrong, which is why anything it cannot place goes under "other" instead of being dropped.

@@ -7,6 +7,7 @@
 //   POST   /v1/jobs           add a job post {title, company, url, text}
 //   DELETE /v1/jobs/{id}      remove one
 //   POST   /v1/match          {resume, top_k, threshold} -> jobs ranked by fit
+//   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   GET    /v1/models         lists the loaded models
 //   GET    /stats             request, token and cache counters
 //   GET    /health            "ok"
@@ -16,6 +17,7 @@
 #include "server.h"
 #include "generate.h"
 #include "json.h"
+#include "resume.h"
 #include <arpa/inet.h>
 #include <atomic>
 #include <cctype>
@@ -562,8 +564,8 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         r = sv.matcher->match(resume, (int)top_k, (float)threshold);
     }
     sv.n_matches++;
-    printf("match       %d resume lines  %d of %d jobs scored  cache %zu hit / %zu miss  %.2f s\n", r.resume_lines,
-           r.jobs_considered, r.jobs_total, r.cache_hits, r.cache_misses, r.seconds);
+    printf("match       %d resume lines  %d of %d jobs scored  cache %zu hit / %zu miss  %zu pairs reranked  %.2f s\n",
+           r.resume_lines, r.jobs_considered, r.jobs_total, r.cache_hits, r.cache_misses, r.pairs_reranked, r.seconds);
     fflush(stdout);
 
     std::string o = "{\"object\":\"match\",\"jobs\":[";
@@ -581,16 +583,38 @@ void handle_match(Server &sv, int fd, const std::string &body) {
             o += "{\"text\":" + json_string(q.requirement) + ",\"kind\":" + json_string(q.kind) + ",\"score\":" +
                  json_number(q.score, 4) + ",\"meaning\":" + json_number(q.semantic, 4) + ",\"matched\":" +
                  (q.matched ? "true" : "false") + ",\"resume_line\":" + json_string(q.resume_line) +
-                 ",\"skills_have\":" + json_list(q.skills_have) + ",\"skills_missing\":" + json_list(q.skills_missing) + "}";
+                 ",\"skills_have\":" + json_list(q.skills_have) + ",\"skills_missing\":" + json_list(q.skills_missing) +
+                 ",\"features\":{\"cos\":" + json_number(q.feat.cos, 4) + ",\"cos3\":" + json_number(q.feat.cos3, 4) +
+                 ",\"skill\":" + json_number(q.feat.skill, 4) + ",\"has_skills\":" + json_number(q.feat.has_skills, 1) +
+                 ",\"ce\":" + json_number(q.feat.ce, 4) + "}}";
         }
         o += "]}";
     }
     o += "],\"resume_lines\":" + std::to_string(r.resume_lines) + ",\"jobs_total\":" + std::to_string(r.jobs_total) +
          ",\"jobs_scored\":" + std::to_string(r.jobs_considered) + ",\"threshold\":" + json_number(threshold, 3) +
          ",\"cache\":{\"hits\":" + std::to_string(r.cache_hits) + ",\"misses\":" + std::to_string(r.cache_misses) +
-         "},\"seconds\":" + json_number(r.seconds, 4) + ",\"vector_store\":" + json_string(r.store);
+         "},\"seconds\":" + json_number(r.seconds, 4) + ",\"vector_store\":" + json_string(r.store) +
+         ",\"scoring\":" + json_string(r.scoring) + ",\"reranked\":" + (r.reranked ? "true" : "false") +
+         ",\"pairs_reranked\":" + std::to_string(r.pairs_reranked);
     if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);
     send_json(fd, 200, o + "}");
+}
+
+// The resume as fields. No model involved, so this works even when MiniLM is not loaded.
+void handle_parse(int fd, const std::string &body) {
+    Json j;
+    if (!parse_object(fd, body, j)) return;
+    if (!j["resume"].is_string()) { send_error(fd, 400, "resume is required (the resume as plain text)"); return; }
+    std::string resume = clean_utf8(j["resume"].s);
+    if (resume.size() > Matcher::MAX_RESUME_TEXT) {
+        send_error(fd, 400, "resume is too long (limit " + std::to_string(Matcher::MAX_RESUME_TEXT) + " characters)");
+        return;
+    }
+    ParsedResume r = parse_resume(resume);
+    std::vector<std::string> skills = find_skills(resume);
+    std::string o = resume_json(r);
+    o.pop_back();                                            // reopen the object to add the skills the matcher recognises
+    send_json(fd, 200, o + ",\"recognised_skills\":" + json_list(skills) + "}");
 }
 
 std::string stats_json(Server &sv) {
@@ -605,9 +629,9 @@ std::string stats_json(Server &sv) {
     if (sv.matcher) {
         EmbedCache::Stats c = sv.cache->stats();
         snprintf(b, sizeof(b),
-                 ",\"matches\":%ld,\"texts_embedded\":%ld,\"jobs\":%zu,\"vector_store\":\"%s\",\"embed_backend\":\"%s\","
+                 ",\"matches\":%ld,\"texts_embedded\":%ld,\"jobs\":%zu,\"vector_store\":\"%s\",\"embed_backend\":\"%s\",\"reranker\":%s,\"scoring\":\"%s\","
                  "\"embedding_cache\":{\"entries\":%zu,\"capacity\":%zu,\"hits\":%zu,\"misses\":%zu,\"loaded_from_disk\":%zu}",
-                 sv.n_matches.load(), sv.n_embeddings.load(), sv.matcher->jobs().size(), sv.opt.vector_store.c_str(), sv.opt.embed_backend.c_str(),
+                 sv.n_matches.load(), sv.n_embeddings.load(), sv.matcher->jobs().size(), sv.opt.vector_store.c_str(), sv.opt.embed_backend.c_str(), sv.opt.reranker ? "true" : "false", sv.opt.scoring.c_str(),
                  c.entries, c.capacity, c.hits, c.misses, c.loaded_from_disk);
         o += b;
     }
@@ -629,6 +653,9 @@ void route(Server &sv, int fd, const std::string &method, const std::string &pat
         else if (!sv.matcher) send_error(fd, 503, no_minilm);
         else if (path == "/v1/match") handle_match(sv, fd, body);
         else handle_embeddings(sv, fd, body);
+    } else if (path == "/v1/parse") {
+        if (!post) send_error(fd, 405, "use POST");
+        else handle_parse(fd, body);
     } else if (path == "/v1/jobs") {
         if (!get && !post) send_error(fd, 405, "use GET or POST");
         else if (!sv.matcher) send_error(fd, 503, no_minilm);
@@ -700,7 +727,7 @@ int read_request(int fd, std::string &method, std::string &path, std::string &bo
     body = buf.substr(header_end + 4);
     if (method == "POST") {
         if (chunked || content_length < 0) return 411;
-        bool big = path == "/v1/match" || path == "/v1/jobs" || path == "/v1/embeddings";
+        bool big = path == "/v1/match" || path == "/v1/jobs" || path == "/v1/embeddings" || path == "/v1/parse";
         if ((size_t)content_length > (big ? MAX_BODY_MATCH : MAX_BODY)) return 413;
         while (body.size() < (size_t)content_length) {
             ssize_t n = recv(fd, tmp, sizeof(tmp), 0);
@@ -770,7 +797,8 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
 
     printf("gpt2-engine server on http://%s:%d   Ctrl-C to stop\n", o.host.c_str(), o.port);
     printf("  GPT-2:          %s\n", e ? ("loaded, " + o.backend).c_str() : "not loaded (no gpt2_124M.bin)");
-    if (matcher) printf("  resume matcher: loaded, %s, %zu saved jobs, vector store: %s\n", o.embed_backend.c_str(), matcher->jobs().size(), o.vector_store.c_str());
+    if (matcher) printf("  resume matcher: loaded, %s, %zu saved jobs, vector store: %s, reranker: %s, scoring: %s\n", o.embed_backend.c_str(),
+                       matcher->jobs().size(), o.vector_store.c_str(), o.reranker ? "on" : "off", o.scoring.c_str());
     else printf("  resume matcher: not loaded (no minilm.bin)\n");
     fflush(stdout);
 

@@ -224,7 +224,7 @@ Kind heading_kind(const std::string &line, bool &is_heading) {
          {"location", "locations", "eeo", "the team", "team", "about", "company", "culture"}},
         {Kind::Preferred,
          {"preferred", "nice to have", "nice-to-have", "bonus points", "a plus", "desired", "extra credit",
-          "it would be great", "even better", "stand out", "good to have"},
+          "it would be great", "even better", "stand out", "good to have", "may work on", "example projects", "sample projects"},
          {"plus", "pluses", "ideally"}},
         {Kind::Required,
          {"requirement", "required", "qualification", "what you bring", "what you'll bring", "what you will bring",
@@ -238,7 +238,7 @@ Kind heading_kind(const std::string &line, bool &is_heading) {
         {Kind::Responsibility,
          {"responsibilit", "what you'll do", "what you will do", "what you'll be doing", "what you will be doing",
           "in this role", "duties", "day to day", "day-to-day", "your impact", "what you'll work on",
-          "what you'll experience", "may work on", "what you'll build", "the work"},
+          "what you'll experience", "what you'll build", "the work"},
          {"you will", "you'll", "your role"}},
         // The pitch: a paragraph or two about the role before the real lists start. Not scored
         // when the post also has proper sections.
@@ -423,7 +423,7 @@ const Skill SKILLS[] = {
     {"AWS", {"aws", "amazon web services"}}, {"Azure", {"azure"}}, {"GCP", {"gcp", "google cloud"}},
     {"Docker", {"docker"}}, {"Kubernetes", {"kubernetes", "k8s"}}, {"Terraform", {"terraform"}},
     {"Ansible", {"ansible"}}, {"Jenkins", {"jenkins"}}, {"GitHub Actions", {"github actions"}},
-    {"CI/CD", {"ci/cd", "ci / cd", "continuous integration"}}, {"Linux", {"linux", "unix"}}, {"Git", {"git"}},
+    {"CI/CD", {"ci/cd", "ci / cd", "continuous integration"}}, {"Linux", {"linux", "unix"}}, {"Git", {"git", "github", "gitlab", "version control", "source control"}},
     {"EC2", {"ec2"}}, {"S3", {"S3"}}, {"Lambda", {"aws lambda", "lambda functions"}}, {"Bedrock", {"Bedrock"}},
     {"SageMaker", {"sagemaker"}}, {"Nginx", {"nginx"}}, {"Prometheus", {"Prometheus"}}, {"Grafana", {"grafana"}},
     {"Slurm", {"slurm"}}, {"MPI", {"MPI"}}, {"OpenMP", {"openmp"}},
@@ -441,12 +441,37 @@ const Skill SKILLS[] = {
     {"databases", {"databases", "database"}}, {"caching", {"caching", "cache"}}, {"APIs", {"API", "APIs"}},
     {"Agile", {"agile", "scrum"}},
     {"testing", {"unit testing", "unit tests", "integration tests", "integration testing", "test automation",
-                 "automated tests", "junit", "pytest", "tdd"}},
+                 "automated tests", "automated testing", "automated unit", "junit", "pytest", "tdd"}},
     {"security", {"security", "cybersecurity"}}, {"GPU", {"GPU", "GPUs"}},
     {"HPC", {"HPC", "high-performance computing", "high performance computing"}}, {"inference", {"inference"}},
     {"embeddings", {"embeddings", "vector search", "vector database", "vector databases"}},
     {"RAG", {"RAG", "retrieval-augmented", "retrieval augmented"}},
     {"data pipelines", {"data pipelines", "data pipeline", "etl"}}, {"Excel", {"Microsoft Excel", "MS Excel", "Excel"}},
+    // more languages, frameworks and tools
+    {"Perl", {"Perl"}}, {"Lua", {"Lua"}}, {"Dart", {"Dart"}}, {"Objective-C", {"objective-c"}}, {"R", {"R programming", "RStudio"}},
+    {"Flutter", {"flutter"}}, {"React Native", {"react native"}}, {"Android", {"android"}}, {"iOS", {"iOS"}},
+    {"Svelte", {"svelte"}}, {"Express", {"Express.js", "ExpressJS"}}, {"Laravel", {"laravel"}}, {"Hibernate", {"hibernate"}},
+    {"Tailwind", {"tailwind"}}, {"jQuery", {"jquery"}}, {"Redux", {"redux"}}, {"WebSockets", {"websocket", "websockets"}},
+    {"WebAssembly", {"webassembly", "wasm"}}, {"Protobuf", {"protobuf", "protocol buffers"}}, {"OAuth", {"oauth"}},
+    {"RabbitMQ", {"rabbitmq"}}, {"Airflow", {"airflow"}}, {"dbt", {"dbt"}}, {"Tableau", {"tableau"}}, {"Power BI", {"power bi", "powerbi"}},
+    {"Jupyter", {"jupyter"}}, {"Matplotlib", {"matplotlib"}}, {"Keras", {"keras"}}, {"XGBoost", {"xgboost"}},
+    {"OpenGL", {"opengl"}}, {"Vulkan", {"Vulkan"}}, {"ROS", {"ROS", "ROS2"}}, {"FPGA", {"fpga"}}, {"VHDL", {"vhdl"}},
+    {"Qt", {"Qt"}}, {"CMake", {"cmake"}}, {"Bazel", {"bazel"}}, {"Jira", {"jira"}}, {"Figma", {"figma"}},
+    {"Postman", {"postman"}}, {"Selenium", {"selenium"}}, {"Cypress", {"Cypress"}}, {"Playwright", {"Playwright"}},
+    {"Jest", {"Jest"}}, {"Splunk", {"splunk"}}, {"Datadog", {"datadog"}}, {"Helm", {"Helm"}}, {"Firebase", {"firebase"}},
+    {"Canva", {"canva"}}, {"Adobe Creative Suite", {"adobe creative suite", "photoshop", "illustrator", "adobe"}},
+    {"Salesforce", {"salesforce"}}, {"SAP", {"SAP"}},
+    // broader areas
+    {"cloud", {"cloud infrastructure", "cloud computing", "cloud services", "cloud platforms", "cloud-native", "cloud native"}},
+    {"DevOps", {"devops"}}, {"mobile development", {"mobile development", "mobile apps", "mobile applications"}},
+    {"web development", {"web development", "web applications", "web apps", "frontend", "front-end", "front end"}},
+    {"data science", {"data science"}}, {"statistics", {"statistics", "statistical"}},
+    {"data analysis", {"data analysis", "data analytics", "data-analysis"}},
+    {"optimization", {"linear programming", "nonlinear optimization", "convex optimization", "optimization mathematics"}},
+    {"signal processing", {"signal processing"}}, {"robotics", {"robotics"}}, {"simulation", {"simulation", "simulators"}},
+    {"fault injection", {"fault injection", "fault-injection"}}, {"real-time systems", {"real-time software", "real-time systems", "rtos"}},
+    {"code review", {"code review", "code reviews"}}, {"observability", {"observability", "telemetry"}},
+    {"social media", {"social media"}}, {"SEO", {"SEO"}},
 };
 
 bool term_char(unsigned char c) { return isalnum(c) || c >= 0x80; }
@@ -504,6 +529,15 @@ bool is_soft(const std::string &line) {
                        "available for", "must be able to", "must be enrolled", "legally"});
 }
 
+// "Enrolled in a degree in Computer Science, Data Science, or ..." lists fields of study,
+// not skills to tick off. Such a line is scored on meaning alone.
+bool is_degree_line(const std::string &line) {
+    std::string l = lower(line);
+    bool degree = has_any(l, {"degree", "enrolled", "majoring", "pursuing a", "program in", "bachelor", "master's", "phd", "b.s.", "m.s."});
+    bool study = has_any(l, {"computer science", "engineering", "related field", "related technical", "majors", "university", "program"});
+    return degree && study;
+}
+
 // Having one skill can prove a broader one: a resume that lists SQL has worked with databases.
 void add_implied(std::set<std::string> &have) {
     struct Rule { const char *broad; std::initializer_list<const char *> proof; };
@@ -516,6 +550,12 @@ void add_implied(std::set<std::string> &have) {
         {"NoSQL", {"MongoDB", "DynamoDB", "Cassandra", "Redis"}},
         {"CI/CD", {"GitHub Actions", "Jenkins"}},
         {"inference", {"LLMs", "CUDA", "TensorRT", "ONNX"}},
+        {"cloud", {"AWS", "Azure", "GCP", "EC2", "S3", "Lambda"}},
+        {"web development", {"React", "Angular", "Vue", "Next.js", "HTML", "CSS", "JavaScript", "TypeScript"}},
+        {"mobile development", {"Android", "iOS", "Flutter", "React Native", "Swift", "Kotlin"}},
+        {"DevOps", {"Docker", "Kubernetes", "Terraform", "Ansible", "Jenkins", "CI/CD"}},
+        {"data analysis", {"Pandas", "Tableau", "Power BI", "Excel", "data science"}},
+        {"real-time systems", {"embedded"}},
         {"GPU", {"CUDA"}},
     };
     for (const Rule &r : rules)
@@ -762,40 +802,114 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     }
     res.jobs_considered = (int)cand.size();
 
-    // Stage 2, rerank: score every requirement of every candidate exactly.
-    for (const std::shared_ptr<const Job> &jp : cand) {
-        const Job &job = *jp;
+    // Stage 2: for every requirement of every candidate, the three closest resume lines.
+    struct Top { int idx[3]; float cos[3]; int n = 0; };
+    std::vector<std::vector<Top>> tops(cand.size());
+    for (size_t ji = 0; ji < cand.size(); ji++) {
+        for (const JobChunk &c : cand[ji]->chunks) {
+            Top t;
+            if (c.kind != Kind::Boilerplate) {
+                for (size_t i = 0; i < rvecs.size(); i++) {
+                    float sc = cosine(c.vec, rvecs[i]);
+                    int at = t.n;
+                    while (at > 0 && sc > t.cos[at - 1]) at--;            // keep the three best, in order
+                    if (at >= 3) continue;
+                    for (int k = std::min(t.n, 2); k > at; k--) { t.idx[k] = t.idx[k - 1]; t.cos[k] = t.cos[k - 1]; }
+                    t.idx[at] = (int)i; t.cos[at] = sc;
+                    if (t.n < 3) t.n++;
+                }
+            }
+            tops[ji].push_back(t);
+        }
+    }
+
+    // Stage 3 (only with a reranker): read each requirement together with each of its three lines.
+    // The work is independent per pair, so it is spread over threads; scores are remembered.
+    std::unordered_map<std::string, float> rr;                 // this request's view of the scores
+    auto pair_key = [](const std::string &a, const std::string &b) { return a + '\x1f' + b; };
+    if (rerank_) {
+        std::vector<std::pair<const std::string *, const std::string *>> todo;
+        {
+            std::lock_guard<std::mutex> g(rr_mu_);
+            for (size_t ji = 0; ji < cand.size(); ji++)
+                for (size_t ci = 0; ci < cand[ji]->chunks.size(); ci++)
+                    for (int k = 0; k < tops[ji][ci].n; k++) {
+                        const std::string &q = cand[ji]->chunks[ci].text, &p = texts[tops[ji][ci].idx[k]];
+                        std::string key = pair_key(q, p);
+                        auto it = rr_cache_.find(key);
+                        if (it != rr_cache_.end()) rr[key] = it->second;
+                        else if (!rr.count(key)) { rr[key] = 0; todo.push_back({&q, &p}); }
+                    }
+        }
+        std::vector<float> got(todo.size());
+        std::atomic<size_t> next{0};
+        auto work = [&]() { for (size_t k = next++; k < todo.size(); k = next++) got[k] = rerank_->relevance(*todo[k].first, *todo[k].second); };
+        unsigned hw = std::thread::hardware_concurrency();
+        size_t n_threads = std::min<size_t>(todo.size(), std::min<unsigned>(hw ? hw : 2, 8));
+        std::vector<std::thread> pool;
+        for (size_t t = 1; t < n_threads; t++) pool.emplace_back(work);
+        if (!todo.empty()) work();
+        for (std::thread &t : pool) t.join();
+        std::lock_guard<std::mutex> g(rr_mu_);
+        if (rr_cache_.size() > 200000) rr_cache_.clear();
+        for (size_t k = 0; k < todo.size(); k++) {
+            std::string key = pair_key(*todo[k].first, *todo[k].second);
+            rr[key] = got[k];
+            rr_cache_[key] = got[k];
+        }
+        res.reranked = true;
+        res.pairs_reranked = todo.size();
+    }
+    bool trained = scorer_ && scorer_->loaded && (!scorer_->uses_ce || rerank_);
+    res.scoring = trained ? "trained" : "hand-tuned";
+
+    // Stage 4: score every requirement, then the job.
+    for (size_t ji = 0; ji < cand.size(); ji++) {
+        const Job &job = *cand[ji];
         JobMatch jm;
         jm.id = job.id; jm.title = job.title; jm.company = job.company; jm.url = job.url;
         std::set<std::string> job_have, job_missing;
         double sum = 0, wsum = 0;
-        for (const JobChunk &c : job.chunks) {
+        for (size_t ci = 0; ci < job.chunks.size(); ci++) {
+            const JobChunk &c = job.chunks[ci];
             if (c.kind == Kind::Boilerplate) continue;
+            const Top &t = tops[ji][ci];
             ReqMatch rm;
             rm.requirement = c.text;
             rm.kind = kind_name(c.kind);
-            int best = -1;
-            float best_s = -1;
-            for (size_t i = 0; i < rvecs.size(); i++) {
-                float s = cosine(c.vec, rvecs[i]);
-                if (s > best_s) { best_s = s; best = (int)i; }
+            int best = t.n > 0 ? t.idx[0] : -1;
+            float best_s = t.n > 0 ? t.cos[0] : 0;
+            rm.feat.cos = best_s;
+            for (int k = 0; k < t.n; k++) rm.feat.cos3 += t.cos[k] / t.n;
+            if (rerank_ && t.n > 0) {                              // the reranker picks which of the three lines to show
+                float top_ce = -1e30f;
+                for (int k = 0; k < t.n; k++) {
+                    float v = rr[pair_key(c.text, texts[t.idx[k]])];
+                    if (v > top_ce) { top_ce = v; best = t.idx[k]; }
+                }
+                rm.feat.ce = top_ce;
             }
             rm.semantic = stretch(best_s);
             if (best >= 0) rm.resume_line = texts[best];
-            for (const std::string &s : c.skills) {
-                if (have.count(s)) rm.skills_have.push_back(s);
-                else rm.skills_missing.push_back(s);
-            }
+            bool use_skills = !c.skills.empty() && !is_degree_line(c.text);
+            if (use_skills)
+                for (const std::string &s : c.skills) {
+                    if (have.count(s)) rm.skills_have.push_back(s);
+                    else rm.skills_missing.push_back(s);
+                }
             // "X, Y or Z" is met by any one of them, so the others are not gaps.
-            float skill_part = c.skills.empty() ? 0 : (float)rm.skills_have.size() / c.skills.size();
+            float skill_part = use_skills ? (float)rm.skills_have.size() / c.skills.size() : 0;
             if (!rm.skills_have.empty() && is_any_of(c.text)) { skill_part = 1; rm.skills_missing.clear(); }
+            rm.feat.skill = skill_part;
+            rm.feat.has_skills = use_skills ? 1.0f : 0.0f;
             for (const std::string &s : rm.skills_have) job_have.insert(s);
             for (const std::string &s : rm.skills_missing) job_missing.insert(s);
-            if (c.skills.empty()) rm.score = rm.semantic;
+            if (trained) rm.score = scorer_->predict(rm.feat);         // learned from labelled examples
+            else if (!use_skills) rm.score = rm.semantic;              // the hand-tuned formula
             else rm.score = W_MEANING * rm.semantic + W_SKILLS * skill_part;
             rm.matched = rm.score >= threshold;
             float w = kind_weight(c.kind);
-            if (c.skills.empty() && is_soft(c.text)) w *= SOFT_WEIGHT;
+            if (!use_skills && is_soft(c.text)) w *= SOFT_WEIGHT;
             sum += w * rm.score;
             wsum += w;
             jm.total++;

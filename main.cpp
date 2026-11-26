@@ -6,12 +6,16 @@
 //   ./gpt2 --serve                            web server + page on port 8080
 //   ./gpt2 --serve --qdrant http://127.0.0.1:6333    keep job vectors in Qdrant
 //   ./gpt2 --match resume.txt                 rank the saved jobs (jobs.json) for a resume
+//   ./gpt2 --train-scorer data/scorer_train.tsv   train the scoring model, write scorer.txt
 //   add --gpu to the GPT-2 commands in a GPU build
 //
 // Test hooks used by verify.py:
 //   ./gpt2 --encode "some text"               print token ids
 //   ./gpt2 --ids 1,2,3 --dump-logits out.bin  feed ids, save the last logits
 //   ./gpt2 --ids 1,2,3 --gen-ids 20           feed ids, print 20 greedy ids
+//   ./gpt2 --lm-score pairs.txt               GPT-2 as a judge: per line "context<TAB>target",
+//                                             print the average log-probability of the target's tokens
+//   ./gpt2 --rerank "requirement" "resume line"   the reranker's score for one pair
 //   ./gpt2 --wordpiece "some text"            print MiniLM (WordPiece) token ids
 //   ./gpt2 --embed "text" --dump-embedding e.bin   save the text's MiniLM embedding
 //   ./gpt2 --embed-file lines.txt --dump-embedding e.bin   one embedding per line of the file
@@ -20,10 +24,12 @@
 #include "encoder.h"
 #include "generate.h"
 #include "matcher.h"
+#include "scorer.h"
 #include "model.h"
 #include "server.h"
 #include "tokenizer.h"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -101,6 +107,10 @@ struct MatchStack {
     std::unique_ptr<Matcher> matcher;
     std::string store_name = "built-in";
     std::unique_ptr<BatchEmbedder> gpu;
+    Encoder reranker;                 // optional second model (reranker.bin)
+    Scorer scorer;                    // optional trained scorer (scorer.txt)
+    bool have_reranker = false;
+    static bool use_rerank, no_scorer; // --reranker turns the second stage on; --no-scorer uses the hand-tuned formula
 
     bool load(const std::string &qdrant_url, const std::string &collection, const std::string &jobs_file, bool use_gpu) {
         if (!enc.load("minilm.bin", "minilm_vocab.txt")) return false;
@@ -123,6 +133,13 @@ struct MatchStack {
         }
         matcher.reset(new Matcher(enc, cache, *store));
         matcher->set_batch_embedder(gpu.get());
+        if (use_rerank) {
+            if (!file_exists("reranker.bin")) { printf("no reranker.bin here. Run: python export_reranker.py\n"); return false; }
+            if (!reranker.load("reranker.bin", "minilm_vocab.txt") || !reranker.has_head()) return false;
+            have_reranker = true;
+            matcher->set_reranker(&reranker);
+        }
+        if (!no_scorer && scorer.load("scorer.txt")) matcher->set_scorer(&scorer);
         matcher->set_file(jobs_file);
         std::string err;
         matcher->load_file(err);
@@ -130,6 +147,8 @@ struct MatchStack {
         return true;
     }
 };
+
+bool MatchStack::use_rerank = false, MatchStack::no_scorer = false;
 
 static int match_cli(MatchStack &ms, const char *resume_path, int top_k) {
     std::ifstream f(resume_path, std::ios::binary);
@@ -229,7 +248,10 @@ int main(int argc, char **argv) {
     bool do_bench = false, use_gpu = false, have_prompt = false, do_serve = false;
     ServerOptions so;
     std::string qdrant_url, collection = "job_requirements", jobs_file = "jobs.json";
-    const char *match_path = nullptr;
+    const char *match_path = nullptr, *lm_score_path = nullptr;
+    std::string rr_query, rr_passage;
+    bool have_rr = false;
+    const char *train_path = nullptr, *train_out = "scorer.txt";
     int top_k = 10;
 
     for (int i = 1; i < argc; i++) {
@@ -252,6 +274,12 @@ int main(int argc, char **argv) {
         else if (a == "--collection") collection = next();
         else if (a == "--jobs") jobs_file = next();
         else if (a == "--match") match_path = next();
+        else if (a == "--lm-score") lm_score_path = next();
+        else if (a == "--reranker") MatchStack::use_rerank = true;
+        else if (a == "--no-scorer") MatchStack::no_scorer = true;
+        else if (a == "--train-scorer") train_path = next();
+        else if (a == "--out") train_out = next();
+        else if (a == "--rerank") { rr_query = next(); rr_passage = next(); have_rr = true; }
         else if (a == "--top") top_k = atoi(next());
         else if (a == "--encode") encode_text = next();
         else if (a == "--ids") ids_arg = next();
@@ -274,7 +302,15 @@ int main(int argc, char **argv) {
         printf("\n");
         return 0;
     }
+    if (train_path) return train_scorer(train_path, train_out);   // --train-scorer data.tsv: learn the scoring weights
     if (do_bench_embed) return bench_embed(use_gpu);
+    if (have_rr) {                         // --rerank "requirement" "resume line": the reranker's score (test hook)
+        Encoder rr;
+        if (!rr.load("reranker.bin", "minilm_vocab.txt")) return 1;
+        if (!rr.has_head()) { printf("reranker.bin has no scoring head\n"); return 1; }
+        printf("%.6f\n", rr.relevance(rr_query, rr_passage));
+        return 0;
+    }
     if (have_embed || embed_file) {        // --embed / --embed-file: MiniLM embeddings (test hooks)
         Encoder enc;
         if (!enc.load("minilm.bin", "minilm_vocab.txt")) return 1;
@@ -346,6 +382,8 @@ int main(int argc, char **argv) {
         so.backend = use_gpu ? "cuda" : "cpu";
         so.vector_store = ms.store_name;
         so.embed_backend = ms.gpu ? "cuda" : "cpu";
+        so.reranker = ms.have_reranker;
+        so.scoring = (ms.scorer.loaded && (!ms.scorer.uses_ce || ms.have_reranker)) ? "trained" : "hand-tuned";
         return run_server(e, have_gpt2 ? &tok : nullptr, have_gpt2 ? &m : nullptr, ms.matcher.get(),
                           have_minilm ? &ms.cache : nullptr, so);
     }
@@ -376,7 +414,30 @@ int main(int argc, char **argv) {
     }
 
     int rc = 0;
-    if (ids_arg) {                         // test hooks
+    if (lm_score_path) {                   // how likely does GPT-2 find each target, given its context?
+        std::ifstream f(lm_score_path, std::ios::binary);
+        if (!f) { printf("can't open %s\n", lm_score_path); rc = 1; }
+        for (std::string line; rc == 0 && std::getline(f, line);) {
+            for (size_t p; (p = line.find("\\n")) != std::string::npos;) line.replace(p, 2, "\n");
+            size_t tab = line.find('\t');
+            if (tab == std::string::npos) { printf("nan 0\n"); continue; }
+            std::vector<int> ctx = tok.encode(line.substr(0, tab)), tgt = tok.encode(line.substr(tab + 1));
+            if (ctx.empty() || tgt.empty() || (int)(ctx.size() + tgt.size()) >= m.cfg.max_pos) { printf("nan 0\n"); continue; }
+            e->reset();
+            const float *logits = nullptr;
+            for (int t : ctx) logits = e->step(t);
+            double sum = 0;
+            for (size_t i = 0; i < tgt.size(); i++) {
+                float mx = logits[0];                              // log-softmax of the token that really came next
+                for (int v = 1; v < m.cfg.vocab; v++) if (logits[v] > mx) mx = logits[v];
+                double z = 0;
+                for (int v = 0; v < m.cfg.vocab; v++) z += exp((double)logits[v] - mx);
+                sum += (double)logits[tgt[i]] - mx - log(z);
+                if (i + 1 < tgt.size()) logits = e->step(tgt[i]);
+            }
+            printf("%.5f %zu\n", sum / tgt.size(), tgt.size());
+        }
+    } else if (ids_arg) {                  // test hooks
         std::vector<int> ids = parse_ids(ids_arg);
         if (dump_path) {
             const float *logits = nullptr;

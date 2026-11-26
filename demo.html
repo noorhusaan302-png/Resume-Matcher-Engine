@@ -171,6 +171,16 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .term.over.bad .dropover svg{color:var(--bad)}
 @media (prefers-reduced-motion:no-preference){.term.over .dropover svg{animation:pin .7s ease-in-out infinite alternate}@keyframes pin{from{transform:translateY(-7px) rotate(-8deg)}to{transform:translateY(3px) rotate(0)}}
 .term.cando .attach .clip{animation:wig .6s ease-in-out infinite alternate}@keyframes wig{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}}
+/* what the parser read out of the resume */
+.readas{padding:12px 16px;border-top:1px solid var(--rule);font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+.readas summary{cursor:pointer;list-style:none;overflow-wrap:anywhere}
+.readas summary::-webkit-details-marker{display:none}
+.readas summary::before{content:"read as  ";color:var(--faint);letter-spacing:.14em;text-transform:uppercase;font-size:.66rem}
+.readas summary b{color:var(--ink);font-weight:500}
+.readas dl{margin:12px 0 2px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
+.readas dt{color:var(--faint);letter-spacing:.12em;text-transform:uppercase;font-size:.64rem;padding-top:2px}
+.readas dd{margin:0;color:var(--ink);overflow-wrap:anywhere;line-height:1.5}
+.readas dd span{color:var(--muted)}
 .results{margin-top:44px}
 .meta{font-family:var(--mono);font-size:.76rem;color:var(--faint);margin:-8px 0 20px}
 .card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;margin-bottom:16px;overflow:hidden;animation:rise .45s ease-out both}
@@ -246,6 +256,7 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
     <div class="bar"><i></i><i></i><i></i>resume<span class="right"><button class="copy attach" id="rfile" type="button"><svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>add a file</span></button><input id="rpick" type="file" accept=".pdf,.docx,.txt,.md,.text,.png,.jpg,.jpeg,.webp,.gif,.bmp,application/pdf,text/plain,image/*" hidden></span></div>
     <div class="in"><span class="p" aria-hidden="true">$</span>
       <textarea id="resume" maxlength="30000" spellcheck="false" aria-label="Resume text" placeholder="Paste the resume here, or drop a file on this box: PDF, Word, a screenshot or photo, or text."></textarea></div>
+    <details class="readas" id="readas" hidden><summary id="readsum"></summary><dl id="readlist"></dl></details>
     <div class="knob1"><label for="thr">Counts as a match at <output id="thrv"></output></label><input id="thr" type="range" min="0.2" max="0.8" step="0.01" value="0.5"></div>
     <div class="actions">
       <button class="btn" id="mgo" type="button">Match</button>
@@ -388,6 +399,7 @@ fetch("/stats").then(r => r.json()).then(s => {
   $("tabm").hidden = !s.matcher; $("tabg").hidden = !s.gpt2;
   show(view);
   if (s.matcher) loadJobs();
+  if (s.matcher) readResume();
 }).catch(() => { $("backend").textContent = "the server is offline"; });
 
 // ---------------------------------------------------------------- matcher
@@ -417,6 +429,7 @@ $("rclear").addEventListener("click", () => {          // wipe the box, the save
   $("merr").textContent = "";
   $("cards").textContent = "";
   $("results").hidden = true;
+  $("readas").hidden = true;
   showClear();
   $("resume").focus();
 });
@@ -649,6 +662,37 @@ attachFile("jpanel", "jobtext", "jfile", "jpick", "jerr", 60000, file => {
   if (!$("jtitle").value.trim()) $("jtitle").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 120);
 });
 
+// Ask the server what it could read out of the resume: name, school, projects, jobs, skills.
+let readTimer = null;
+async function readResume() {
+  const text = $("resume").value;
+  const box = $("readas");
+  if (!text.trim()) { box.hidden = true; return; }
+  let r;
+  try { r = await api("/v1/parse", "POST", { resume: text }); } catch (e) { box.hidden = true; return; }
+  const sum = $("readsum"), list = $("readlist");
+  sum.textContent = ""; list.textContent = "";
+  const n = (k, one, many) => k + " " + (k === 1 ? one : many);
+  const bits = [];
+  if (r.education.school) bits.push(r.education.school);
+  bits.push(n(r.projects.length, "project", "projects"), n(r.experience.length, "job", "jobs"), n(r.recognised_skills.length, "skill", "skills"));
+  sum.append(el("b", "", r.name || "name not found"), " · " + bits.join(" · "));
+  const row = (label, value, dim) => {
+    if (!value) return;
+    const dd = el("dd", "", value);
+    if (dim) dd.append(el("span", "", "  " + dim));
+    list.append(el("dt", "", label), dd);
+  };
+  row("email", r.email); row("phone", r.phone);
+  row("school", r.education.school, r.education.location);
+  row("degree", r.education.degree, r.education.graduation);
+  for (const p of r.projects) row("project", p.title || "(untitled)", [p.tech, p.dates, n(p.bullets.length, "bullet", "bullets")].filter(Boolean).join(" · "));
+  for (const x of r.experience) row("job", [x.title, x.org].filter(Boolean).join(", ") || "(untitled)", [x.dates, n(x.bullets.length, "bullet", "bullets")].filter(Boolean).join(" · "));
+  row("skills", r.recognised_skills.join(", "));
+  box.hidden = false;
+}
+$("resume").addEventListener("input", () => { clearTimeout(readTimer); readTimer = setTimeout(readResume, 600); });
+
 async function loadJobs() {
   let jobs = [];
   try { jobs = (await api("/v1/jobs", "GET")).data; } catch (e) { $("jerr").textContent = e.message; return; }
@@ -749,6 +793,7 @@ async function match() {
     $("results").hidden = false;
     if (!r.jobs_total) $("meta").textContent = "Add a job post on the right first.";
     else {
+      if (r.scoring === "trained") $("footm").textContent = "Each line gets a score from a small model trained on hand-labelled examples. It looks at how close the line is in meaning to the resume and whether the tools it names are there. A low score on one line is a prompt to look, not a verdict.";
       const cached = r.cache.misses === 0 ? "every line came from the cache" : r.cache.misses + " lines embedded, " + r.cache.hits + " from the cache";
       $("meta").textContent = r.resume_lines + " resume lines against " + r.jobs_total + (r.jobs_total === 1 ? " job" : " jobs") +
         " in " + (r.seconds < 1 ? Math.max(1, Math.round(r.seconds * 1000)) + " ms" : r.seconds.toFixed(1) + " s") + " · " + cached +

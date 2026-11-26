@@ -12,9 +12,11 @@
 #pragma once
 #include "embed_cache.h"
 #include "encoder.h"
+#include "scorer.h"
 #include "vector_store.h"
 #include <memory>
 #include <mutex>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -48,6 +50,7 @@ struct Job {
 struct ReqMatch {
     std::string requirement, kind, resume_line;
     float semantic = 0, score = 0;
+    Features feat;                         // the raw measurements the score was computed from
     std::vector<std::string> skills_have, skills_missing;
     bool matched = false;
 };
@@ -65,7 +68,9 @@ struct MatchResult {
     int resume_lines = 0, jobs_considered = 0, jobs_total = 0;
     size_t cache_hits = 0, cache_misses = 0;
     double seconds = 0;
-    std::string store, warning;
+    std::string store, warning, scoring;   // scoring: "trained" or "hand-tuned"
+    bool reranked = false;
+    size_t pairs_reranked = 0;
 };
 
 class Matcher {
@@ -87,6 +92,12 @@ class Matcher {
     // With a GPU, texts that miss the cache are embedded there in batches instead of on CPU threads.
     void set_batch_embedder(BatchEmbedder *b) { batch_ = b; }
 
+    // Optional second stage: a reranker reads each requirement together with its three closest
+    // resume lines and picks the one that really answers it. Slower, so only the top three get read.
+    void set_reranker(const Encoder *r) { rerank_ = r; }
+    // Optional trained scorer (scorer.h). Without it the hand-tuned formula is used.
+    void set_scorer(const Scorer *s) { scorer_ = s; }
+
     // Keep the job list in a JSON file so it survives a restart.
     void set_file(const std::string &path) { file_ = path; }
     int load_file(std::string &err);
@@ -104,4 +115,8 @@ class Matcher {
     std::vector<std::shared_ptr<const Job>> jobs_;
     std::string file_;
     BatchEmbedder *batch_ = nullptr;
+    const Encoder *rerank_ = nullptr;
+    const Scorer *scorer_ = nullptr;
+    std::mutex rr_mu_;
+    std::unordered_map<std::string, float> rr_cache_;      // (requirement, line) -> reranker score
 };
