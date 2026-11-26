@@ -1,11 +1,11 @@
 # Resume Matcher on a From-Scratch Inference Engine
 
 <p align="center">
-  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" />
-  <img src="https://img.shields.io/badge/CUDA-custom_kernels-76B900?style=for-the-badge&logo=nvidia&logoColor=white" />
-  <img src="https://img.shields.io/badge/ML_libraries-none-black?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Checked_against-PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" />
-  <img src="https://img.shields.io/badge/Qdrant-optional-DC244C?style=for-the-badge" />
+  <img src="docs/badge-cpp.svg" alt="C++ 17" />
+  <img src="docs/badge-cuda.svg" alt="CUDA: custom kernels" />
+  <img src="docs/badge-libs.svg" alt="ML libraries: none" />
+  <img src="docs/badge-pytorch.svg" alt="Checked against PyTorch" />
+  <img src="docs/badge-qdrant.svg" alt="Qdrant: optional" />
 </p>
 
 ## Try it in a few minutes
@@ -16,7 +16,7 @@ Paste a resume and some job posts. It ranks the jobs by fit and shows, line by l
 git clone https://github.com/noorhusaan302-png/Resume-Matcher-Engine
 cd Resume-Matcher-Engine
 python3 -m venv venv && source venv/bin/activate
-pip install torch transformers numpy
+pip install torch transformers numpy regex
 
 python export_minilm.py     # downloads the model once (90 MB)
 make engine
@@ -246,6 +246,7 @@ Logistic regression by batch gradient descent with a small L2 penalty, written o
 ├── export*.py / verify*.py            # Download weights; check every model against PyTorch
 ├── test_server.py                     # Checks a running server
 ├── data/                              # The labelled lines the scorer was trained on
+├── docs/                              # Badge images for this page
 └── STUDY.md                           # How it all works, as questions and answers
 ```
 

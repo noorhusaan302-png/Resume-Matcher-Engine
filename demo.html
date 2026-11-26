@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Resume Match | Noor</title>
-<meta name="description" content="Resume Match: ranks job posts against a resume, running on an inference engine written in C++ and CUDA.">
+<title>Resume-Matcher-Engine | Noor</title>
+<meta name="description" content="Resume-Matcher-Engine: ranks job posts against a resume, running on an inference engine written in C++ and CUDA.">
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -238,7 +238,7 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 
 <header class="hero">
 <div class="status" id="status"><i></i><span id="backend">waking up</span></div>
-<h1 id="h1m">Resume <span>Match</span></h1>
+<h1 id="h1m">Resume-Matcher-<span>Engine</span></h1>
 <h1 id="h1g" hidden>GPT-2 <span>Engine</span></h1>
 <p class="lede" id="ledem">Paste a resume and the job posts you are looking at. It reads every requirement, finds the line in the resume that answers it, and ranks the jobs by fit. The model runs on an engine written in <b>C++ and CUDA</b>, with no PyTorch and no libraries.</p>
 <p class="lede" id="ledeg" hidden>No PyTorch and no libraries. <b>C++ and CUDA</b> the whole way down, from the tokenizer to the GPU kernels. Start a sentence and it finishes it.</p>
@@ -384,7 +384,7 @@ function show(view) {
     $("view" + v).hidden = !on; $("h1" + v).hidden = !on; $("lede" + v).hidden = !on; $("foot" + v).hidden = !on;
     $("tab" + v).setAttribute("aria-selected", on ? "true" : "false");
   }
-  document.title = (view === "g" ? "GPT-2 Engine" : "Resume Match") + " | Noor";
+  document.title = (view === "g" ? "GPT-2 Engine" : "Resume-Matcher-Engine") + " | Noor";
   $("backend").textContent = statusLine(view);
   $("status").classList.toggle("on", view === "g" ? server.gpt2 : server.matcher);
   for (const el of document.querySelectorAll("#view" + view + " input[type=range]")) el.dispatchEvent(new Event("input"));
@@ -397,6 +397,7 @@ fetch("/stats").then(r => r.json()).then(s => {
   server = s;
   if (!s.matcher && s.gpt2) view = "g";
   $("tabm").hidden = !s.matcher; $("tabg").hidden = !s.gpt2;
+  document.querySelector(".tabs").hidden = !(s.matcher && s.gpt2);      // one view: no need for tabs
   show(view);
   if (s.matcher) loadJobs();
   if (s.matcher) readResume();
