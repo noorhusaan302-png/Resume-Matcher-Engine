@@ -5,3 +5,6 @@ gpt2_cuda
 venv/
 __pycache__/
 tokfiles/
+minilm_vocab.txt
+jobs.json
+jobs.json.tmp
