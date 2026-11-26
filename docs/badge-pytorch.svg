@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="246" height="28" role="img" aria-label="checked against: PyTorch">
+<title>checked against: PyTorch</title>
+<g shape-rendering="crispEdges"><rect width="156" height="28" fill="#555"/><rect x="156" width="90" height="28" fill="#EE4C2C"/></g>
+<g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="10" text-rendering="geometricPrecision">
+<text x="78.0" y="18" letter-spacing="1.25">CHECKED AGAINST</text>
+<text x="201.0" y="18" font-weight="bold" letter-spacing="1.25">PYTORCH</text>
+</g></svg>
