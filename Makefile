@@ -1,8 +1,8 @@
 CXX      ?= g++
 CXXFLAGS ?= -O3 -std=c++17 -Wall -pthread
-SRC       = main.cpp model.cpp tokenizer.cpp server.cpp encoder.cpp wordpiece.cpp json.cpp vector_store.cpp matcher.cpp scorer.cpp resume.cpp bulk.cpp
+SRC       = main.cpp model.cpp tokenizer.cpp server.cpp encoder.cpp wordpiece.cpp json.cpp vector_store.cpp matcher.cpp scorer.cpp resume.cpp bulk.cpp http_client.cpp llm.cpp
 HDR       = model.h tokenizer.h generate.h server.h ops.h encoder.h wordpiece.h unicode_tables.h json.h \
-            vector_store.h embed_cache.h matcher.h scorer.h resume.h bulk.h work_queue.h
+            vector_store.h embed_cache.h matcher.h scorer.h resume.h bulk.h work_queue.h http_client.h llm.h
 GPU       = gpu.cu gpu_encoder.cu gpu_common.h
 
 # CPU engine. Works anywhere, including a Mac.
@@ -23,7 +23,7 @@ verify: engine
 
 # Bulk uploads, checked without any model: the waiting line, retries, the failed
 # list and picking up after a restart.
-test_bulk: tests/test_bulk.cpp tests/test_work_queue.cpp bulk.cpp bulk.h work_queue.h json.cpp json.h
+test_bulk: tests/test_bulk.cpp tests/test_work_queue.cpp bulk.cpp bulk.h work_queue.h http_client.h llm.h json.cpp json.h
 	$(CXX) $(CXXFLAGS) tests/test_work_queue.cpp -o tests/test_work_queue && ./tests/test_work_queue
 	$(CXX) $(CXXFLAGS) tests/test_bulk.cpp bulk.cpp json.cpp -o tests/test_bulk && ./tests/test_bulk
 

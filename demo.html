@@ -209,6 +209,8 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .reqs .sc{font-family:var(--mono);font-size:.78rem;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
 .reqs li.no .sc{color:var(--faint)}
 .reqs li.no .rq{color:var(--muted)}
+.llm{margin-top:14px;padding:10px 12px;border-left:2px solid var(--accent);background:var(--accent-soft);font-size:.9rem;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.llm .kind{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
 .reqs .kind{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-left:8px;white-space:nowrap}
 .reqs .from{font-family:var(--mono);font-size:.76rem;color:var(--faint);margin-top:4px;overflow-wrap:anywhere}
 .reqs .from::before{content:"closest line in the resume: ";color:var(--faint)}
@@ -761,6 +763,11 @@ function card(job, i) {
   c.append(top, meter);
   if (job.skills_have.length) c.append(tags("in the resume", job.skills_have));
   if (job.skills_missing.length) c.append(tags("not in the resume", job.skills_missing, "miss"));
+  if (job.llm && job.llm.reason) {
+    const op = el("div", "llm");
+    op.append(el("span", "kind", "second opinion " + job.llm.score + "%"), el("span", "", job.llm.reason));
+    c.append(op);
+  }
 
   const d = el("details"), list = el("ul", "reqs");
   d.append(el("summary", "", "line by line"));
@@ -798,6 +805,7 @@ async function match() {
       const cached = r.cache.misses === 0 ? "every line came from the cache" : r.cache.misses + " lines embedded, " + r.cache.hits + " from the cache";
       $("meta").textContent = r.resume_lines + " resume lines against " + r.jobs_total + (r.jobs_total === 1 ? " job" : " jobs") +
         " in " + (r.seconds < 1 ? Math.max(1, Math.round(r.seconds * 1000)) + " ms" : r.seconds.toFixed(1) + " s") + " · " + cached +
+        (r.llm_jobs ? " · second opinion on the top " + r.llm_jobs + " from " + r.llm_model : "") +
         (r.warning ? " · " + r.warning : "");
     }
     r.jobs.forEach((j, i) => cards.append(card(j, i)));

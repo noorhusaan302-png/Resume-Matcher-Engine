@@ -17,6 +17,10 @@ struct ServerOptions {
     std::string bulk_dir = "bulk";           // where bulk batches are written down so a restart can finish them
     int bulk_tries = 4;                      // tries per bulk item before it goes on the failed list
     long bulk_backoff_ms = 1000;             // wait before a bulk item's 2nd try; doubles after that
+    std::string llm_url;                     // an Ollama server, like http://127.0.0.1:11434 . Empty = no language model
+    std::string llm_model = "qwen2.5:7b";    // which of its models to ask
+    int llm_top = 3;                         // how many of the best jobs the model reads per match
+    int llm_timeout_s = 60;                  // per request to the model
 };
 
 // Runs until the process is killed. Returns non-zero if it could not start.

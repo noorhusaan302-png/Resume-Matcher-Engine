@@ -6,7 +6,8 @@
 //   GET    /v1/jobs           the saved job posts
 //   POST   /v1/jobs           add a job post {title, company, url, text}
 //   DELETE /v1/jobs/{id}      remove one
-//   POST   /v1/match          {resume, top_k, threshold} -> jobs ranked by fit
+//   POST   /v1/match          {resume, top_k, threshold, llm} -> jobs ranked by fit; with --llm, the top few
+//                             also get a language model's score and one-sentence reason
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
 //   POST   /v1/bulk/match     {resumes:[{name, resume}, ...], top_k, threshold} -> match many resumes in the background
@@ -22,6 +23,7 @@
 // mutex lets one request generate at a time; the others wait their turn.
 #include "server.h"
 #include "bulk.h"
+#include "llm.h"
 #include "generate.h"
 #include "json.h"
 #include "resume.h"
@@ -72,6 +74,8 @@ struct Server {
     std::atomic<long> n_requests{0}, n_completions{0}, n_tokens{0}, next_id{1};
     std::atomic<long> n_matches{0}, n_embeddings{0};
     double started = 0;
+    std::unique_ptr<LlmJudge> llm;               // the optional language model. Null without --llm.
+    std::atomic<long> n_llm{0};                  // verdicts given
     std::unique_ptr<BulkManager> bulk;           // background batches. Declared last: its workers stop first.
 
     Server(Engine *e, const Tokenizer *t, const Model *m, Matcher *mt, EmbedCache *c, const ServerOptions &o)
@@ -547,6 +551,34 @@ void handle_job_delete(Server &sv, int fd, const std::string &id) {
     send_json(fd, 200, "{\"id\":" + json_string(id) + ",\"deleted\":true}");
 }
 
+// The language model's view of the best few jobs: one request per job, sent at
+// the same time. The answers go in `out`, in the same order as r.jobs. A job the
+// model could not judge gets ok = false and the reason; the match itself is unaffected.
+double llm_opinions(Server &sv, const std::string &resume, const MatchResult &r, std::vector<LlmVerdict> &out) {
+    out.clear();
+    if (!sv.llm) return 0;
+    size_t n = std::min(r.jobs.size(), (size_t)std::max(sv.llm->options().top, 0));
+    out.resize(n);
+    double t0 = now_s();
+    std::vector<std::thread> pool;
+    for (size_t i = 0; i < n; i++)
+        pool.emplace_back([&, i] {
+            const JobMatch &m = r.jobs[i];
+            std::vector<std::string> reqs;
+            for (const ReqMatch &q : m.reqs) reqs.push_back(q.requirement);
+            out[i] = sv.llm->judge(resume, m.title, m.company, reqs);
+        });
+    for (std::thread &t : pool) t.join();
+    for (const LlmVerdict &v : out) sv.n_llm += v.ok;
+    return now_s() - t0;
+}
+
+std::string llm_json(const LlmVerdict &v) {
+    if (!v.ok) return "{\"error\":" + json_string(v.error) + "}";
+    return "{\"score\":" + std::to_string(v.score) + ",\"reason\":" + json_string(v.reason) + ",\"ms\":" +
+           json_number(v.ms, 5) + ",\"cached\":" + (v.cached ? "true" : "false") + "}";
+}
+
 void handle_match(Server &sv, int fd, const std::string &body) {
     Json j;
     if (!parse_object(fd, body, j)) return;
@@ -567,6 +599,8 @@ void handle_match(Server &sv, int fd, const std::string &body) {
     }
     if (!(top_k >= 1 && top_k <= MAX_TOP_K)) { send_error(fd, 400, "top_k must be between 1 and " + std::to_string(MAX_TOP_K)); return; }
     if (!(threshold >= 0 && threshold <= 1)) { send_error(fd, 400, "threshold must be between 0 and 1"); return; }
+    if (!j["llm"].is_null() && !j["llm"].is_bool()) { send_error(fd, 400, "llm must be true or false"); return; }
+    bool want_llm = j["llm"].is_null() ? true : j["llm"].b;   // on when the server has a model, unless the request says no
 
     MatchResult r;
     {
@@ -574,10 +608,12 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         r = sv.matcher->match(resume, (int)top_k, (float)threshold);
     }
     sv.n_matches++;
+    std::vector<LlmVerdict> opinions;                         // outside the lock: other matches need not wait for the model
+    double t_llm = want_llm ? llm_opinions(sv, resume, r, opinions) : 0;
     printf("match       %d resume lines  %d of %d jobs scored  cache %zu hit / %zu miss  %zu pairs reranked  %.2f s"
-           "  (embed %.1f ms, search %.1f ms, rerank %.1f ms, score %.1f ms)\n",
+           "  (embed %.1f ms, search %.1f ms, rerank %.1f ms, score %.1f ms, language model %.0f ms for %zu jobs)\n",
            r.resume_lines, r.jobs_considered, r.jobs_total, r.cache_hits, r.cache_misses, r.pairs_reranked, r.seconds,
-           r.t_embed * 1000, r.t_search * 1000, r.t_rerank * 1000, r.t_score * 1000);
+           r.t_embed * 1000, r.t_search * 1000, r.t_rerank * 1000, r.t_score * 1000, t_llm * 1000, opinions.size());
     fflush(stdout);
 
     std::string o = "{\"object\":\"match\",\"jobs\":[";
@@ -587,8 +623,9 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         o += "{\"id\":" + json_string(m.id) + ",\"title\":" + json_string(m.title) + ",\"company\":" +
              json_string(m.company) + ",\"url\":" + json_string(m.url) + ",\"fit\":" + json_number(m.fit, 4) +
              ",\"matched\":" + std::to_string(m.matched) + ",\"total\":" + std::to_string(m.total) +
-             ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" + json_list(m.skills_missing) +
-             ",\"requirements\":[";
+             ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" + json_list(m.skills_missing);
+        if (i < opinions.size()) o += ",\"llm\":" + llm_json(opinions[i]);
+        o += ",\"requirements\":[";
         for (size_t k = 0; k < m.reqs.size(); k++) {
             const ReqMatch &q = m.reqs[k];
             o += (k ? "," : "");
@@ -607,9 +644,11 @@ void handle_match(Server &sv, int fd, const std::string &body) {
          ",\"cache\":{\"hits\":" + std::to_string(r.cache_hits) + ",\"misses\":" + std::to_string(r.cache_misses) +
          "},\"seconds\":" + json_number(r.seconds, 4) + ",\"timing_ms\":{\"embed\":" + json_number(r.t_embed * 1000, 4) +
          ",\"search\":" + json_number(r.t_search * 1000, 4) + ",\"rerank\":" + json_number(r.t_rerank * 1000, 4) +
-         ",\"score\":" + json_number(r.t_score * 1000, 4) + "},\"vector_store\":" + json_string(r.store) +
+         ",\"score\":" + json_number(r.t_score * 1000, 4) + ",\"llm\":" + json_number(t_llm * 1000, 5) +
+         "},\"vector_store\":" + json_string(r.store) +
          ",\"scoring\":" + json_string(r.scoring) + ",\"reranked\":" + (r.reranked ? "true" : "false") +
          ",\"pairs_reranked\":" + std::to_string(r.pairs_reranked);
+    if (sv.llm) o += ",\"llm_model\":" + json_string(sv.llm->options().model) + ",\"llm_jobs\":" + std::to_string(opinions.size());
     if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);
     send_json(fd, 200, o + "}");
 }
@@ -683,6 +722,14 @@ BulkOutcome run_bulk_item(Server &sv, const std::string &kind, const std::string
     }
     sv.n_matches++;
     if (r.resume_lines == 0) return BulkOutcome::fail(r.warning.empty() ? "could not find any lines in the resume" : r.warning);
+    // A batch that asked for the language model wants it for every resume. If the
+    // model cannot be reached the item is tried again later, like a store that is down.
+    std::vector<LlmVerdict> opinions;
+    if (par["llm"].is_bool() && par["llm"].b && sv.llm) {
+        llm_opinions(sv, resume, r, opinions);
+        for (const LlmVerdict &v : opinions)
+            if (!v.ok) return BulkOutcome::retry(v.error);
+    }
     std::string o = "{\"resume_lines\":" + std::to_string(r.resume_lines) + ",\"jobs_scored\":" + std::to_string(r.jobs_considered) +
                     ",\"seconds\":" + json_number(r.seconds, 4) + ",\"jobs\":[";
     for (size_t i = 0; i < r.jobs.size(); i++) {
@@ -691,7 +738,7 @@ BulkOutcome run_bulk_item(Server &sv, const std::string &kind, const std::string
         o += "{\"id\":" + json_string(m.id) + ",\"title\":" + json_string(m.title) + ",\"company\":" + json_string(m.company) +
              ",\"fit\":" + json_number(m.fit, 4) + ",\"matched\":" + std::to_string(m.matched) + ",\"total\":" +
              std::to_string(m.total) + ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" +
-             json_list(m.skills_missing) + "}";
+             json_list(m.skills_missing) + (i < opinions.size() ? ",\"llm\":" + llm_json(opinions[i]) : "") + "}";
     }
     o += "]";
     if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);
@@ -762,6 +809,9 @@ void handle_bulk_match(Server &sv, int fd, const std::string &body) {
     }
     if (!(top_k >= 1 && top_k <= MAX_TOP_K)) { send_error(fd, 400, "top_k must be between 1 and " + std::to_string(MAX_TOP_K)); return; }
     if (!(threshold >= 0 && threshold <= 1)) { send_error(fd, 400, "threshold must be between 0 and 1"); return; }
+    if (!j["llm"].is_null() && !j["llm"].is_bool()) { send_error(fd, 400, "llm must be true or false"); return; }
+    bool want_llm = j["llm"].is_bool() && j["llm"].b;         // off unless asked: it is slow for a whole batch
+    if (want_llm && !sv.llm) { send_error(fd, 400, "this server was started without a language model (--llm)"); return; }
 
     std::vector<BulkInput> items;
     int n = 0;
@@ -786,7 +836,8 @@ void handle_bulk_match(Server &sv, int fd, const std::string &body) {
         }
         items.push_back(std::move(in));
     }
-    std::string params = "{\"top_k\":" + std::to_string((int)top_k) + ",\"threshold\":" + json_number(threshold, 3) + "}";
+    std::string params = "{\"top_k\":" + std::to_string((int)top_k) + ",\"threshold\":" + json_number(threshold, 3) +
+                         (want_llm ? ",\"llm\":true" : "") + "}";
     send_bulk_accepted(sv, fd, "match", params, items);
 }
 
@@ -849,6 +900,10 @@ std::string stats_json(Server &sv) {
                  c.entries, c.capacity, c.hits, c.misses, c.loaded_from_disk);
         o += b;
     }
+    if (sv.llm)
+        o += ",\"llm\":{\"model\":" + json_string(sv.llm->options().model) + ",\"top\":" + std::to_string(sv.llm->options().top) +
+             ",\"verdicts\":" + std::to_string(sv.n_llm.load()) + ",\"requests\":" + std::to_string(sv.llm->calls()) +
+             ",\"from_cache\":" + std::to_string(sv.llm->cache_hits()) + "}";
     return o + "}";
 }
 
@@ -1006,6 +1061,17 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
 
     signal(SIGPIPE, SIG_IGN);    // a client hanging up must not kill the server
 
+    if (matcher && !o.llm_url.empty()) {
+        LlmOptions lo;
+        lo.url = o.llm_url;
+        lo.model = o.llm_model;
+        lo.top = o.llm_top;
+        lo.timeout_s = o.llm_timeout_s;
+        sv.llm.reset(new LlmJudge(lo));
+        std::string err;
+        if (!sv.llm->init(err)) { printf("--llm: %s\n", err.c_str()); return 1; }
+    }
+
     int bulk_back = 0;
     if (matcher) {
         BulkOptions bo;
@@ -1042,6 +1108,8 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
         printf("  bulk uploads:   %d tries per item, first wait %ld ms, written down in %s/\n", sv.bulk->options().max_attempts,
                sv.bulk->options().backoff_ms, o.bulk_dir.c_str());
         if (bulk_back) printf("  bulk uploads:   %d unfinished items from the last run are back in the line\n", bulk_back);
+        if (sv.llm) printf("  language model: %s at %s, reads the top %d jobs of each match\n", o.llm_model.c_str(), o.llm_url.c_str(), o.llm_top);
+        else printf("  language model: off (--llm http://127.0.0.1:11434 turns it on)\n");
     }
     fflush(stdout);
 

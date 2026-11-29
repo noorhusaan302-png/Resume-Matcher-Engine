@@ -92,6 +92,9 @@ Resume (PDF / Word / image / text)            Job posts
 │                                                              │
 │ 5. Rank the jobs                                             │
 │    └── Required lines count more than preferred ones         │
+│                                                              │
+│ 6. Optional: a language model reads the top three            │
+│    └── A score and one sentence each; the ranking stays      │
 └──────────────────────────────────────────────────────────────┘
         │
         ▼
@@ -234,6 +237,41 @@ Bulk is not faster per item than single requests on the same machine: on a 2-cor
 
 ---
 
+## A Second Opinion from a Language Model
+
+Off by default. With `--llm`, the best three jobs of each match are also read by a language model running locally in [Ollama](https://ollama.com). It reads the whole resume against the job's requirements and gives a score and one sentence.
+
+```bash
+ollama pull qwen2.5:7b
+./engine --serve --llm http://127.0.0.1:11434        # --llm-model, --llm-top N, --llm-timeout S
+```
+
+```text
+Esri       fit 52%   second opinion 75   JavaScript and TypeScript match, but lacks GIS and DevOps experience.
+Hospital   fit  1%   second opinion  0   No nursing or clinical experience; skills are tech-related.
+```
+
+The model never changes the matcher's score or the order of the jobs. If it is down, slow, or does not answer in the asked-for format, the match comes back without its opinion. An answer is remembered, so the same resume against the same job is asked once.
+
+**Is the language model a better judge? Measured, and no.**
+
+The same 237 labelled lines, on a Tesla T4. Each model was shown the whole resume and one requirement, and asked how sure it was that the requirement is met (`tools/eval_llm.py`).
+
+| Judge | AUC | Lines on the right side of the bar | Time per line |
+| :--- | :--- | :--- | :--- |
+| The matcher (trained scorer) | 0.991 | 95.8% | under 1 ms |
+| llama3.2:3b | 0.928 | 88.2% | 444 ms |
+| qwen2.5:7b | 0.935 | 95.8% | 1,056 ms |
+| The matcher and qwen2.5:7b, averaged | 1.000 | 95.4% | 1,056 ms |
+
+The matcher's numbers here are on lines it was trained on, so the comparison flatters it a little. Even so, neither model ranks the lines better, and both are several hundred times slower. Averaging the matcher with the larger model did rank the lines better than either alone, which suggests the two make different mistakes. It is a small set and a lead, not a result, and at a second per line it is too slow to use on every line.
+
+Scoring whole jobs, the larger model picked the same best job as the matcher for all four test resumes. The smaller one disagreed once, and gave a marketing post 70 out of 100 for a systems-programming resume the matcher scored 6%. That is why the default is `qwen2.5:7b`, and why the model's number is shown next to the matcher's and never replaces it.
+
+What it costs, on the T4: about 0.9 s for one job and 2.7 s for the top three. The rest of the match takes milliseconds.
+
+---
+
 ## Text Generation (GPT-2)
 
 The engine's first model. It has its own tab on the page.
@@ -257,7 +295,7 @@ curl http://127.0.0.1:8080/v1/match \
 
 | Route | What it does |
 | :--- | :--- |
-| `POST /v1/match` | `resume`, `top_k`, `threshold`. Jobs ranked by fit, with every requirement scored |
+| `POST /v1/match` | `resume`, `top_k`, `threshold`. Jobs ranked by fit, with every requirement scored. With `--llm`, the top jobs also carry `llm: {score, reason}`; `"llm": false` skips it |
 | `GET /v1/jobs`, `POST /v1/jobs` | List the saved jobs, or add one: `title`, `company`, `url`, `text` |
 | `DELETE /v1/jobs/{id}` | Remove a job |
 | `POST /v1/parse` | `resume`. Returns it as fields: name, education, skills, projects, jobs |
@@ -301,6 +339,8 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 ├── ops.h              # Shared math: matmul, layernorm, GELU
 ├── embed_cache.h      # LRU cache of embeddings, saved to disk
 ├── vector_store.*     # Built-in search and the Qdrant client
+├── llm.*              # The optional language-model step (talks to Ollama)
+├── http_client.*      # One HTTP request over a raw socket (Qdrant, Ollama)
 ├── bulk.*             # Bulk uploads: journal, retries, failed list
 ├── work_queue.h       # The waiting line the bulk workers take work from
 ├── server.*           # HTTP server on raw sockets
@@ -311,7 +351,8 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 ├── verify*.py         # Check every model against PyTorch
 ├── test_server.py     # Checks a running server
 ├── test_bulk_server.py  # Bulk uploads against a real server, including kill -9
-├── tools/             # Benchmarks: bulk speed, time per step of a match
+├── test_llm_server.py   # The language-model step against a stand-in model server
+├── tools/             # Benchmarks, the language-model evaluation, the stand-in model server
 ├── tests/             # Bulk logic checked without a model
 ├── data/              # The labelled lines the scorer was trained on
 ├── docs/              # Badge images for this page
@@ -330,13 +371,14 @@ python verify_reranker.py   # reranker (after: python export_reranker.py)
 python test_server.py       # every route, good input and bad
 make test_bulk              # bulk logic: retries, failed list, restart (no model needed)
 python test_bulk_server.py  # bulk against a real server: refused writes, kill -9
+python test_llm_server.py   # the language-model step: model down, slow, or talking nonsense
 ```
 
 ```text
 ALL PASSED
 ```
 
-The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with eight clients adding jobs and matching at the same time. So do both bulk tests.
+The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with eight clients adding jobs and matching at the same time. So do both bulk tests and the language-model test.
 
 ---
 
@@ -350,6 +392,7 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 - **Simple GPU kernels.** One thread per output. Correct and batched, but not tuned.
 - **One user.** There is one saved job list and no login. GPT-2 requests run one at a time.
 - **Bulk is an API, not yet a button.** The page has no bulk upload. A batch holds up to 500 items, a running batch cannot be cancelled, and the model work still runs one item at a time.
+- **The language model is a second opinion, not a judge.** It was less accurate than the matcher line by line, a small model can be confidently wrong, and it adds seconds. With `--llm`, resume and job text is sent to the Ollama server you point it at, so keep that on your own machine. A resume could also contain text written to steer the model. The text is fenced off and the reply is forced into a score and a sentence, but the score can still be nudged, which is one more reason it never replaces the matcher's.
 - **Bulk batches are kept on disk.** Resumes sent to `/v1/bulk/match` sit in the `bulk/` folder on the server until the batch is dropped (the 20 newest batches are kept).
 - **Tokenizer edge cases.** MiniLM's tokenizer matches Hugging Face on normal text; about 0.4% of random Unicode strings differ, all on rare characters. GPT-2's may split emoji differently.
 - **Qdrant over plain HTTP** with no API key, so it is for a local Qdrant.
@@ -359,7 +402,7 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 ## Tech Stack
 
 - **Languages:** C++17, CUDA. Python for exporting weights and for tests
-- **Models:** all-MiniLM-L6-v2, GPT-2 (124M), cross-encoder/ms-marco-MiniLM-L-6-v2, logistic regression trained in-repo
+- **Models:** all-MiniLM-L6-v2, GPT-2 (124M), cross-encoder/ms-marco-MiniLM-L-6-v2, logistic regression trained in-repo, and optionally any Ollama model (tested: qwen2.5:7b, llama3.2:3b)
 - **Systems:** POSIX sockets and threads, server-sent events, LRU cache, hand-written JSON and tokenizers, a work queue with retries and an append-only journal
 - **Search:** built-in exact vector search, Qdrant over REST
 - **Verification:** PyTorch and Hugging Face as the reference, ASan, UBSan, TSan

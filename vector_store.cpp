@@ -1,5 +1,6 @@
 // vector_store.cpp - the built-in exact search, and a Qdrant client on raw sockets.
 #include "vector_store.h"
+#include "http_client.h"
 #include "json.h"
 #include "ops.h"
 #include <algorithm>
@@ -56,85 +57,6 @@ class BruteStore : public VectorStore {
         return true;
     }
 };
-
-// ---------------------------------------------------------------- tiny HTTP client
-
-struct HttpReply {
-    int status = 0;
-    std::string body;
-};
-
-// One request, one reply, then close. Plain HTTP only (Qdrant on a local or
-// private network). Handles both Content-Length and chunked replies.
-bool http_request(const std::string &host, int port, const char *method, const std::string &path,
-                  const std::string &body, HttpReply &reply, std::string &err) {
-    addrinfo hints{}, *res = nullptr;
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    if (getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &res) != 0 || !res) {
-        err = "cannot resolve " + host;
-        return false;
-    }
-    int fd = -1;
-    for (addrinfo *a = res; a; a = a->ai_next) {
-        fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-        if (fd < 0) continue;
-        timeval tv{10, 0};
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-        if (connect(fd, a->ai_addr, a->ai_addrlen) == 0) break;
-        close(fd);
-        fd = -1;
-    }
-    freeaddrinfo(res);
-    if (fd < 0) { err = "cannot connect to " + host + ":" + std::to_string(port); return false; }
-
-    std::string req = std::string(method) + " " + path + " HTTP/1.1\r\nHost: " + host + ":" + std::to_string(port) +
-                      "\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) +
-                      "\r\nConnection: close\r\n\r\n" + body;
-    size_t sent = 0;
-    while (sent < req.size()) {
-        ssize_t n = send(fd, req.data() + sent, req.size() - sent, 0);
-        if (n <= 0) { close(fd); err = "send failed"; return false; }
-        sent += (size_t)n;
-    }
-
-    std::string raw;
-    char tmp[8192];
-    const size_t LIMIT = 64u * 1024 * 1024;
-    ssize_t n;
-    while ((n = recv(fd, tmp, sizeof(tmp), 0)) > 0) {
-        raw.append(tmp, (size_t)n);
-        if (raw.size() > LIMIT) break;
-    }
-    close(fd);
-
-    size_t head_end = raw.find("\r\n\r\n");
-    if (head_end == std::string::npos || raw.compare(0, 5, "HTTP/") != 0) { err = "bad reply from server"; return false; }
-    size_t sp = raw.find(' ');
-    reply.status = (sp == std::string::npos) ? 0 : atoi(raw.c_str() + sp + 1);
-
-    std::string head = raw.substr(0, head_end);
-    for (char &c : head) c = (char)tolower((unsigned char)c);
-    std::string payload = raw.substr(head_end + 4);
-    if (head.find("transfer-encoding: chunked") != std::string::npos) {
-        std::string out;
-        size_t i = 0;
-        while (i < payload.size()) {
-            size_t eol = payload.find("\r\n", i);
-            if (eol == std::string::npos) break;
-            size_t len = strtoul(payload.substr(i, eol - i).c_str(), nullptr, 16);
-            if (len == 0) break;
-            if (eol + 2 + len > payload.size()) { err = "truncated reply"; return false; }
-            out.append(payload, eol + 2, len);
-            i = eol + 2 + len + 2;
-        }
-        reply.body = out;
-    } else {
-        reply.body = payload;
-    }
-    return true;
-}
 
 // ---------------------------------------------------------------- Qdrant
 
