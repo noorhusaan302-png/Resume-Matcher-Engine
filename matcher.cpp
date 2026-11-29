@@ -772,6 +772,8 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     for (const TextChunk &c : lines) texts.push_back(c.text);
     res.resume_lines = (int)texts.size();
     std::vector<std::vector<float>> rvecs = embed_all(texts, &res.cache_hits, &res.cache_misses);
+    double t_embedded = now_s();
+    res.t_embed = t_embedded - t0;                             // cutting the resume into lines + the model
     std::vector<std::string> resume_skills = find_skills(resume);
     std::set<std::string> have(resume_skills.begin(), resume_skills.end());
     add_implied(have);
@@ -801,6 +803,8 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
         }
     }
     res.jobs_considered = (int)cand.size();
+    double t_searched = now_s();
+    res.t_search = t_searched - t_embedded;                    // the vector store picking candidate jobs
 
     // Stage 2: for every requirement of every candidate, the three closest resume lines.
     struct Top { int idx[3]; float cos[3]; int n = 0; };
@@ -825,6 +829,7 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
 
     // Stage 3 (only with a reranker): read each requirement together with each of its three lines.
     // The work is independent per pair, so it is spread over threads; scores are remembered.
+    double t_rerank0 = now_s();
     std::unordered_map<std::string, float> rr;                 // this request's view of the scores
     auto pair_key = [](const std::string &a, const std::string &b) { return a + '\x1f' + b; };
     if (rerank_) {
@@ -859,6 +864,7 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
         }
         res.reranked = true;
         res.pairs_reranked = todo.size();
+        res.t_rerank = now_s() - t_rerank0;
     }
     bool trained = scorer_ && scorer_->loaded && (!scorer_->uses_ce || rerank_);
     res.scoring = trained ? "trained" : "hand-tuned";
@@ -929,5 +935,6 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     std::stable_sort(res.jobs.begin(), res.jobs.end(), [](const JobMatch &a, const JobMatch &b) { return a.fit > b.fit; });
     if ((int)res.jobs.size() > top_k) res.jobs.resize(top_k);
     res.seconds = now_s() - t0;
+    res.t_score = res.seconds - res.t_embed - res.t_search - res.t_rerank;   // comparing lines, the scorer, sorting
     return res;
 }

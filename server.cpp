@@ -574,8 +574,10 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         r = sv.matcher->match(resume, (int)top_k, (float)threshold);
     }
     sv.n_matches++;
-    printf("match       %d resume lines  %d of %d jobs scored  cache %zu hit / %zu miss  %zu pairs reranked  %.2f s\n",
-           r.resume_lines, r.jobs_considered, r.jobs_total, r.cache_hits, r.cache_misses, r.pairs_reranked, r.seconds);
+    printf("match       %d resume lines  %d of %d jobs scored  cache %zu hit / %zu miss  %zu pairs reranked  %.2f s"
+           "  (embed %.1f ms, search %.1f ms, rerank %.1f ms, score %.1f ms)\n",
+           r.resume_lines, r.jobs_considered, r.jobs_total, r.cache_hits, r.cache_misses, r.pairs_reranked, r.seconds,
+           r.t_embed * 1000, r.t_search * 1000, r.t_rerank * 1000, r.t_score * 1000);
     fflush(stdout);
 
     std::string o = "{\"object\":\"match\",\"jobs\":[";
@@ -603,7 +605,9 @@ void handle_match(Server &sv, int fd, const std::string &body) {
     o += "],\"resume_lines\":" + std::to_string(r.resume_lines) + ",\"jobs_total\":" + std::to_string(r.jobs_total) +
          ",\"jobs_scored\":" + std::to_string(r.jobs_considered) + ",\"threshold\":" + json_number(threshold, 3) +
          ",\"cache\":{\"hits\":" + std::to_string(r.cache_hits) + ",\"misses\":" + std::to_string(r.cache_misses) +
-         "},\"seconds\":" + json_number(r.seconds, 4) + ",\"vector_store\":" + json_string(r.store) +
+         "},\"seconds\":" + json_number(r.seconds, 4) + ",\"timing_ms\":{\"embed\":" + json_number(r.t_embed * 1000, 4) +
+         ",\"search\":" + json_number(r.t_search * 1000, 4) + ",\"rerank\":" + json_number(r.t_rerank * 1000, 4) +
+         ",\"score\":" + json_number(r.t_score * 1000, 4) + "},\"vector_store\":" + json_string(r.store) +
          ",\"scoring\":" + json_string(r.scoring) + ",\"reranked\":" + (r.reranked ? "true" : "false") +
          ",\"pairs_reranked\":" + std::to_string(r.pairs_reranked);
     if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);

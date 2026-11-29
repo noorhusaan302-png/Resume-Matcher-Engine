@@ -230,6 +230,23 @@ Two tests. As a second opinion on each match it scored an AUC of 0.67. As a dete
 **Why keep failed experiments in the README?**
 They answer the question "did you consider X?" with a number instead of a guess.
 
+## Where the time goes
+
+**How long does one match take, and which step is slow?**
+On a Tesla T4 machine, a 24-line resume against 400 job posts (8,000 lines): on the CPU about 1 second, of which 968 ms is the model embedding the resume. On the GPU 67 ms: 21 ms embedding, 35 ms search, 11 ms scoring. A resume that was seen before skips the model (its lines are in the cache) and takes 49 ms either way.
+
+**How was it measured?**
+`match()` reads the clock between its stages and reports four numbers that add up to the total: embed, search, rerank, score. The server returns them as `timing_ms`. `tools/bench_match.py` runs 10 new resumes and takes the middle value, so one slow run does not skew it.
+
+**What is the bottleneck now?**
+On the CPU, the model. On the GPU, the search: it compares each of the 24 resume lines with all 8,000 job vectors, one line at a time, on the CPU. That is 24 x 8,000 x 384 multiplications. It could run as one matrix multiply on the GPU, or use an index.
+
+**Why is the built-in search faster than Qdrant here?**
+At 8,000 vectors, comparing with everything takes about 1 ms per lookup. Each Qdrant lookup is an HTTP request, which costs more than that before any searching happens. Qdrant's index wins when there are millions of vectors, where comparing with everything would take seconds.
+
+**What does the reranker cost?**
+141 seconds for a first match on that machine: 1,800 pairs, each a full pass through a 6-layer model, on two CPU cores. It did not improve accuracy either, so it is off.
+
 ## Bulk uploads
 
 **What is the problem bulk mode solves?**

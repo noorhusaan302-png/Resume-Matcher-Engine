@@ -68,6 +68,7 @@ struct MatchResult {
     int resume_lines = 0, jobs_considered = 0, jobs_total = 0;
     size_t cache_hits = 0, cache_misses = 0;
     double seconds = 0;
+    double t_embed = 0, t_search = 0, t_rerank = 0, t_score = 0;   // where the seconds went; they add up to `seconds`
     std::string store, warning, scoring;   // scoring: "trained" or "hand-tuned"
     bool reranked = false;
     size_t pairs_reranked = 0;

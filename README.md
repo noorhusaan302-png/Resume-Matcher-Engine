@@ -123,6 +123,24 @@ Measured, not guessed. All numbers below are from a Tesla T4 with the real model
 
 GPT-2's KV cache makes generation 24.8x faster than recomputing the context each step.
 
+**Where the time of one match goes**
+
+One resume of 24 lines against 400 saved job posts (8,000 lines), on the same Tesla T4 machine. Middle value of 10 matches, from `tools/bench_match.py`.
+
+| Step | CPU (2 cores) | GPU |
+| :--- | :--- | :--- |
+| Embed the resume's lines | 968 ms | 21 ms |
+| Search the 8,000 job vectors for candidates | 30 ms | 35 ms |
+| Score the 30 candidate jobs line by line | 7 ms | 11 ms |
+| **Total, a resume seen for the first time** | **1,006 ms** | **67 ms** |
+| Total, the same resume again (lines come from the cache) | 49 ms | 49 ms |
+
+Search and scoring run on the CPU in both builds, so their numbers are the same within noise. Once the model is on the GPU, search is the largest step.
+
+The reranker stage, when turned on, adds 141 s to a first match on this machine: it reads 1,800 requirement-and-line pairs on two CPU cores. That cost, for no gain in accuracy, is the other reason it is off.
+
+With Qdrant as the store (measured on a different 2-core machine), search took 50 ms against 20 ms for the built-in store. At 8,000 vectors the built-in search is faster because each of the 24 lookups to Qdrant is an HTTP request; Qdrant is for when there are far more vectors than this.
+
 **The matching: trained beats hand-tuned**
 
 237 requirement lines were labelled by hand as met (62) or not met (175), from four resumes against six job posts. The scorer is tested on job posts it never saw in training (hold one post out, train on the other five, repeat).
@@ -293,6 +311,7 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 ├── verify*.py         # Check every model against PyTorch
 ├── test_server.py     # Checks a running server
 ├── test_bulk_server.py  # Bulk uploads against a real server, including kill -9
+├── tools/             # Benchmarks: bulk speed, time per step of a match
 ├── tests/             # Bulk logic checked without a model
 ├── data/              # The labelled lines the scorer was trained on
 ├── docs/              # Badge images for this page
