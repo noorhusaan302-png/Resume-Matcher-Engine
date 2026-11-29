@@ -35,3 +35,5 @@ std::string json_string(const std::string &s);
 std::string json_number(double v, int precision = 6);
 // An array of floats like [0.1,-0.2,...].
 std::string json_floats(const std::vector<float> &v, int precision = 7);
+// Any value back to JSON text (used to write the bulk journal).
+std::string json_dump(const Json &v);

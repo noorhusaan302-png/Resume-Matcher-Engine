@@ -14,6 +14,9 @@ struct ServerOptions {
     std::string embed_backend = "cpu";       // just for display: where MiniLM runs
     bool reranker = false;                   // just for display: is the reranker loaded
     std::string scoring = "hand-tuned";      // just for display: "trained" or "hand-tuned"
+    std::string bulk_dir = "bulk";           // where bulk batches are written down so a restart can finish them
+    int bulk_tries = 4;                      // tries per bulk item before it goes on the failed list
+    long bulk_backoff_ms = 1000;             // wait before a bulk item's 2nd try; doubles after that
 };
 
 // Runs until the process is killed. Returns non-zero if it could not start.

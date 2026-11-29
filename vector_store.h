@@ -6,6 +6,7 @@
 //   QdrantStore  talks to a Qdrant server over its REST API. Qdrant builds an
 //                index (HNSW) so search stays fast at millions of vectors.
 #pragma once
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -38,3 +39,8 @@ std::unique_ptr<VectorStore> make_brute_store();
 // Returns nullptr and sets err if the server cannot be reached or refuses.
 std::unique_ptr<VectorStore> make_qdrant_store(const std::string &url, const std::string &collection,
                                                int dim, std::string &err);
+
+// For testing retries: wraps a store so that it refuses writes while `refuse` is above
+// zero (counting down one per refused write), the way a store that is down for a
+// moment would. Everything else passes through.
+std::unique_ptr<VectorStore> make_flaky_store(std::unique_ptr<VectorStore> inner, std::shared_ptr<std::atomic<int>> refuse);

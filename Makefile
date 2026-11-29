@@ -1,8 +1,8 @@
 CXX      ?= g++
 CXXFLAGS ?= -O3 -std=c++17 -Wall -pthread
-SRC       = main.cpp model.cpp tokenizer.cpp server.cpp encoder.cpp wordpiece.cpp json.cpp vector_store.cpp matcher.cpp scorer.cpp resume.cpp
+SRC       = main.cpp model.cpp tokenizer.cpp server.cpp encoder.cpp wordpiece.cpp json.cpp vector_store.cpp matcher.cpp scorer.cpp resume.cpp bulk.cpp
 HDR       = model.h tokenizer.h generate.h server.h ops.h encoder.h wordpiece.h unicode_tables.h json.h \
-            vector_store.h embed_cache.h matcher.h scorer.h resume.h
+            vector_store.h embed_cache.h matcher.h scorer.h resume.h bulk.h work_queue.h
 GPU       = gpu.cu gpu_encoder.cu gpu_common.h
 
 # CPU engine. Works anywhere, including a Mac.
@@ -21,7 +21,13 @@ engine_cuda: $(SRC) $(HDR) $(GPU)
 verify: engine
 	python verify.py
 
-clean:
-	rm -f engine engine_emu engine_cuda
+# Bulk uploads, checked without any model: the waiting line, retries, the failed
+# list and picking up after a restart.
+test_bulk: tests/test_bulk.cpp tests/test_work_queue.cpp bulk.cpp bulk.h work_queue.h json.cpp json.h
+	$(CXX) $(CXXFLAGS) tests/test_work_queue.cpp -o tests/test_work_queue && ./tests/test_work_queue
+	$(CXX) $(CXXFLAGS) tests/test_bulk.cpp bulk.cpp json.cpp -o tests/test_bulk && ./tests/test_bulk
 
-.PHONY: verify clean
+clean:
+	rm -f engine engine_emu engine_cuda tests/test_bulk tests/test_work_queue
+
+.PHONY: verify test_bulk clean

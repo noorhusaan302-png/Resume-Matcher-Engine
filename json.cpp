@@ -206,3 +206,30 @@ std::string json_floats(const std::vector<float> &v, int precision) {
     }
     return o + "]";
 }
+
+std::string json_dump(const Json &v) {
+    switch (v.type) {
+        case Json::Null: return "null";
+        case Json::Bool: return v.b ? "true" : "false";
+        case Json::Number: {
+            if (std::isnan(v.n) || std::isinf(v.n)) return "null";
+            char b[40];
+            if (v.n == std::floor(v.n) && std::fabs(v.n) < 9e15) snprintf(b, sizeof(b), "%.0f", v.n);
+            else snprintf(b, sizeof(b), "%.17g", v.n);
+            return b;
+        }
+        case Json::String: return json_string(v.s);
+        case Json::Array: {
+            std::string o = "[";
+            for (size_t i = 0; i < v.a.size(); i++) o += (i ? "," : "") + json_dump(v.a[i]);
+            return o + "]";
+        }
+        case Json::Object: {
+            std::string o = "{";
+            for (size_t i = 0; i < v.o.size(); i++)
+                o += (i ? "," : "") + json_string(v.o[i].first) + ":" + json_dump(v.o[i].second);
+            return o + "}";
+        }
+    }
+    return "null";
+}

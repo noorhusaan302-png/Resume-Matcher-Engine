@@ -236,6 +236,25 @@ class QdrantStore : public VectorStore {
     }
 };
 
+// A store that refuses writes while the shared counter is above zero. Used to watch retries work.
+class FlakyStore : public VectorStore {
+    std::unique_ptr<VectorStore> inner;
+    std::shared_ptr<std::atomic<int>> refuse;
+
+  public:
+    FlakyStore(std::unique_ptr<VectorStore> s, std::shared_ptr<std::atomic<int>> r) : inner(std::move(s)), refuse(std::move(r)) {}
+    const char *name() const override { return inner->name(); }
+    bool upsert(const std::vector<StoredPoint> &points, std::string &err) override {
+        if (refuse->fetch_sub(1) > 0) { err = "write refused (--fail-store test)"; return false; }
+        refuse->fetch_add(1);                              // nothing to refuse: put the count back
+        return inner->upsert(points, err);
+    }
+    bool remove_job(const std::string &job_id, std::string &err) override { return inner->remove_job(job_id, err); }
+    bool search(const std::vector<float> &query, int k, std::vector<SearchHit> &hits, std::string &err) override {
+        return inner->search(query, k, hits, err);
+    }
+};
+
 }  // namespace
 
 std::unique_ptr<VectorStore> make_brute_store() { return std::unique_ptr<VectorStore>(new BruteStore()); }
@@ -259,4 +278,8 @@ std::unique_ptr<VectorStore> make_qdrant_store(const std::string &url, const std
     std::unique_ptr<QdrantStore> s(new QdrantStore(rest, port, collection));
     if (!s->init(dim, err)) return nullptr;
     return std::unique_ptr<VectorStore>(s.release());
+}
+
+std::unique_ptr<VectorStore> make_flaky_store(std::unique_ptr<VectorStore> inner, std::shared_ptr<std::atomic<int>> refuse) {
+    return std::unique_ptr<VectorStore>(new FlakyStore(std::move(inner), std::move(refuse)));
 }

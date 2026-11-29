@@ -5,6 +5,8 @@
 //   ./engine --bench                            tokens/sec, with and without KV cache
 //   ./engine --serve                            web server + page on port 8080
 //   ./engine --serve --qdrant http://127.0.0.1:6333    keep job vectors in Qdrant
+//   ./engine --serve --bulk-tries 4 --bulk-backoff-ms 1000   bulk uploads: tries per item, first wait
+//   ./engine --serve --fail-store 3             test hook: the vector store refuses its next 3 writes
 //   ./engine --match resume.txt                 rank the saved jobs (jobs.json) for a resume
 //   ./engine --train-scorer data/scorer_train.tsv   train the scoring model, write scorer.txt
 //   add --gpu to the GPT-2 commands in a GPU build
@@ -112,6 +114,8 @@ struct MatchStack {
     bool have_reranker = false;
     static bool use_rerank, no_scorer; // --reranker turns the second stage on; --no-scorer uses the hand-tuned formula
 
+    static int fail_store;             // --fail-store N: the store refuses its next N writes (to test retries)
+
     bool load(const std::string &qdrant_url, const std::string &collection, const std::string &jobs_file, bool use_gpu) {
         if (!enc.load("minilm.bin", "minilm_vocab.txt")) return false;
         if (use_gpu) {
@@ -131,6 +135,8 @@ struct MatchStack {
         } else {
             store = make_brute_store();
         }
+        auto refuse = std::make_shared<std::atomic<int>>(0);
+        if (fail_store > 0) store = make_flaky_store(std::move(store), refuse);
         matcher.reset(new Matcher(enc, cache, *store));
         matcher->set_batch_embedder(gpu.get());
         if (use_rerank) {
@@ -144,11 +150,13 @@ struct MatchStack {
         std::string err;
         matcher->load_file(err);
         if (!err.empty()) printf("warning: %s\n", err.c_str());
+        *refuse = fail_store;              // only now: loading the saved jobs above must not use up the refusals
         return true;
     }
 };
 
 bool MatchStack::use_rerank = false, MatchStack::no_scorer = false;
+int MatchStack::fail_store = 0;
 
 static int match_cli(MatchStack &ms, const char *resume_path, int top_k) {
     std::ifstream f(resume_path, std::ios::binary);
@@ -273,6 +281,10 @@ int main(int argc, char **argv) {
         else if (a == "--qdrant") qdrant_url = next();
         else if (a == "--collection") collection = next();
         else if (a == "--jobs") jobs_file = next();
+        else if (a == "--bulk-dir") so.bulk_dir = next();
+        else if (a == "--bulk-tries") so.bulk_tries = atoi(next());
+        else if (a == "--bulk-backoff-ms") so.bulk_backoff_ms = atol(next());
+        else if (a == "--fail-store") MatchStack::fail_store = atoi(next());
         else if (a == "--match") match_path = next();
         else if (a == "--lm-score") lm_score_path = next();
         else if (a == "--reranker") MatchStack::use_rerank = true;

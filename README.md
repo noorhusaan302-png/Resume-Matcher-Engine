@@ -177,6 +177,45 @@ docker run -p 6333:6333 qdrant/qdrant
 ./engine --serve --qdrant http://127.0.0.1:6333
 ```
 
+## Bulk Uploads
+
+Add hundreds of job posts, or match hundreds of resumes, in one request. The request is answered at once with an id; the work happens in the background and you ask how it is going.
+
+```bash
+curl http://127.0.0.1:8080/v1/bulk/jobs -H "Content-Type: application/json" \
+  -d '{"jobs": [{"title": "Backend Intern", "company": "Acme", "text": "Requirements\n- Python\n- SQL"}, ...]}'
+# {"id": "3f9a1c2b7d10", "total": 200, "status": "/v1/bulk/3f9a1c2b7d10"}
+
+curl http://127.0.0.1:8080/v1/bulk/3f9a1c2b7d10
+# {"state": "running", "total": 200, "done": 131, "failed": 1, "retrying": 2, "failed_items": [...]}
+```
+
+What keeps an item from being lost or done twice:
+
+| | How |
+| :--- | :--- |
+| **Written down first** | The whole batch goes to a file in `bulk/` before any of it runs, and each finished item is added to that file. After a crash or restart the file is read back and the unfinished items go into the line again |
+| **Ids from content** | An item's id is a hash of its text. The same item twice in a batch runs once, and sending the same batch again returns the batch that already exists |
+| **Retries with a growing wait** | If the vector store refuses a write, the item is tried again after 1 s, then 2 s, then 4 s. An item that is wrong in itself (no text) is not retried |
+| **Failed list** | An item that used up its tries is kept with the reason. `POST /v1/bulk/{id}/retry` sends the failed ones round again once the cause is fixed |
+
+Tested by killing the server with `kill -9` in the middle of a 60-post batch: after a restart it finished the rest, and all 60 posts were in the job list exactly once. With the store made to refuse writes (`--fail-store N`), every post still went in after retries.
+
+The same tests pass with Qdrant 1.20.2 as the store. Killing Qdrant itself in the middle of a 120-post batch put 59 posts into retry ("cannot connect"); when Qdrant came back 1.6 s later all 120 finished with none failed, and Qdrant held exactly the 600 vectors those posts should have.
+
+Bulk speed, measured on a Tesla T4 with `tools/bench_bulk.py`: 300 posts that had never been seen (6,000 lines, nothing from the cache) in one request.
+
+| | Answered in | Finished in | Lines per second |
+| :--- | :--- | :--- | :--- |
+| CPU (2 cores) | 0.02 s | 273 s | 22 |
+| GPU | 0.02 s | 6.4 s | 940 |
+
+The bulk tests also pass on the GPU build, including the `kill -9` restart.
+
+Bulk is not faster per item than single requests on the same machine: on a 2-core CPU, 100 short posts took 2.5 s as one batch and 2.3 s as 100 requests. What changes is that the request returns in milliseconds instead of holding a connection open, and nothing is lost if something fails part way.
+
+---
+
 ## Text Generation (GPT-2)
 
 The engine's first model. It has its own tab on the page.
@@ -204,6 +243,10 @@ curl http://127.0.0.1:8080/v1/match \
 | `GET /v1/jobs`, `POST /v1/jobs` | List the saved jobs, or add one: `title`, `company`, `url`, `text` |
 | `DELETE /v1/jobs/{id}` | Remove a job |
 | `POST /v1/parse` | `resume`. Returns it as fields: name, education, skills, projects, jobs |
+| `POST /v1/bulk/jobs` | `jobs`: a list of job posts. Adds them in the background, returns an id |
+| `POST /v1/bulk/match` | `resumes`: a list of texts or `{name, resume}`, plus `top_k`, `threshold`. Matches each in the background |
+| `GET /v1/bulk/{id}` | Progress: done, failed, retrying, and the failed list with reasons. Add `/items` for every result |
+| `POST /v1/bulk/{id}/retry` | Send the failed items round again |
 | `POST /v1/embeddings` | `input`: a string or a list. Same format as OpenAI's embeddings API |
 | `POST /v1/completions` | `prompt`, `max_tokens`, `temperature`, `top_k`, `stream`. Same format as OpenAI's completions API |
 | `GET /stats`, `GET /health`, `GET /v1/models` | Counters, a liveness check, the loaded models |
@@ -240,6 +283,8 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 ├── ops.h              # Shared math: matmul, layernorm, GELU
 ├── embed_cache.h      # LRU cache of embeddings, saved to disk
 ├── vector_store.*     # Built-in search and the Qdrant client
+├── bulk.*             # Bulk uploads: journal, retries, failed list
+├── work_queue.h       # The waiting line the bulk workers take work from
 ├── server.*           # HTTP server on raw sockets
 ├── json.*             # Small JSON reader and writer
 ├── main.cpp           # Command line and benchmarks
@@ -247,6 +292,8 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 ├── export*.py         # Download weights into flat binary files
 ├── verify*.py         # Check every model against PyTorch
 ├── test_server.py     # Checks a running server
+├── test_bulk_server.py  # Bulk uploads against a real server, including kill -9
+├── tests/             # Bulk logic checked without a model
 ├── data/              # The labelled lines the scorer was trained on
 ├── docs/              # Badge images for this page
 └── STUDY.md           # How it all works, as questions and answers
@@ -262,13 +309,15 @@ python verify.py            # GPT-2 against PyTorch
 python verify_reranker.py   # reranker (after: python export_reranker.py)
 ./engine --serve &
 python test_server.py       # every route, good input and bad
+make test_bulk              # bulk logic: retries, failed list, restart (no model needed)
+python test_bulk_server.py  # bulk against a real server: refused writes, kill -9
 ```
 
 ```text
 ALL PASSED
 ```
 
-The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with eight clients adding jobs and matching at the same time.
+The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with eight clients adding jobs and matching at the same time. So do both bulk tests.
 
 ---
 
@@ -281,6 +330,8 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 - **Files are read in the browser.** PDFs and images use PDF.js and Tesseract.js from a CDN, and only the text goes to the server. Reading text out of an image can misread letters.
 - **Simple GPU kernels.** One thread per output. Correct and batched, but not tuned.
 - **One user.** There is one saved job list and no login. GPT-2 requests run one at a time.
+- **Bulk is an API, not yet a button.** The page has no bulk upload. A batch holds up to 500 items, a running batch cannot be cancelled, and the model work still runs one item at a time.
+- **Bulk batches are kept on disk.** Resumes sent to `/v1/bulk/match` sit in the `bulk/` folder on the server until the batch is dropped (the 20 newest batches are kept).
 - **Tokenizer edge cases.** MiniLM's tokenizer matches Hugging Face on normal text; about 0.4% of random Unicode strings differ, all on rare characters. GPT-2's may split emoji differently.
 - **Qdrant over plain HTTP** with no API key, so it is for a local Qdrant.
 
@@ -290,6 +341,6 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 
 - **Languages:** C++17, CUDA. Python for exporting weights and for tests
 - **Models:** all-MiniLM-L6-v2, GPT-2 (124M), cross-encoder/ms-marco-MiniLM-L-6-v2, logistic regression trained in-repo
-- **Systems:** POSIX sockets and threads, server-sent events, LRU cache, hand-written JSON and tokenizers
+- **Systems:** POSIX sockets and threads, server-sent events, LRU cache, hand-written JSON and tokenizers, a work queue with retries and an append-only journal
 - **Search:** built-in exact vector search, Qdrant over REST
 - **Verification:** PyTorch and Hugging Face as the reference, ASan, UBSan, TSan

@@ -230,6 +230,59 @@ Two tests. As a second opinion on each match it scored an AUC of 0.67. As a dete
 **Why keep failed experiments in the README?**
 They answer the question "did you consider X?" with a number instead of a guess.
 
+## Bulk uploads
+
+**What is the problem bulk mode solves?**
+Adding 500 job posts takes time. If one request did all of it, the browser would sit waiting, a dropped connection would lose track of what was done, and one bad post could stop the rest. So the request only hands the work over. It gets an id back at once and asks about progress later.
+
+**What is the work queue?**
+A waiting line (`work_queue.h`). The request adds one piece of work per item at the back; a few worker threads each take the next piece from the front. Like order tickets on a kitchen rail: the cashier clips tickets on, each cook takes the next one. A mutex makes sure only one thread touches the line at a time, so two workers can never take the same piece.
+
+**Why does a worker let go of the lock before it does the work?**
+The lock only protects the line. If a worker held it while embedding a job post, no other worker could take anything and the whole thing would run one at a time.
+
+**How does a worker wait when there is nothing to do?**
+It sleeps on a condition variable. Adding work wakes one sleeper. No thread spins in a loop checking.
+
+**What does "no drops" mean here, and how is it done?**
+Every item that was accepted ends as done or as failed with a reason; none vanish. The batch is written to a file (the journal) before anything runs, one line per item. When an item finishes, a line saying so is added and pushed to the disk. If the program dies, the file still says what was asked for and what was finished. On start, `recover()` reads it and puts everything unfinished back in the line.
+
+**Why write the batch to a temporary file and rename it?**
+A crash half way through writing would leave half a batch that looks real. Renaming is all-or-nothing: the file either has its final name and is complete, or it does not exist.
+
+**What if the program dies while writing a "done" line?**
+The line is cut short. When the file is read back, a line that does not parse is skipped, so that item counts as not finished and runs again.
+
+**Is it safe to run an item again?**
+Yes, and that is the point of the ids. A job's id is a hash of its title, company and text, and adding a job with an id that already exists replaces it. So running "add this job" twice leaves one copy. This is called idempotent: doing it twice has the same result as doing it once. Matching a resume changes nothing, so it is safe too.
+
+**What stops the same thing being done twice by accident?**
+Three things. The same item twice in one batch is marked duplicate and runs once. The batch's id is a hash of its items, so sending the same batch again (say the client timed out and tried again) returns the existing batch. And a worker checks an item's state under the lock before it starts, so an item can never be running twice at once.
+
+**What is a retry with backoff?**
+If the vector store refuses a write, the store is probably down for a moment. Trying again straight away would likely fail again and adds load to a store that is already struggling. So the wait doubles: 1 s, 2 s, 4 s, up to 30 s. A little randomness is added (jitter) so that many items that failed together do not all come back at the same instant.
+
+**How does an item wait without blocking a worker?**
+The item is put back in the line "for later" (`push_after`). The queue keeps those in a heap ordered by time, and a sleeping worker sets its alarm for the soonest one. No thread sleeps holding an item.
+
+**Why are some failures not retried?**
+A post with no text will have no text next time either. The runner says which kind it was: `Retry` for something outside the item (the store), `Fail` for something wrong with the item. Only `Retry` goes round again.
+
+**What is the failed list?**
+Items that used up their tries (4 by default). Each keeps its reason and how many tries it took. Elsewhere this is called a dead-letter queue. `POST /v1/bulk/{id}/retry` puts them back in the line with a fresh set of tries, for when the cause has been fixed.
+
+**How is it tested?**
+`tests/test_bulk.cpp` uses a pretend runner, so every case can be forced: fail twice then pass, fail forever, fail for good, stop the manager mid-batch and start a new one on the same folder. `test_bulk_server.py` does it for real: it makes the store refuse writes with `--fail-store`, and kills the server with `kill -9` in the middle of 60 posts, restarts it, and checks all 60 are there once.
+
+**What bug did the sanitizers find?**
+A worker slept until the time of the soonest "later" item, holding a reference to that time inside the heap. While it slept, another thread added an item, the heap moved in memory, and the reference pointed at freed memory. AddressSanitizer caught it. The fix is to copy the time before sleeping.
+
+**Is bulk faster?**
+Not per item. The model work is the slow part and it runs one item at a time either way. Measured on a 2-core CPU: 100 posts in 2.5 s as a batch, 2.3 s as single requests. What bulk changes is that the request returns in milliseconds and nothing is lost on a failure. The GPU is what makes it fast: 300 new posts (6,000 lines) took 273 s on two CPU cores and 6.4 s on a Tesla T4, about 940 lines a second.
+
+**What would you improve?**
+Try embedding the lines of many posts in one GPU batch instead of one post at a time, and measure whether it beats 940 lines a second. Let a running batch be cancelled. Add a bulk upload to the page.
+
 ## Resume parsing
 
 **How does the resume parser work?**

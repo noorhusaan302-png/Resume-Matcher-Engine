@@ -8,6 +8,12 @@
 //   DELETE /v1/jobs/{id}      remove one
 //   POST   /v1/match          {resume, top_k, threshold} -> jobs ranked by fit
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
+//   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
+//   POST   /v1/bulk/match     {resumes:[{name, resume}, ...], top_k, threshold} -> match many resumes in the background
+//   GET    /v1/bulk           the batches
+//   GET    /v1/bulk/{id}      progress: done, failed, retrying, and the failed list with reasons
+//   GET    /v1/bulk/{id}/items   every item with its result
+//   POST   /v1/bulk/{id}/retry   send the failed items round again
 //   GET    /v1/models         lists the loaded models
 //   GET    /stats             request, token and cache counters
 //   GET    /health            "ok"
@@ -15,6 +21,7 @@
 // One thread per connection. There is only one GPT-2 engine (one KV cache), so a
 // mutex lets one request generate at a time; the others wait their turn.
 #include "server.h"
+#include "bulk.h"
 #include "generate.h"
 #include "json.h"
 #include "resume.h"
@@ -41,6 +48,7 @@
 static const size_t MAX_HEADER = 16 * 1024;     // bytes of HTTP headers
 static const size_t MAX_BODY = 64 * 1024;       // bytes of JSON for a completion
 static const size_t MAX_BODY_MATCH = 256 * 1024; // resumes and job posts are longer
+static const size_t MAX_BODY_BULK = 8 * 1024 * 1024;   // a whole batch of them
 static const int MAX_EMBED_INPUTS = 64;         // texts per /v1/embeddings request
 static const int MAX_TOP_K = 50;                // jobs returned by /v1/match
 static const int MAX_NEW_TOKENS = 512;          // per request
@@ -64,6 +72,7 @@ struct Server {
     std::atomic<long> n_requests{0}, n_completions{0}, n_tokens{0}, next_id{1};
     std::atomic<long> n_matches{0}, n_embeddings{0};
     double started = 0;
+    std::unique_ptr<BulkManager> bulk;           // background batches. Declared last: its workers stop first.
 
     Server(Engine *e, const Tokenizer *t, const Model *m, Matcher *mt, EmbedCache *c, const ServerOptions &o)
         : engine(e), tok(t), model(m), matcher(mt), cache(c), opt(o) {}
@@ -98,6 +107,7 @@ bool client_gone(int fd) {
 const char *status_text(int code) {
     switch (code) {
         case 200: return "OK";
+        case 202: return "Accepted";
         case 400: return "Bad Request";
         case 404: return "Not Found";
         case 405: return "Method Not Allowed";
@@ -600,6 +610,206 @@ void handle_match(Server &sv, int fd, const std::string &body) {
     send_json(fd, 200, o + "}");
 }
 
+// ---------------------------------------------------------------- bulk
+//
+// A batch is accepted, written to disk, and answered at once with an id. The
+// items are then done in the background by run_bulk_item below, one try at a
+// time. bulk.h decides what happens after each try (done, retry later, give up).
+
+// The first line of a text with something on it, cut to a readable length.
+std::string first_line(const std::string &text, size_t limit = 60) {
+    size_t a = text.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos) return "";
+    size_t b = text.find_first_of("\r\n", a);
+    std::string line = text.substr(a, b == std::string::npos ? std::string::npos : b - a);
+    if (line.size() > limit) {
+        line.resize(limit);
+        line = clean_utf8(line);              // the cut may have landed inside a character
+    }
+    return line;
+}
+
+std::string text_field(const Json &obj, const char *key) {
+    const Json &v = obj[key];
+    return v.is_string() ? clean_utf8(v.s) : "";
+}
+
+// One try at one bulk item. Runs on a bulk worker thread.
+//   Done   the item is finished; detail is its result
+//   Fail   the item itself is wrong (no text, too long): trying again cannot help
+//   Retry  something outside the item went wrong (the vector store refused the write): try again later
+BulkOutcome run_bulk_item(Server &sv, const std::string &kind, const std::string &payload, const std::string &params) {
+    Json item, par;
+    std::string perr;
+    if (!json_parse(payload, item, perr, 16) || !item.is_object())
+        return BulkOutcome::fail(kind == "jobs" ? "each job must be an object like {\"title\": ..., \"text\": ...}"
+                                                : "each resume must be text, or an object like {\"name\": ..., \"resume\": ...}");
+    json_parse(params, par, perr, 16);
+
+    if (kind == "jobs") {
+        for (const char *key : {"title", "company", "url", "text"})
+            if (!item[key].is_null() && !item[key].is_string()) return BulkOutcome::fail("title, company, url and text must be strings");
+        std::string title = text_field(item, "title"), company = text_field(item, "company"),
+                    url = text_field(item, "url"), text = text_field(item, "text");
+        if (!url.empty() && !starts_with(url, "http://") && !starts_with(url, "https://"))
+            return BulkOutcome::fail("url must start with http:// or https://");
+        Job job;
+        std::string err;
+        bool ok;
+        {
+            std::lock_guard<std::mutex> g(sv.embed_lock);         // same lock as a single upload, so the two take turns
+            ok = sv.matcher->add_job(title, company, url, text, job, err);
+        }
+        if (!ok) return starts_with(err, "vector store:") ? BulkOutcome::retry(err) : BulkOutcome::fail(err);
+        return BulkOutcome::done("{\"id\":" + json_string(job.id) + ",\"title\":" + json_string(job.title) + ",\"company\":" +
+                                 json_string(job.company) + ",\"requirements\":" + std::to_string(job.n_scored) + "}");
+    }
+
+    // kind == "match"
+    std::string resume = text_field(item, "resume");
+    if (resume.find_first_not_of(" \t\r\n") == std::string::npos) return BulkOutcome::fail("resume is required (the resume as plain text)");
+    if (resume.size() > Matcher::MAX_RESUME_TEXT)
+        return BulkOutcome::fail("resume is too long (limit " + std::to_string(Matcher::MAX_RESUME_TEXT) + " characters)");
+    int top_k = par["top_k"].is_number() ? (int)par["top_k"].n : 5;
+    float threshold = par["threshold"].is_number() ? (float)par["threshold"].n : 0.5f;
+    MatchResult r;
+    {
+        std::lock_guard<std::mutex> g(sv.embed_lock);
+        r = sv.matcher->match(resume, top_k, threshold);
+    }
+    sv.n_matches++;
+    if (r.resume_lines == 0) return BulkOutcome::fail(r.warning.empty() ? "could not find any lines in the resume" : r.warning);
+    std::string o = "{\"resume_lines\":" + std::to_string(r.resume_lines) + ",\"jobs_scored\":" + std::to_string(r.jobs_considered) +
+                    ",\"seconds\":" + json_number(r.seconds, 4) + ",\"jobs\":[";
+    for (size_t i = 0; i < r.jobs.size(); i++) {
+        const JobMatch &m = r.jobs[i];
+        o += (i ? "," : "");
+        o += "{\"id\":" + json_string(m.id) + ",\"title\":" + json_string(m.title) + ",\"company\":" + json_string(m.company) +
+             ",\"fit\":" + json_number(m.fit, 4) + ",\"matched\":" + std::to_string(m.matched) + ",\"total\":" +
+             std::to_string(m.total) + ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" +
+             json_list(m.skills_missing) + "}";
+    }
+    o += "]";
+    if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);
+    return BulkOutcome::done(o + "}");
+}
+
+void send_bulk_accepted(Server &sv, int fd, const std::string &kind, const std::string &params,
+                        const std::vector<BulkInput> &items) {
+    std::string id, err;
+    bool existing = false;
+    if (!sv.bulk->submit(kind, params, items, id, existing, err)) {
+        send_error(fd, starts_with(err, "too many batches") || starts_with(err, "could not write") ? 503 : 400, err);
+        return;
+    }
+    printf("bulk %-6s %s  %zu items%s\n", kind.c_str(), id.c_str(), items.size(), existing ? "  (already known, not started again)" : "");
+    fflush(stdout);
+    send_json(fd, 202, "{\"object\":\"bulk\",\"id\":" + json_string(id) + ",\"kind\":" + json_string(kind) + ",\"total\":" +
+                       std::to_string(items.size()) + ",\"existing\":" + (existing ? "true" : "false") +
+                       ",\"status\":" + json_string("/v1/bulk/" + id) + "}");
+}
+
+// POST /v1/bulk/jobs  {"jobs":[{title, company, url, text}, ...]}
+void handle_bulk_jobs(Server &sv, int fd, const std::string &body) {
+    Json j;
+    if (!parse_object(fd, body, j)) return;
+    if (!j["jobs"].is_array()) { send_error(fd, 400, "jobs is required (a list of job posts)"); return; }
+    std::vector<BulkInput> items;
+    for (const Json &e : j["jobs"].a) {
+        BulkInput in;
+        if (e.is_object()) {
+            // Only the fields that are used are kept, and the id is a hash of them:
+            // the same post always gets the same id, however the rest of the request looks.
+            std::string title = text_field(e, "title"), company = text_field(e, "company"), text = text_field(e, "text");
+            in.id = bulk_hash(title + "\x1f" + company + "\x1f" + text);
+            in.label = title.empty() ? "(no title)" : first_line(title);
+            in.payload = "{";
+            bool first = true;
+            for (const char *key : {"title", "company", "url", "text"}) {
+                if (!e.has(key)) continue;
+                in.payload += std::string(first ? "" : ",") + json_string(key) + ":" +
+                              (e[key].is_string() ? json_string(clean_utf8(e[key].s)) : json_dump(e[key]));
+                first = false;
+            }
+            in.payload += "}";
+        } else {
+            in.payload = json_dump(e);                              // not an object: it will fail with a clear reason
+            in.id = bulk_hash(in.payload);
+            in.label = "(not a job post)";
+        }
+        items.push_back(std::move(in));
+    }
+    send_bulk_accepted(sv, fd, "jobs", "{}", items);
+}
+
+// POST /v1/bulk/match  {"resumes":["text", {"name": ..., "resume": ...}, ...], "top_k": 5, "threshold": 0.5}
+void handle_bulk_match(Server &sv, int fd, const std::string &body) {
+    Json j;
+    if (!parse_object(fd, body, j)) return;
+    if (!j["resumes"].is_array()) { send_error(fd, 400, "resumes is required (a list of resumes)"); return; }
+    double top_k = 5, threshold = 0.5;
+    if (!j["top_k"].is_null()) {
+        if (!j["top_k"].is_number()) { send_error(fd, 400, "top_k must be a number"); return; }
+        top_k = j["top_k"].n;
+    }
+    if (!j["threshold"].is_null()) {
+        if (!j["threshold"].is_number()) { send_error(fd, 400, "threshold must be a number"); return; }
+        threshold = j["threshold"].n;
+    }
+    if (!(top_k >= 1 && top_k <= MAX_TOP_K)) { send_error(fd, 400, "top_k must be between 1 and " + std::to_string(MAX_TOP_K)); return; }
+    if (!(threshold >= 0 && threshold <= 1)) { send_error(fd, 400, "threshold must be between 0 and 1"); return; }
+
+    std::vector<BulkInput> items;
+    int n = 0;
+    for (const Json &e : j["resumes"].a) {
+        n++;
+        BulkInput in;
+        std::string name, resume;
+        bool usable = true;
+        if (e.is_string()) resume = clean_utf8(e.s);
+        else if (e.is_object() && (e["resume"].is_string() || e["resume"].is_null())) { name = text_field(e, "name"); resume = text_field(e, "resume"); }
+        else usable = false;
+        if (usable) {
+            if (name.empty()) name = first_line(resume);            // usually the person's name
+            if (name.empty()) name = "resume " + std::to_string(n);
+            in.id = bulk_hash(resume);
+            in.label = first_line(name);
+            in.payload = "{\"name\":" + json_string(in.label) + ",\"resume\":" + json_string(resume) + "}";
+        } else {
+            in.payload = json_dump(e);
+            in.id = bulk_hash(in.payload);
+            in.label = "(not a resume)";
+        }
+        items.push_back(std::move(in));
+    }
+    std::string params = "{\"top_k\":" + std::to_string((int)top_k) + ",\"threshold\":" + json_number(threshold, 3) + "}";
+    send_bulk_accepted(sv, fd, "match", params, items);
+}
+
+// GET /v1/bulk/{id}, GET /v1/bulk/{id}/items, POST /v1/bulk/{id}/retry
+void handle_bulk_one(Server &sv, int fd, const std::string &method, const std::string &rest) {
+    size_t slash = rest.find('/');
+    std::string id = rest.substr(0, slash), action = slash == std::string::npos ? "" : rest.substr(slash + 1);
+    bool valid = !id.empty() && id.size() <= 32;
+    for (char c : id) if (!isxdigit((unsigned char)c)) valid = false;
+    if (!valid) { send_error(fd, 404, "no such batch"); return; }
+
+    if (action == "retry") {
+        if (method != "POST") { send_error(fd, 405, "use POST"); return; }
+        int n = sv.bulk->retry_failed(id);
+        if (n < 0) { send_error(fd, 404, "no such batch"); return; }
+        printf("bulk retry  %s  %d failed items put back in the line\n", id.c_str(), n);
+        fflush(stdout);
+        send_json(fd, 200, "{\"id\":" + json_string(id) + ",\"requeued\":" + std::to_string(n) + "}");
+        return;
+    }
+    if (!action.empty() && action != "items") { send_error(fd, 404, "not found"); return; }
+    if (method != "GET") { send_error(fd, 405, "use GET"); return; }
+    std::string o = sv.bulk->status_json(id, action == "items");
+    if (o.empty()) send_error(fd, 404, "no such batch");
+    else send_json(fd, 200, o);
+}
+
 // The resume as fields. No model involved, so this works even when MiniLM is not loaded.
 void handle_parse(int fd, const std::string &body) {
     Json j;
@@ -656,6 +866,17 @@ void route(Server &sv, int fd, const std::string &method, const std::string &pat
     } else if (path == "/v1/parse") {
         if (!post) send_error(fd, 405, "use POST");
         else handle_parse(fd, body);
+    } else if (starts_with(path, "/v1/bulk")) {
+        if (!sv.matcher) send_error(fd, 503, no_minilm);
+        else if (path == "/v1/bulk/jobs" || path == "/v1/bulk/match") {
+            if (!post) send_error(fd, 405, "use POST");
+            else if (path == "/v1/bulk/jobs") handle_bulk_jobs(sv, fd, body);
+            else handle_bulk_match(sv, fd, body);
+        } else if (path == "/v1/bulk" || path == "/v1/bulk/") {
+            if (!get) send_error(fd, 405, "use GET");
+            else send_json(fd, 200, sv.bulk->list_json());
+        } else if (starts_with(path, "/v1/bulk/")) handle_bulk_one(sv, fd, method, path.substr(9));
+        else send_error(fd, 404, "not found");
     } else if (path == "/v1/jobs") {
         if (!get && !post) send_error(fd, 405, "use GET or POST");
         else if (!sv.matcher) send_error(fd, 503, no_minilm);
@@ -728,7 +949,8 @@ int read_request(int fd, std::string &method, std::string &path, std::string &bo
     if (method == "POST") {
         if (chunked || content_length < 0) return 411;
         bool big = path == "/v1/match" || path == "/v1/jobs" || path == "/v1/embeddings" || path == "/v1/parse";
-        if ((size_t)content_length > (big ? MAX_BODY_MATCH : MAX_BODY)) return 413;
+        bool bulk = path == "/v1/bulk/jobs" || path == "/v1/bulk/match";
+        if ((size_t)content_length > (bulk ? MAX_BODY_BULK : big ? MAX_BODY_MATCH : MAX_BODY)) return 413;
         while (body.size() < (size_t)content_length) {
             ssize_t n = recv(fd, tmp, sizeof(tmp), 0);
             if (n <= 0 || now_s() > deadline) return -1;
@@ -780,6 +1002,18 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
 
     signal(SIGPIPE, SIG_IGN);    // a client hanging up must not kill the server
 
+    int bulk_back = 0;
+    if (matcher) {
+        BulkOptions bo;
+        bo.dir = o.bulk_dir;
+        bo.max_attempts = o.bulk_tries;
+        bo.backoff_ms = o.bulk_backoff_ms;
+        sv.bulk.reset(new BulkManager(bo, [&sv](const std::string &kind, const std::string &payload, const std::string &params) {
+            return run_bulk_item(sv, kind, payload, params);
+        }));
+        bulk_back = sv.bulk->recover();          // finish whatever an earlier run left undone
+    }
+
     int listener = socket(AF_INET, SOCK_STREAM, 0);
     if (listener < 0) { perror("socket"); return 1; }
     int yes = 1;
@@ -800,6 +1034,11 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
     if (matcher) printf("  resume matcher: loaded, %s, %zu saved jobs, vector store: %s, reranker: %s, scoring: %s\n", o.embed_backend.c_str(),
                        matcher->jobs().size(), o.vector_store.c_str(), o.reranker ? "on" : "off", o.scoring.c_str());
     else printf("  resume matcher: not loaded (no minilm.bin)\n");
+    if (matcher) {
+        printf("  bulk uploads:   %d tries per item, first wait %ld ms, written down in %s/\n", sv.bulk->options().max_attempts,
+               sv.bulk->options().backoff_ms, o.bulk_dir.c_str());
+        if (bulk_back) printf("  bulk uploads:   %d unfinished items from the last run are back in the line\n", bulk_back);
+    }
     fflush(stdout);
 
     while (true) {
