@@ -1,0 +1,62 @@
+# Runs on every push to main: build with warnings as errors, then every test.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build, and the tests that need no model
+    runs-on: ubuntu-latest
+    env:
+      STRICT: -O3 -std=c++17 -Wall -Werror -pthread
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the engine (a warning fails the build)
+        run: make engine CXXFLAGS="$STRICT"
+      - name: Build the GPU kernels as plain CPU loops
+        run: make engine_emu CXXFLAGS="$STRICT"
+      - name: Retrieval tests (keyword search, rank merge, batch search)
+        run: make test_retrieval
+      - name: Bulk tests (queue, retries, failed list, restart)
+        run: make test_bulk
+
+  model:
+    name: Tests with the real MiniLM weights
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyTorch (CPU only) and transformers
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install transformers numpy huggingface_hub
+      - name: Build the engine
+        run: make engine
+      - name: Download MiniLM and write minilm.bin
+        run: python export_minilm.py
+      - name: The engine against PyTorch (tokenizer and embeddings)
+        run: python verify_minilm.py
+      - name: Every route of the server
+        run: |
+          ./engine --serve --port 8092 --jobs /tmp/ci_jobs.json \
+            --bulk-dir /tmp/ci_bulk > /tmp/ci_server.log 2>&1 &
+          SERVER=$!
+          for i in $(seq 1 60); do
+            curl -s localhost:8092/health > /dev/null && break
+            sleep 1
+          done
+          python test_server.py http://127.0.0.1:8092
+          kill $SERVER
+      - name: Bulk uploads on a real server (refused writes, kill -9)
+        run: python test_bulk_server.py
+      - name: The language-model step with a stand-in model
+        run: python test_llm_server.py
+      - name: Recall bench (prints the table)
+        run: python tools/bench_recall.py
