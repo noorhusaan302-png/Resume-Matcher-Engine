@@ -533,6 +533,7 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 ├── tools/             # Benchmarks, the recall bench, the bulk page check,
 │                      # the language-model evaluation, the stand-in server
 ├── tests/             # Bulk and retrieval logic checked without a model
+├── .github/workflows/ # Runs the build and the tests on every push
 ├── bench/             # 120 made-up job posts and 48 resumes (recall bench)
 ├── data/              # The labelled lines the scorer was trained on
 ├── docs/              # Badge images for this page
@@ -562,6 +563,8 @@ ALL PASSED
 `make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 21. All pass.
 
 The bulk area of the page has its own check, `tools/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file.
+
+Every push to GitHub runs these by itself (GitHub Actions, `.github/workflows/tests.yml`): the build with warnings treated as errors, the two `make` tests, then with the real MiniLM weights the PyTorch check, the three server tests and the recall bench.
 
 The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with eight clients adding jobs and matching at the same time. So do both bulk tests and the language-model test.
 
