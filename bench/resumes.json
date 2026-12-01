@@ -1,0 +1,338 @@
+[
+ {
+  "id": "backend-java-r1",
+  "family": "backend",
+  "track": "java",
+  "kind": "plain",
+  "text": "Priya Raghunathan\nColumbus, OH | priya.raghunathan@example.com\n\nSummary\nBackend software engineer with six years of experience building Java services for financial and retail systems. Comfortable across the Spring ecosystem, relational databases and event-driven architecture.\n\nExperience\nSenior Software Engineer, Halden Credit Union Technology (2022 to present)\n- Built Spring Boot microservices in Java 17 that handle loan applications for 40 branches\n- Cut p99 latency of the account lookup API from 900 ms to 180 ms by fixing N+1 Hibernate queries and adding Redis caching\n- Introduced Kafka for account events, replacing nightly batch files\n- Mentored three junior developers through code review and pairing\n\nSoftware Engineer, Tessaly Retail Systems (2019 to 2022)\n- Developed REST APIs with Spring MVC and JPA for an inventory platform\n- Wrote JUnit and Mockito tests, raising coverage from 45 to 80 percent\n- Migrated builds from Ant to Maven and containerized services with Docker\n\nEducation\nB.S. Computer Science, Ohio Valley State University, 2019\n\nSkills\nJava, Kotlin, Spring Boot, Spring Data, Hibernate, PostgreSQL, Oracle, Kafka, Redis, JUnit, Maven, Gradle, Docker, Git"
+ },
+ {
+  "id": "backend-java-r2",
+  "family": "backend",
+  "track": "java",
+  "kind": "hard",
+  "text": "Gareth Driver\nLeeds, UK | gareth.driver@example.com\n\nSummary\nEleven years keeping a bank's overnight processing alive on a mainframe, and the last three rewriting that same processing so it runs continuously on ordinary servers. I like work where the numbers must add up to the penny.\n\nExperience\nSystems Programmer, later Developer, Calderbrook Building Society (2012 to present)\n- Took the interest calculation run, about 300,000 lines of COBOL, and rebuilt it piece by piece as small programs on the JVM that talk to each other over HTTP and a message queue\n- Each rewritten piece was run side by side with the old one for a month and compared record for record before the old one was switched off\n- Found that most of our slowness came from asking the database the same question thousands of times; batching those requests took the month-end run from seven hours to forty minutes\n- Taught four mainframe colleagues the new language using our own code as the textbook\n\nOperator, Pennine Data Bureau (2009 to 2012)\n- Scheduled and watched batch jobs for building society clients\n- Wrote small utilities to check file totals before jobs were released\n\nEducation\nHND Computing, Aire Valley College, 2009\nOracle Certified Professional, Java SE Programmer, 2021\n\nSkills\nCOBOL, JCL, DB2, SQL, Spring, IntelliJ, Git"
+ },
+ {
+  "id": "backend-pygo-r1",
+  "family": "backend",
+  "track": "pygo",
+  "kind": "plain",
+  "text": "Mateus Carvalho\nAustin, TX | mateus.carvalho@example.com\n\nSummary\nBackend engineer with five years of experience writing Python and Go services. Focused on clean API design, reliable background processing and measurable performance.\n\nExperience\nBackend Engineer, Sablecrest Travel (2022 to present)\n- Built a hotel availability service in Go using gRPC, serving 12,000 requests per second at peak\n- Reduced memory use by 35 percent after profiling with pprof and pooling buffers\n- Designed a rate limiter backed by Redis that is shared by six teams\n- Participated in the on-call rotation and wrote runbooks for common alerts\n\nSoftware Developer, Juniper Row Software (2020 to 2022)\n- Developed REST APIs in Python with FastAPI and SQLAlchemy for a booking product\n- Wrote Celery tasks for email and report generation, processing 200,000 jobs a day\n- Maintained pytest suites and set up type checking with mypy\n\nEducation\nB.S. Software Engineering, Hill Country Technical University, 2020\n\nSkills\nPython, Go, FastAPI, Django, gRPC, REST, PostgreSQL, Redis, Celery, RabbitMQ, Docker, pytest, Git, Linux"
+ },
+ {
+  "id": "backend-pygo-r2",
+  "family": "backend",
+  "track": "pygo",
+  "kind": "hard",
+  "text": "Ingrid Solheim\nMadison, WI | ingrid.solheim@example.com\n\nSummary\nFormer research scientist in atmospheric chemistry who found that the part of the job I enjoyed most was writing the software that other scientists depended on. Now looking for a full-time engineering position building the server side of products.\n\nExperience\nResearch Software Developer, Lakeshore Climate Institute (2021 to present)\n- Wrote the web service that lets 300 outside researchers request slices of our measurement archive; it answers over HTTP in JSON and hands large requests to a queue of worker processes\n- Replaced a set of fragile scripts with one well-tested Python package; new staff can now run an analysis on day one instead of week three\n- Rewrote the slowest step, file conversion, as a small compiled Go program, which made it nine times faster\n- Keep the Postgres database behind the archive healthy, including its schema changes\n\nPostdoctoral Researcher, Lakeshore Climate Institute (2018 to 2021)\n- Processed aircraft sensor readings with NumPy and pandas\n- Published four papers; code for each is public and documented\n\nEducation\nPh.D. Atmospheric Science, University of the Northern Lakes, 2018\n\nSkills\nPython, Go, Flask, SQL, Linux, Git, automated testing, technical writing"
+ },
+ {
+  "id": "frontend-react-r1",
+  "family": "frontend",
+  "track": "react",
+  "kind": "plain",
+  "text": "Danielle Okafor\nAtlanta, GA | danielle.okafor@example.com\n\nSummary\nFrontend engineer with five years of experience building React applications in TypeScript. Strong focus on accessibility, component design and performance.\n\nExperience\nSenior Frontend Engineer, Brightmoor Insurance Online (2022 to present)\n- Led the rebuild of the quote flow in React and Next.js, raising completion rate by 14 percent\n- Created a shared component library documented in Storybook and used by five teams\n- Improved Largest Contentful Paint from 4.1 s to 1.9 s through code splitting and image optimization\n- Ran accessibility audits and brought key pages to WCAG 2.1 AA\n\nFrontend Developer, Tallgrass Digital Agency (2019 to 2022)\n- Built single-page applications with React, Redux and React Router for retail clients\n- Wrote unit tests with Jest and React Testing Library and end-to-end tests with Cypress\n- Worked with designers in Figma to translate mockups into responsive layouts\n\nEducation\nB.S. Computer Science, Peachtree Institute of Technology, 2019\n\nSkills\nJavaScript, TypeScript, React, Next.js, Redux, TanStack Query, HTML, CSS, Tailwind, Storybook, Jest, Cypress, GraphQL, Webpack, Vite"
+ },
+ {
+  "id": "frontend-react-r2",
+  "family": "frontend",
+  "track": "react",
+  "kind": "hard",
+  "text": "Wren Halloran\nPortland, OR | wren.halloran@example.com\n\nSummary\nPrint and brand designer for seven years who gradually took over building the things I used to only draw. For the past two years I have written the screens people click on, not just the pictures of them.\n\nExperience\nDesigner and Developer, Mossback Studio (2021 to present)\n- Built the customer booking pages for a chain of climbing gyms: every screen is assembled from small reusable pieces with typed props, and state lives in hooks\n- Made the whole booking journey usable with a keyboard and a screen reader after a customer complaint; wrote down the rules so later pages follow them\n- Shaved the first page view on phones from six seconds to two by loading only what each screen needs\n- Wrote checks that click through the main journeys in a real browser before every release\n\nGraphic Designer, Fernald and Pike Creative (2015 to 2021)\n- Designed identities, packaging and websites for small businesses\n- Hand-coded marketing sites in HTML and CSS when budgets had no room for a developer\n\nEducation\nB.F.A. Graphic Design, Cascade College of Art, 2015\nEvening certificate, Web Application Development, 2021\n\nSkills\nTypeScript, JSX, CSS, Figma, Vite, Playwright, Git"
+ },
+ {
+  "id": "frontend-vue-r1",
+  "family": "frontend",
+  "track": "vue",
+  "kind": "plain",
+  "text": "Tomasz Wieczorek\nChicago, IL | tomasz.wieczorek@example.com\n\nSummary\nFrontend developer with six years of experience, the last four focused on Vue and Nuxt. Also experienced with Angular from earlier enterprise work.\n\nExperience\nFrontend Engineer, Lindenhall Travel Group (2021 to present)\n- Built a hotel search and booking interface in Vue 3 with the Composition API and Pinia\n- Migrated the application from Vue 2 and Vuex to Vue 3, removing 30 percent of the code\n- Introduced Nuxt server-side rendering, which doubled organic search traffic to listing pages\n- Wrote component tests with Vitest and Vue Test Utils\n\nWeb Developer, Ashgrove Benefits Administration (2018 to 2021)\n- Developed enrollment forms in Angular 9 with Reactive Forms and Angular Material\n- Used RxJS to handle polling and form autosave\n- Wrote Jasmine unit tests and maintained the Karma configuration\n\nEducation\nB.S. Information Technology, Great Plains Polytechnic, 2018\n\nSkills\nJavaScript, TypeScript, Vue 3, Nuxt, Pinia, Vuex, Angular, RxJS, NgRx, HTML, SCSS, Vite, Vitest, Cypress, Git"
+ },
+ {
+  "id": "frontend-vue-r2",
+  "family": "frontend",
+  "track": "vue",
+  "kind": "hard",
+  "text": "Abena Mensah-Boateng\nRaleigh, NC | abena.mb@example.com\n\nSummary\nSelf-taught developer, previously a hospital ward clerk. I learned to code by rebuilding the paper bed board my ward used, and I have been building browser screens for a living since.\n\nExperience\nWeb Developer, Dunmore Patient Flow Systems (2023 to present)\n- Build the bed board that charge staff keep open all shift: each ward, room and bed is its own single-file component, and the board redraws itself the moment a bed changes\n- Keep everything the screens share in one central store so two people never see different answers\n- Rewrote a slow page of 800 rows so it only draws what is on screen\n- Wrote the template-and-script conventions new joiners follow\n\nWard Clerk, St. Aldric Regional Hospital (2017 to 2023)\n- Managed admissions paperwork and the bed board for a 32-bed surgical ward\n- Built a spreadsheet, then a small web page, that replaced the whiteboard; three other wards adopted it\n\nEducation\nCertificate in Front-End Web Development, Triangle Community College, 2022\n\nProjects\n- Shift swap board for hospital staff, written with the Composition API and deployed for my old ward\n\nSkills\nJavaScript, HTML, CSS, Pinia, Vite, Vitest, Git, basic TypeScript"
+ },
+ {
+  "id": "mobile-ios-r1",
+  "family": "mobile",
+  "track": "ios",
+  "kind": "plain",
+  "text": "Kenji Morimoto\nSeattle, WA | kenji.morimoto@example.com\n\nSummary\niOS engineer with six years of experience building consumer apps in Swift. Comfortable in both UIKit and SwiftUI, with a strong interest in performance and accessibility.\n\nExperience\nSenior iOS Engineer, Cedar Sound Fitness (2022 to present)\n- Led development of a workout tracking app in Swift and SwiftUI with 800,000 monthly users\n- Adopted Swift Concurrency across the networking layer, removing most callback code\n- Integrated HealthKit and built an Apple Watch companion app\n- Reduced cold launch time by 40 percent using Instruments\n\niOS Developer, Pikeview Apps (2019 to 2022)\n- Built client apps with UIKit, Auto Layout and Core Data\n- Added push notifications, in-app purchases with StoreKit and deep linking\n- Wrote XCTest unit tests and automated releases with Fastlane and TestFlight\n\nEducation\nB.S. Computer Science, Puget Sound State University, 2019\n\nSkills\nSwift, Objective-C, SwiftUI, UIKit, Combine, Core Data, HealthKit, MapKit, XCTest, Xcode, Instruments, Fastlane, Swift Package Manager, Git"
+ },
+ {
+  "id": "mobile-ios-r2",
+  "family": "mobile",
+  "track": "ios",
+  "kind": "hard",
+  "text": "Rosalind Achterberg\nMinneapolis, MN | rosalind.achterberg@example.com\n\nSummary\nHigh school physics teacher for eight years. I started making small iPhone programs for my classroom, one of them spread to other schools, and I now want to do this as my job.\n\nExperience\nIndependent App Maker (2022 to present)\n- Wrote and published three apps for iPhone and iPad, all in Apple's own language and declarative interface toolkit; together they have 60,000 downloads and a 4.7 rating\n- \"Pendulum Lab\" reads the phone's motion sensors 100 times a second and draws live graphs; I spent a month making it smooth on five-year-old phones\n- Student work is saved on the device and synced through the family's iCloud account, so I never hold any student data\n- Every label can be read aloud and scales with the system text size, after a blind student's parent wrote to me\n- Handle everything myself: review submissions, crash reports, beta testers\n\nPhysics Teacher, Lake Nokomis High School (2014 to 2022)\n- Taught physics and an introductory programming elective\n- Ran the robotics club; taught students to break problems into testable pieces\n\nEducation\nM.Ed., North Star University, 2014\nB.S. Physics, North Star University, 2012\n\nSkills\nXcode, SwiftUI, Core Motion, CloudKit, unit testing, Git"
+ },
+ {
+  "id": "mobile-android-r1",
+  "family": "mobile",
+  "track": "android",
+  "kind": "plain",
+  "text": "Farida Rahimova\nDenver, CO | farida.rahimova@example.com\n\nSummary\nAndroid engineer with five years of experience shipping Kotlin apps. Experienced with Jetpack Compose, coroutines and offline-first design.\n\nExperience\nAndroid Engineer, Bluestem Grocery Delivery (2022 to present)\n- Rebuilt the cart and checkout flow in Jetpack Compose, cutting UI code by a third\n- Implemented offline order history with Room and background sync with WorkManager\n- Reduced ANR rate from 0.9 to 0.2 percent by moving work off the main thread with coroutines\n- Set up Hilt dependency injection and modularized the app into 14 Gradle modules\n\nJunior Android Developer, Corvid Mobile Studio (2020 to 2022)\n- Built client apps in Kotlin and Java using MVVM, LiveData and Retrofit\n- Integrated Firebase Cloud Messaging, Crashlytics and Google Maps SDK\n- Wrote JUnit and Espresso tests and published releases to the Play Store\n\nEducation\nB.S. Computer Engineering, Front Range University, 2020\n\nSkills\nKotlin, Java, Jetpack Compose, Coroutines, Flow, Room, Hilt, Retrofit, WorkManager, Material Design, Gradle, Espresso, JUnit, Firebase, Android Studio, Git"
+ },
+ {
+  "id": "mobile-android-r2",
+  "family": "mobile",
+  "track": "android",
+  "kind": "hard",
+  "text": "Desmond Achebe\nLagos, Nigeria (relocating to Manchester, UK) | desmond.achebe@example.com\n\nSummary\nI make phone apps for people whose phones are cheap, old and often without signal. Four years of work on handsets that cost under 80 dollars has taught me to count every megabyte and every milliamp.\n\nExperience\nApp Developer, Okpara Agri Cooperative Services (2022 to present)\n- Built the app 9,000 farmers use to record harvests and get paid; it works fully without a connection and sends its records when the handset next finds a network, even if the app is closed\n- Kept the install size under 6 MB so it can be shared phone to phone\n- Fixed a fault where some manufacturers' power saving silently killed our uploads; now handled per brand\n- Released through Google's store with staged rollouts, watching crash reports before widening\n\nDeveloper, Tunde and Sons Software (2020 to 2022)\n- Wrote a market-stall sales recorder for Android in Kotlin, with the screens laid out in XML\n- Added a receipt printer link over Bluetooth\n\nEducation\nB.Sc. Computer Science, Lagoon State University, 2020\n\nSkills\nKotlin, some Java, SQLite, Android Studio, background scheduling, Bluetooth, Git"
+ },
+ {
+  "id": "devops-cloud-r1",
+  "family": "devops",
+  "track": "cloud",
+  "kind": "plain",
+  "text": "Olumide Fashola\nCharlotte, NC | olumide.fashola@example.com\n\nSummary\nDevOps engineer with six years of experience building AWS infrastructure and CI/CD pipelines. AWS Certified Solutions Architect, Professional.\n\nExperience\nSenior DevOps Engineer, Redfern Lending (2022 to present)\n- Manage 40 AWS accounts with Terraform, using shared modules and remote state in S3\n- Built GitHub Actions pipelines that deploy 60 services to ECS with automatic rollback\n- Reduced monthly AWS spend by 28 percent through rightsizing and Savings Plans\n- Implemented least-privilege IAM and centralized logging with CloudTrail\n\nDevOps Engineer, Kittering Software (2019 to 2022)\n- Migrated on-premises applications to AWS EC2 and RDS\n- Maintained Jenkins pipelines and built AMIs with Packer and Ansible\n- Wrote Python and Bash automation for backups and patching\n\nEducation\nB.S. Information Systems, Carolina Piedmont University, 2019\n\nCertifications\nAWS Certified Solutions Architect, Professional; HashiCorp Certified Terraform Associate\n\nSkills\nAWS, Terraform, CloudFormation, GitHub Actions, Jenkins, GitLab CI, Docker, ECS, Packer, Ansible, Python, Bash, Linux, IAM, VPC networking"
+ },
+ {
+  "id": "devops-cloud-r2",
+  "family": "devops",
+  "track": "cloud",
+  "kind": "hard",
+  "text": "Naomi Cook\nSheffield, UK | naomi.cook@example.com\n\nSummary\nNine years looking after a server room for a regional publisher, then two years emptying it. Every machine I used to rack by hand is now a few lines in a text file that anyone on the team can read, review and re-run.\n\nExperience\nInfrastructure Lead, Wharfedale Press Group (2013 to present)\n- Moved 70 physical servers into rented capacity at a large American provider over eighteen months with no unplanned outage\n- Our whole estate, networks, machines, databases and permissions, is now described in version-controlled definition files; rebuilding from nothing takes an afternoon instead of weeks\n- When a developer's change is approved it is built, checked and put live by an automated chain of steps, no one logs in to copy files anymore; releases went from monthly to several a day\n- Halved the hosting bill in the second year by switching off what was idle and committing to what was not\n- Each person and program gets only the access it needs, and every action is recorded\n\nIT Technician, Wharfedale Press Group (2011 to 2013)\n- Desktop support, backups, cabling\n\nEducation\nBTEC National Diploma, IT Practitioners, 2011\n\nSkills\nLinux, Windows Server, shell scripting, Python, HCL, Git, networking, virtual machines, object storage"
+ },
+ {
+  "id": "devops-sre-r1",
+  "family": "devops",
+  "track": "sre",
+  "kind": "plain",
+  "text": "Hye-jin Baek\nSan Jose, CA | hyejin.baek@example.com\n\nSummary\nSite reliability engineer with seven years of experience running Kubernetes platforms and observability systems for high-traffic services.\n\nExperience\nSenior Site Reliability Engineer, Tamarack Streaming (2021 to present)\n- Operate 18 Kubernetes clusters across three regions serving 4 million daily users\n- Defined SLOs and error budgets for 30 services and built burn-rate alerts in Prometheus\n- Led incident response as incident commander for major outages and wrote blameless postmortems\n- Migrated deployments to Argo CD and Helm, enabling canary releases with automatic rollback\n\nSystems Engineer, Ferncliff Hosting (2018 to 2021)\n- Managed Linux fleets with Ansible and built Grafana dashboards for capacity planning\n- Reduced paging volume by 60 percent by removing noisy alerts\n- Automated PostgreSQL failover testing\n\nEducation\nB.S. Computer Science, Santa Clara Valley University, 2018\n\nCertifications\nCertified Kubernetes Administrator (CKA)\n\nSkills\nKubernetes, Helm, Argo CD, Istio, Prometheus, Grafana, Loki, OpenTelemetry, PagerDuty, Linux, Go, Python, Terraform, PostgreSQL"
+ },
+ {
+  "id": "devops-sre-r2",
+  "family": "devops",
+  "track": "sre",
+  "kind": "hard",
+  "text": "Callum Braithwaite\nGlasgow, UK | callum.braithwaite@example.com\n\nSummary\nTwelve years in a television broadcast control room, where a black screen for four seconds is a reportable failure. For the last three I have done the same job for software: be the person who notices first, knows what to do, and makes sure it does not happen twice.\n\nExperience\nService Operations Engineer, Clydeview Streaming (2022 to present)\n- Carry the pager one week in four for the live channels; ran the response to 40 or so serious faults and wrote up each one without pointing fingers\n- Agreed with each product team how much failure viewers will tolerate per month, and built the graphs and warnings that show when we are spending it too fast\n- Our programs run as containers spread over a pool of machines that restarts and moves them by itself; I look after that pool, its upgrades and its sizing\n- Cut false alarms by two thirds, so a page at 3 a.m. now means something\n\nTransmission Controller, Strathclyde Broadcast Centre (2010 to 2022)\n- Monitored 24 channels, switched to backup paths during faults, logged every incident\n- Wrote scripts to check incoming feeds automatically\n\nEducation\nHNC Electrical Engineering, Glasgow Technical College, 2010\n\nSkills\nLinux, Bash, Python, container orchestration, YAML, dashboards, time-series queries, networking"
+ },
+ {
+  "id": "data-batch-r1",
+  "family": "data",
+  "track": "batch",
+  "kind": "plain",
+  "text": "Priyanka Venkataraman\nColumbus, OH | priyanka.venkataraman@example.com\n\nSummary\nData engineer with five years of experience building batch ETL pipelines on Spark, Airflow and Snowflake for retail and insurance companies.\n\nExperience\nData Engineer, Redfern Outfitters (2023 to present)\n- Built 40+ Airflow DAGs that ingest point-of-sale, e-commerce and inventory data into Snowflake every night.\n- Rewrote the largest PySpark job to fix join skew, cutting its runtime from 3 hours to 35 minutes.\n- Introduced dbt for the transformation layer, with tests on every primary key and foreign key.\n- Set up alerting on late or failed loads so the on-call engineer is paged before analysts notice.\n\nAssociate Data Engineer, Holloway Mutual (2021 to 2023)\n- Maintained nightly ETL jobs loading policy and claims data into a Redshift warehouse.\n- Implemented slowly changing dimensions (type 2) for customer and agent tables.\n- Migrated 60 cron-scheduled SQL scripts to Airflow with proper dependencies and retries.\n\nEducation\nB.S. Computer Science, Ohio Valley State University, 2021\n\nSkills\nPython, PySpark, SQL, Airflow, dbt, Snowflake, Redshift, Delta Lake, Parquet, AWS S3 and Glue, Git, Docker, dimensional modeling, data quality testing"
+ },
+ {
+  "id": "data-batch-r2",
+  "family": "data",
+  "track": "batch",
+  "kind": "hard",
+  "text": "Gareth Lindqvist\nLeeds, UK | gareth.lindqvist@example.com\n\nSummary\nFormer management accountant who drifted into the technical side of reporting and never left. For the last three years my job has been making sure the numbers are in the right tables before anyone gets to work.\n\nExperience\nReporting Systems Developer, Ashworth Building Supplies (2022 to present)\n- Took over a tangle of overnight spreadsheet macros and replaced them with scheduled Python and SQL jobs that pull from the ERP, clean the records and fill the reporting database by 6 a.m.\n- Each job now checks its own output: totals must tie back to the source system, and a mismatch stops the run and emails me.\n- Moved the heaviest month-end calculation, 300 million invoice lines, onto a Spark cluster so it finishes in under an hour.\n- Reorganised the reporting tables into facts and lookups so analysts stopped writing the same joins.\n\nManagement Accountant, Ashworth Building Supplies (2018 to 2022)\n- Prepared month-end packs and reconciled the general ledger to subsidiary systems.\n- Automated the reconciliations in SQL, which led to the move into the systems team.\n\nEducation\nB.A. Accounting and Finance, University of Northfield, 2018\nEvening certificate in database systems, 2021\n\nSkills\nSQL, Python, Spark, Airflow (one year), PostgreSQL, SQL Server, Excel, Git"
+ },
+ {
+  "id": "data-streaming-r1",
+  "family": "data",
+  "track": "streaming",
+  "kind": "plain",
+  "text": "Mateus Carvalho\nAustin, TX | mateus.carvalho@example.com\n\nSummary\nSoftware engineer focused on real-time data. Four years building Kafka and Flink pipelines for payments and ride-sharing products.\n\nExperience\nStreaming Engineer, Zephyrline Rides (2023 to present)\n- Built Flink jobs computing driver supply and rider demand per zone in 10-second tumbling windows, feeding surge pricing.\n- Tuned checkpointing and RocksDB state to keep recovery under one minute after a job restart.\n- Moved 30 topics from JSON to Avro with Schema Registry and backward-compatible evolution.\n- On call for a Kafka cluster handling 250,000 messages per second.\n\nBackend Engineer, Copperfield Pay (2021 to 2023)\n- Wrote Kafka Streams services in Java that joined authorization and settlement events.\n- Implemented idempotent producers and transactional writes to remove duplicate payouts.\n- Built consumer lag dashboards and alerts in Grafana.\n\nEducation\nB.S. Computer Engineering, Lone Star Polytechnic, 2021\n\nSkills\nJava, Scala, Python, Apache Kafka, Kafka Streams, Kafka Connect, Flink, Spark Structured Streaming, Debezium, Avro, Protobuf, Kubernetes, Grafana, Prometheus, PostgreSQL"
+ },
+ {
+  "id": "data-streaming-r2",
+  "family": "data",
+  "track": "streaming",
+  "kind": "hard",
+  "text": "Siobhan Achterberg\nRotterdam, NL | siobhan.achterberg@example.com\n\nSummary\nBackend developer who has spent four years on systems where information is only useful if it arrives within a second or two of the thing that caused it.\n\nExperience\nSoftware Developer, Kade Terminal Systems (2022 to present)\n- Wrote the service that listens to every crane move and gate scan in a container port and keeps a continuously updated picture of where each box is, so planners see changes as they happen, not in an hourly report.\n- Messages often arrive late or twice when a quay loses signal; I made the processing tolerate both without miscounting.\n- When the message broker fell behind during peak shifts, traced it to one slow consumer and split the topic so readers could scale independently.\n- State survives restarts: a crashed job picks up from its last saved position without replaying the day.\n\nDeveloper, Windmolen Betting (2020 to 2022)\n- Maintained the live odds feed, pushing price changes to 80,000 connected clients.\n- Replaced a polling database loop with an event log that downstream teams subscribe to.\n\nEducation\nB.Sc. Informatics, Hogeschool Maasstad, 2020\n\nSkills\nJava, Kotlin, Kafka, a little Flink, Redis, PostgreSQL, Docker, Linux"
+ },
+ {
+  "id": "ml-nlp-r1",
+  "family": "ml",
+  "track": "nlp",
+  "kind": "plain",
+  "text": "Hyun-woo Baek\nSeattle, WA | hyunwoo.baek@example.com\n\nSummary\nNLP engineer with four years of experience training and shipping transformer models for search, classification and retrieval-augmented generation.\n\nExperience\nNLP Engineer, Marigold Knowledge (2023 to present)\n- Built a retrieval-augmented question answering system over 2 million support articles using sentence embeddings, FAISS and an open-weight LLM.\n- Fine-tuned a bi-encoder with hard negatives, raising recall@10 from 71% to 86%.\n- Added a cross-encoder reranker and an evaluation harness measuring answer faithfulness.\n- Applied LoRA fine-tuning and 8-bit quantization to halve GPU serving cost.\n\nMachine Learning Engineer, Tern Reviews (2021 to 2023)\n- Trained BERT-based sentiment and topic classifiers on 5 million product reviews.\n- Built a named entity recognition model for brand and product mentions (F1 0.91).\n- Deployed models as a Python inference service with batching.\n\nEducation\nM.S. Computer Science (Natural Language Processing), Cascade Institute of Technology, 2021\n\nSkills\nPython, PyTorch, Hugging Face Transformers, tokenizers, embeddings, vector search, FAISS, RAG, LLM fine-tuning, LoRA, prompt engineering, spaCy, NDCG, Docker, Kubernetes"
+ },
+ {
+  "id": "ml-nlp-r2",
+  "family": "ml",
+  "track": "nlp",
+  "kind": "hard",
+  "text": "Oluwaseun Adeyemi-Clarke\nManchester, UK | seun.adeyemiclarke@example.com\n\nSummary\nLinguist turned programmer. I spent years studying how people actually phrase things, and now I teach software to cope with it.\n\nExperience\nLanguage Technologist, Fernhill Publishing (2022 to present)\n- Readers used to search our 400,000-article archive and get nothing unless they guessed the exact words. I built a search that matches on meaning, so \"getting let go\" finds articles about redundancy.\n- Taught an existing pretrained model our house vocabulary by continuing its training on our own articles and reader queries.\n- Built a helper that answers reader questions by first finding the relevant passages and then writing a short reply that quotes only from them.\n- Set up a weekly check where editors grade 200 answers, so we know if a change made things worse.\n\nResearch Assistant, Department of Linguistics, Pennine University (2019 to 2022)\n- Hand-labelled 30,000 sentences for grammatical role and dialect features.\n- Wrote Python scripts to count word patterns across large text collections.\n\nEducation\nM.A. Computational Linguistics, Pennine University, 2019\nB.A. English Language, Pennine University, 2017\n\nSkills\nPython, PyTorch, Hugging Face libraries, regular expressions, text annotation, corpus statistics, SQL"
+ },
+ {
+  "id": "ml-vision-r1",
+  "family": "ml",
+  "track": "vision",
+  "kind": "plain",
+  "text": "Ingrid Solheim\nMinneapolis, MN | ingrid.solheim@example.com\n\nSummary\nComputer vision engineer with five years of experience in object detection, segmentation and edge deployment for industrial inspection and robotics.\n\nExperience\nComputer Vision Engineer, Northlake Automation (2022 to present)\n- Trained YOLO and Mask R-CNN models to detect surface defects on machined parts, reaching 0.94 mAP on the production line test set.\n- Exported models to ONNX and TensorRT, achieving 45 frames per second on a Jetson Orin.\n- Built an active learning loop that selects uncertain images for labeling, cutting annotation volume by 60%.\n- Calibrated a four-camera rig and wrote the OpenCV preprocessing pipeline.\n\nMachine Learning Engineer, Birchwood Imaging (2020 to 2022)\n- Developed U-Net semantic segmentation for satellite images of crop fields.\n- Implemented augmentation and mixed-precision training in PyTorch.\n- Maintained the image dataset versioning and evaluation scripts.\n\nEducation\nM.S. Electrical Engineering (Image Processing), Twin Rivers University, 2020\n\nSkills\nPython, C++, PyTorch, OpenCV, convolutional neural networks, vision transformers, object detection, image segmentation, multi-object tracking, ONNX, TensorRT, CUDA, camera calibration, Docker"
+ },
+ {
+  "id": "ml-vision-r2",
+  "family": "ml",
+  "track": "vision",
+  "kind": "hard",
+  "text": "Rafael Montenegro\nTucson, AZ | rafael.montenegro@example.com\n\nSummary\nTrained as an astronomer, which mostly meant writing software to find faint things in very large pictures. Now doing the same for a company that looks at roads instead of galaxies.\n\nExperience\nResearch Software Developer, Saguaro Road Survey (2023 to present)\n- Wrote the software that looks through dash-camera footage from county trucks and marks every pothole and faded lane line, replacing a crew who used to watch the video by hand.\n- Taught the network with 12,000 hand-outlined examples, then kept feeding back the frames it got wrong until misses dropped below 5%.\n- Shrunk the trained network so it runs on a small box bolted inside the cab instead of a server.\n- Night and rain footage failed badly at first; fixed by gathering more of it and by brightening and blurring training pictures artificially.\n\nGraduate Researcher, Desert Sky Observatory (2018 to 2023)\n- Built a neural network that sorts telescope exposures into galaxies, stars and camera artifacts.\n- Aligned and stacked thousands of exposures, correcting for lens distortion.\n\nEducation\nPh.D. Astronomy, Sonoran State University, 2023\n\nSkills\nPython, PyTorch, NumPy, OpenCV, C, Linux, GPU training, scientific writing"
+ },
+ {
+  "id": "security-appsec-r1",
+  "family": "security",
+  "track": "appsec",
+  "kind": "plain",
+  "text": "Dmitri Kovalenko\nDenver, CO | dmitri.kovalenko@example.com\n\nSummary\nApplication security engineer with five years of experience in secure code review, threat modeling and web application penetration testing.\n\nExperience\nApplication Security Engineer, Halberd Payments (2022 to present)\n- Reviewed code for 30+ microservices in Java and Go, finding broken access control, SSRF and insecure deserialization issues before release.\n- Led threat modeling for the card tokenization service using STRIDE.\n- Rolled out Semgrep and CodeQL in the build with custom rules, reducing false positives by 70%.\n- Ran the bug bounty triage queue and coordinated fixes with developers.\n\nSecurity Consultant, Ravenscar Security (2020 to 2022)\n- Performed 40+ penetration tests of web applications and APIs for retail and healthcare clients.\n- Found and reported SQL injection, XSS, IDOR and authentication bypass vulnerabilities.\n- Wrote reports with reproduction steps and remediation guidance.\n\nEducation\nB.S. Computer Science, Front Range University, 2020\n\nCertifications\nOSCP, Burp Suite Certified Practitioner\n\nSkills\nSecure code review, OWASP Top 10, threat modeling, Burp Suite, Semgrep, CodeQL, SAST, DAST, Python, Java, Go, JavaScript, OAuth 2.0, JWT, cryptography fundamentals, Docker"
+ },
+ {
+  "id": "security-appsec-r2",
+  "family": "security",
+  "track": "appsec",
+  "kind": "hard",
+  "text": "Chiamaka Ferreira\nLisbon, PT | chiamaka.ferreira@example.com\n\nSummary\nWeb developer for six years. Somewhere along the way I became the person on the team who asks \"what happens if someone sends this request as a different user?\" and I would like that to be my whole job.\n\nExperience\nSenior Web Developer, Azulejo Bookings (2021 to present)\n- Before each release I read my colleagues' changes specifically looking for ways a customer could see or change another customer's reservation. Found eleven such holes last year.\n- Discovered that our password reset links could be guessed; rewrote the feature and the login session handling.\n- Wrote small scripts that replay modified requests against our test site to prove a weakness is real before raising it.\n- Run a monthly lunch session where I break a deliberately flawed copy of our app in front of the team.\n\nWeb Developer, Tejo Digital (2018 to 2021)\n- Built customer portals in PHP and JavaScript.\n- Cleaned up a hacked client site, worked out how the intruder got in through an upload form, and closed it.\n\nEducation\nB.Sc. Software Engineering, Instituto Ribeira, 2018\n\nOther\nTwo valid reports paid by public bug bounty programs. Regular at local hacking competitions.\n\nSkills\nJavaScript, TypeScript, PHP, Python, SQL, HTTP, Burp Suite, Linux"
+ },
+ {
+  "id": "security-soc-r1",
+  "family": "security",
+  "track": "soc",
+  "kind": "plain",
+  "text": "Marcus Oyelaran\nCharlotte, NC | marcus.oyelaran@example.com\n\nSummary\nSOC analyst with four years of experience in alert triage, incident response and detection tuning across Splunk and Microsoft Sentinel.\n\nExperience\nSOC Analyst II, Palisade Credit Union (2023 to present)\n- Investigate escalated alerts from CrowdStrike EDR, email security and firewall logs; average 25 cases per week.\n- Led response to a business email compromise: isolated the account, traced mailbox rules and wrote the incident report.\n- Wrote 35 Splunk correlation searches mapped to MITRE ATT&CK and tuned noisy rules, cutting false positives by 40%.\n- Built SOAR playbooks that enrich phishing reports with URL and hash reputation.\n\nSOC Analyst I, Ironvale Managed Security (2021 to 2023)\n- Monitored the SIEM for 80 client networks on rotating 12-hour shifts.\n- Triaged malware, brute-force and suspicious PowerShell alerts and escalated true positives.\n- Documented handover notes and updated runbooks.\n\nEducation\nB.S. Cybersecurity, Piedmont Technical University, 2021\n\nCertifications\nCompTIA Security+, CySA+, GCIH\n\nSkills\nSplunk SPL, Microsoft Sentinel, KQL, CrowdStrike, incident response, phishing analysis, Windows event logs, Active Directory, Wireshark, MITRE ATT&CK, Python, PowerShell"
+ },
+ {
+  "id": "security-soc-r2",
+  "family": "security",
+  "track": "soc",
+  "kind": "hard",
+  "text": "Bronagh Whitlock\nBelfast, UK | bronagh.whitlock@example.com\n\nSummary\nSeven years keeping a regional council's computers and network running, the last two mostly spent working out whether odd things on that network were a broken printer or a burglar.\n\nExperience\nSystems Administrator, Lagan Valley Council (2019 to present)\n- Volunteered to watch the alarm console nobody else read. Now review every warning it raises each morning and decide which ones are real.\n- Noticed a finance clerk's account signing in from two countries an hour apart; locked it, found the forwarding rule the intruder had planted in her mailbox, and wrote up what happened for the directors.\n- When a laptop started encrypting shared folders, pulled it off the network within minutes and pieced together from its logs how the infection arrived.\n- Wrote searches that flag new administrator accounts and logins outside working hours.\n- Staff forward me dodgy emails; I open the links safely and block the bad ones.\n\nIT Support Technician, Lagan Valley Council (2017 to 2019)\n- Resolved desktop, account and network faults for 600 staff.\n\nEducation\nHND Computing, Lough Shore College, 2017\nStudying for CompTIA Security+ (exam booked)\n\nSkills\nWindows Server, Active Directory, Microsoft 365 audit logs, firewalls, DNS, PowerShell, Wireshark, Microsoft Sentinel (self-taught)"
+ },
+ {
+  "id": "embedded-firmware-r1",
+  "family": "embedded",
+  "track": "firmware",
+  "kind": "plain",
+  "text": "Tomasz Wieczorek\nRochester, NY | tomasz.wieczorek@example.com\n\nSummary\nEmbedded firmware engineer with six years of experience writing C for ARM Cortex-M microcontrollers in battery-powered and industrial products.\n\nExperience\nFirmware Engineer, Glenhaven Metering (2022 to present)\n- Developed FreeRTOS-based firmware for an STM32L4 water meter with LoRaWAN, achieving 12-year battery life.\n- Wrote peripheral code for SPI flash, I2C pressure sensors and a low-power UART.\n- Implemented a dual-bank bootloader with signed over-the-air firmware updates.\n- Reduced sleep current from 14 uA to 2.1 uA through clock gating and stop-mode tuning.\n\nEmbedded Software Engineer, Orchard Controls (2019 to 2022)\n- Wrote bare-metal C for a PIC32 HVAC controller, including PID loops and Modbus RTU over RS-485.\n- Debugged timing faults with an oscilloscope, logic analyzer and JTAG.\n- Added unit tests with Unity and static analysis against MISRA C.\n\nEducation\nB.S. Electrical Engineering, Genesee Institute of Technology, 2019\n\nSkills\nC, C++, ARM Cortex-M, STM32, nRF52, FreeRTOS, Zephyr, interrupts, DMA, ADC, PWM, I2C, SPI, UART, CAN, BLE, bootloaders, JTAG/SWD, schematic reading, Python"
+ },
+ {
+  "id": "embedded-firmware-r2",
+  "family": "embedded",
+  "track": "firmware",
+  "kind": "hard",
+  "text": "Anneliese Vogt\nGraz, AT | anneliese.vogt@example.com\n\nSummary\nElectronics technician who taught herself to program the chips she used to only solder. Five years of making small battery gadgets do their job reliably with almost no memory to work with.\n\nExperience\nElectronics Developer, Murtal Beehive Monitors (2021 to present)\n- Wrote all the code inside a hive scale: a tiny processor wakes every ten minutes, reads weight and temperature, radios the numbers out and goes back to sleep. Runs two summers on one cell.\n- The whole program fits in 32 kilobytes. Wrote it in C with no operating system underneath, talking to the chip's registers directly.\n- Tracked down a fault where units froze in cold weather: a reading arrived while another was half-handled. Fixed the ordering and added a timer that restarts the unit if it ever hangs.\n- Units in the field can receive new code over the radio and fall back to the old version if the new one fails to start.\n\nRepair Technician, Steirer Audio (2016 to 2021)\n- Diagnosed and repaired amplifier and mixer boards using a scope and circuit diagrams.\n- Built a test jig around an Arduino to exercise repaired boards.\n\nEducation\nApprenticeship, Electronics Technician, HTL Murau, 2016\n\nSkills\nC, a little assembly, oscilloscope, logic analyzer, soldering, circuit diagrams, Python, Git"
+ },
+ {
+  "id": "embedded-drivers-r1",
+  "family": "embedded",
+  "track": "drivers",
+  "kind": "plain",
+  "text": "Arjun Raghunathan\nSan Jose, CA | arjun.raghunathan@example.com\n\nSummary\nLinux kernel engineer with six years of experience writing and upstreaming device drivers for ARM SoCs, networking and storage hardware.\n\nExperience\nKernel Driver Engineer, Tessellate Silicon (2022 to present)\n- Wrote platform drivers for the I2C, SPI and PWM controllers of a new ARM64 SoC, including device tree bindings.\n- Upstreamed 60+ patches to the mainline Linux kernel across the clock, pinctrl and DMA subsystems.\n- Implemented runtime power management in the Ethernet driver, saving 180 mW at idle.\n- Debugged a DMA race in the UART driver using ftrace and a logic analyzer.\n\nSoftware Engineer, Device Drivers, Kelpie Storage (2019 to 2022)\n- Maintained the Linux NVMe and SCSI drivers for a RAID controller family.\n- Fixed driver error handling for controller reset and hot-unplug paths.\n- Ported drivers across kernel versions for enterprise distributions.\n\nEducation\nM.S. Computer Engineering, Bayshore University, 2019\n\nSkills\nC, Linux kernel, device drivers, driver model, device tree, interrupts, DMA, locking and RCU, PCIe, I2C, SPI, netdev, block layer, ftrace, perf, kgdb, crash, Git, Yocto, U-Boot"
+ },
+ {
+  "id": "embedded-drivers-r2",
+  "family": "embedded",
+  "track": "drivers",
+  "kind": "hard",
+  "text": "Tobias Packer\nCambridge, UK | tobias.packer@example.com\n\nSummary\nI write the software that sits between an operating system and a piece of hardware it has never met. Came to it sideways, from a physics lab where the instruments had no Linux support and somebody had to provide it.\n\nExperience\nSystems Programmer, Fenland Instruments (2022 to present)\n- Our data-acquisition cards plug into a PC's expansion slot. I wrote the kernel module that makes Linux recognise the card, hands its sample buffers to user programs without copying, and wakes them when new data lands.\n- Chased a once-a-week machine freeze to two code paths taking the same pair of locks in opposite order.\n- Each new kernel release changes internal interfaces; I keep our driver compiling against the last six.\n- Sent our USB spectrometer support to the kernel maintainers. After four rounds of review it was accepted, so customers no longer install anything.\n\nResearch Technician, Cavendish Road Laboratory (2019 to 2022)\n- Got an unsupported camera sensor working on a lab single-board computer by reading its register documentation and writing the missing driver.\n- Wrote C programs to control motor stages over a serial line.\n\nEducation\nM.Sci. Physics, Fenland University, 2019\n\nSkills\nC, Linux internals, kernel modules, PCI and USB hardware, oscilloscope, Git, Python, shell"
+ },
+ {
+  "id": "warehouse-forklift-r1",
+  "family": "warehouse",
+  "track": "forklift",
+  "kind": "plain",
+  "text": "Marcus Delgado\nJoliet, IL | marcus.delgado@example.com | 555-0114\n\nSummary\nCertified forklift operator with seven years in distribution centers. Experienced on sit-down, stand-up reach and order picker trucks, with no recordable incidents.\n\nExperience\nForklift Operator, Kingsford Home Goods DC, 2021 to present\n- Load and unload 25 to 30 trailers per shift with a sit-down counterbalance forklift\n- Put away pallets in racking up to 30 feet using a reach truck\n- Scan every move with an RF scanner in the warehouse management system\n- Train new hires on dock safety and daily lift inspections\n\nShipping and Receiving Associate, Belmar Plastics, 2018 to 2021\n- Received inbound resin and packaging, checked counts against purchase orders\n- Built and wrapped outbound pallets and prepared bills of lading\n- Operated electric pallet jacks and a clamp truck\n\nEducation\nHigh school diploma, Joliet Central High School\n\nSkills and Certifications\n- OSHA forklift certification, renewed 2025\n- Sit-down, reach truck, order picker, pallet jack\n- RF scanners, WMS, cycle counting\n- Shipping and receiving paperwork\n- Lifts 60 lbs; available for any shift and overtime"
+ },
+ {
+  "id": "warehouse-forklift-r2",
+  "family": "warehouse",
+  "track": "forklift",
+  "kind": "hard",
+  "text": "Dale Whitcomb\nMankato, MN | dale.whitcomb@example.com\n\nAbout me\nI grew up on a grain and hog farm and ran it with my father for eleven years. We sold the land last year, and I am looking for steady work indoors with machines, which is what I know best.\n\nWork history\nCo-operator, Whitcomb Family Farm, 2013 to 2025\n- Moved seed, feed and fertilizer on pallets every day with a skid steer fitted with forks and with an older propane lift truck in the machine shed\n- Backed and loaded semi trailers at harvest, around 40 loads each fall, without damage\n- Kept paper records of what came in and went out and matched them to the elevator's tickets\n- Did daily checks and basic repairs on all equipment\n\nSeasonal yard hand, Prairie Co-op Elevator, winters 2016 to 2022\n- Unloaded delivery trucks and stacked bagged product in the storehouse with the co-op's lift truck\n- Loaded customer pickups and trailers and had them sign for what they took\n\nEducation\nDiploma, Mankato East High School\n\nOther\n- Completed a one-day powered lift truck safety class and operator card, March 2026\n- Comfortable in cold, heat and long days; can lift 80 lbs\n- Never had an equipment accident"
+ },
+ {
+  "id": "warehouse-picker-r1",
+  "family": "warehouse",
+  "track": "picker",
+  "kind": "plain",
+  "text": "Tanisha Brooks\nMemphis, TN | tanisha.brooks@example.com | 555-0127\n\nSummary\nOrder picker and packer with four years in e-commerce fulfillment. Consistently above rate with 99.8 percent pick accuracy.\n\nExperience\nOrder Picker / Packer, Corvane Fulfillment Center, 2022 to present\n- Pick 140 units an hour to totes using an RF scanner and pick-to-cart\n- Pack orders, print shipping labels and sort parcels by carrier\n- Restock pick bins and report inventory shortages\n- Cross-trained in returns processing and cycle counting\n- Train seasonal hires on scanner use and packing standards during peak\n\nWarehouse Associate, Lyle Sporting Goods, 2020 to 2022\n- Picked and packed store replenishment orders from a paper pick list\n- Counted inventory during quarterly physical counts and corrected bin labels\n- Operated an electric pallet jack to move stock to the pick line\n\nEducation\nGED, 2019\n\nSkills\n- Order picking, packing, kitting\n- RF scanner, handheld devices, WMS\n- Inventory counts and bin replenishment\n- Electric pallet jack\n- On my feet for 10-hour shifts; lift 40 lbs\n- Peak season overtime and weekends"
+ },
+ {
+  "id": "warehouse-picker-r2",
+  "family": "warehouse",
+  "track": "picker",
+  "kind": "hard",
+  "text": "Priya Raman\nColumbus, OH | priya.raman@example.com\n\nProfile\nFive years behind the scenes in grocery and library work, where the job was always the same at heart: find the right item fast, get it to the right person, and keep the shelves truthful.\n\nExperience\nOnline Order Shopper, Fairlane Market, 2023 to present\n- Gather customers' online grocery orders from the aisles with a handheld, about 90 items an hour, and bag them by temperature\n- Choose sensible substitutes when something is out and note it for the customer\n- Tell the department heads when the shelf count does not agree with the handheld\n- Named shopper of the quarter twice for fewest wrong or missing items\n\nLibrary Page, Columbus Branch Library, 2020 to 2023\n- Pulled requested books from the stacks each morning from a printed list and boxed them for other branches\n- Reshelved several hundred returns a day in exact call-number order\n- Searched for items the catalog said were in but nobody could find\n\nEducation\nAssociate of Arts, Scioto Community College\n\nStrengths\n- Quick and exact with numbers, labels and locations\n- Walk all day, lift 35 lbs\n- Learn new handheld apps in an afternoon\n- Happy with early starts and holiday rushes"
+ },
+ {
+  "id": "driver-cdl-r1",
+  "family": "driver",
+  "track": "cdl",
+  "kind": "plain",
+  "text": "Raymond Kowalczyk\nTulsa, OK | ray.kowalczyk@example.com | 555-0139\n\nSummary\nCDL-A truck driver with nine years and over 900,000 accident-free miles, OTR and regional. Dry van and reefer.\n\nExperience\nOTR Truck Driver, Sandhill Carriers, 2019 to present\n- Drive a sleeper tractor and 53-foot dry van across 48 states, 2,800 miles a week\n- Complete pre-trip and post-trip inspections and keep hours-of-service logs on the ELD\n- Plan trips around weather, weigh stations and delivery appointments\n- Selected as a driver trainer for new drivers in 2023\n\nRegional Driver, Tri-County Refrigerated, 2016 to 2019\n- Hauled refrigerated food to grocery distribution centers in five states\n- Monitored reefer temperatures and handled live unloads\n- Passed every roadside DOT inspection with no violations\n- Kept the truck and trailer clean and reported maintenance needs to the shop\n\nEducation\nTruck driver training certificate, Green Country Technical School\n\nLicenses and Skills\n- CDL Class A; tanker and doubles/triples endorsements\n- Current DOT medical card; clean MVR\n- Drop and hook, tight dock backing, mountain driving\n- Manual and automatic transmissions"
+ },
+ {
+  "id": "driver-cdl-r2",
+  "family": "driver",
+  "track": "cdl",
+  "kind": "hard",
+  "text": "Hector Salinas\nEl Paso, TX | hector.salinas@example.com\n\nSummary\nEight years in the Army moving heavy equipment and fuel over long distances, now a civilian looking for a life on the highway.\n\nExperience\nMotor Transport Operator (Sergeant), U.S. Army, 2017 to 2025\n- Hauled supplies and armored vehicles on tractor and 40-ton trailer rigs in convoys of up to 30 trucks, often 400 miles in a day\n- Chained down and checked every load myself; never lost or shifted cargo\n- Led a squad of six, planned their routes and rest stops and signed off on their vehicle checks\n- More than 150,000 miles with no accidents, including mountain passes and ice\n\nYard Jockey, Borderland Cross-Dock, 2025 to present\n- Shuttle trailers between the lot and dock doors and back them into tight spots all shift\n- Check seals and trailer numbers against the gate sheet\n\nEducation\nDiploma, Socorro High School\nArmy motor transport school\n\nCredentials\n- Class A commercial license earned through the military skills waiver, 2025\n- Medical examiner's certificate current\n- Hazardous materials and tank endorsements\n- No tickets in ten years"
+ },
+ {
+  "id": "driver-delivery-r1",
+  "family": "driver",
+  "track": "delivery",
+  "kind": "plain",
+  "text": "Jasmine Carter\nCharlotte, NC | jasmine.carter@example.com | 555-0146\n\nSummary\nDelivery driver with five years of last-mile and route experience in cargo vans and box trucks. Clean driving record.\n\nExperience\nDelivery Van Driver, Swiftdoor Parcel, 2022 to present\n- Deliver 180 packages a day on a residential route in a cargo van\n- Load the van in stop order and scan each package with the handheld\n- Take proof-of-delivery photos and collect signatures\n- Ranked in the top ten percent of drivers for on-time delivery and customer feedback\n\nRoute Driver, Carolina Linen Service, 2020 to 2022\n- Drove a 16-foot box truck to 30 restaurants and clinics a day\n- Dropped off clean linens, picked up soiled bags and got invoices signed\n- Completed daily vehicle inspection reports\n\nEducation\nDiploma, West Charlotte High School\n\nSkills\n- Valid NC driver's license, no violations\n- Cargo van, box truck, liftgate\n- Route navigation and delivery apps\n- Lifting 50 lbs, in and out of the vehicle all day\n- Friendly, reliable customer service"
+ },
+ {
+  "id": "driver-delivery-r2",
+  "family": "driver",
+  "track": "delivery",
+  "kind": "hard",
+  "text": "Owen Fitzgerald\nDayton, OH | owen.fitzgerald@example.com\n\nSummary\nSpent six years bringing people what they ordered, first hot food and then newspapers and flowers, in my own car and in the shop's van. I know every side street in Montgomery County.\n\nExperience\nFlorist's van man, Petal & Stem, 2023 to present\n- Take 40 to 60 arrangements a day to homes, hospitals and funeral homes, and get them there upright and on the right day\n- Work out my own order of stops each morning; rarely more than ten minutes late\n- Ring the bell, hand it over with a smile, and get a name when nobody is home\n- Keep the van clean, gassed and serviced\n\nPizza and newspaper carrier, Gino's Pies and the Dayton Courier, 2019 to 2023\n- Ran dinner orders five nights a week and a 300-house paper round before dawn\n- Handled cash and card slips and balanced out every night\n- Zero crashes, zero tickets\n\nEducation\nDiploma, Belmont High School\n\nOther\n- Ohio operator's license since 2017\n- Can carry heavy boxes up stairs all day\n- Good with phone maps and tracking apps\n- Free evenings, weekends and holidays"
+ },
+ {
+  "id": "nursing-hospital-r1",
+  "family": "nursing",
+  "track": "hospital",
+  "kind": "plain",
+  "text": "Emily Tran, BSN, RN\nSacramento, CA | emily.tran@example.com | 555-0152\n\nSummary\nRegistered nurse with six years of acute care experience in ICU and medical-surgical units. BLS, ACLS and CCRN certified.\n\nExperience\nStaff RN, Medical ICU, Sierra Crest Medical Center, 2022 to present\n- Care for two critically ill patients per shift, including ventilated and septic patients\n- Titrate vasoactive drips and manage arterial lines, central lines and CRRT\n- Chart assessments and medications in Epic\n- Serve as preceptor for new graduate nurses and relief charge nurse\n\nStaff RN, Med-Surg, Folsom Lake Hospital, 2020 to 2022\n- Managed five post-operative and medical patients on night shift\n- Started IVs, gave blood products and provided wound care\n- Taught patients and families at discharge\n- Floated to the emergency department and telemetry when census required\n\nEducation\nBachelor of Science in Nursing, Sacramento Valley University, 2020\n\nLicenses and Certifications\n- California RN license, active\n- BLS, ACLS, CCRN\n- NIH Stroke Scale\n\nSkills\n- Critical care, hemodynamic monitoring, ventilator care\n- Epic, bedside handoff, rapid response\n- Twelve-hour day or night shifts, weekends and holidays"
+ },
+ {
+  "id": "nursing-hospital-r2",
+  "family": "nursing",
+  "track": "hospital",
+  "kind": "hard",
+  "text": "Nathan Packer\nBoise, ID | nathan.packer@example.com\n\nSummary\nFormer paramedic who finished nursing school last spring and passed the licensing exam in July. I want to keep doing what I did in the back of an ambulance, but stay with people past the first twenty minutes.\n\nExperience\nParamedic, Ada Valley Ambulance, 2018 to 2025\n- First on scene for heart attacks, overdoses, car wrecks and births; decided what could wait and what could not\n- Put in breathing tubes and IVs, read heart tracings and gave emergency medicines on my own judgment\n- Gave the receiving staff a tight spoken report at the door\n- Taught CPR classes for the county\n\nStudent Nurse Extern, Treasure Valley Medical Center, summer 2025\n- Worked alongside a nurse on a 30-bed adult floor, looking after four patients by the end\n- Gave scheduled medicines, changed dressings and wrote up my notes on the computer\n\nEducation\nAssociate Degree in Nursing, Boise Basin College, 2026\nParamedic certificate, 2018\n\nCredentials\n- Registered nurse, Idaho, licensed 2026\n- Advanced cardiac and pediatric life support cards\n- Comfortable with nights, weekends and twelve-hour days"
+ },
+ {
+  "id": "nursing-homecare-r1",
+  "family": "nursing",
+  "track": "homecare",
+  "kind": "plain",
+  "text": "Gloria Mendez, RN\nSan Antonio, TX | gloria.mendez@example.com | 555-0163\n\nSummary\nHome health registered nurse with eight years of experience in Medicare-certified agencies. Skilled in OASIS assessments, wound care and patient teaching.\n\nExperience\nHome Health RN Case Manager, Alamo Heights Home Health, 2021 to present\n- Manage a caseload of 25 patients, making five to six home visits a day\n- Complete start-of-care, recertification and discharge OASIS assessments\n- Provide wound vac care, IV antibiotics and catheter changes in the home\n- Supervise LPNs and home health aides and coordinate with physicians and therapists\n\nVisiting Nurse, Bexar Hospice and Home Care, 2018 to 2021\n- Visited hospice and home care patients for symptom management\n- Taught family caregivers medication schedules and safe transfers\n- Took weekend on-call rotation\n\nEducation\nAssociate Degree in Nursing, Mission Trail College, 2017\n\nLicenses and Skills\n- Texas RN license; CPR/BLS\n- OASIS, home care charting software on tablet\n- Wound care, diabetic teaching, IV therapy\n- Bilingual English/Spanish\n- Valid driver's license and insured vehicle"
+ },
+ {
+  "id": "nursing-homecare-r2",
+  "family": "nursing",
+  "track": "homecare",
+  "kind": "hard",
+  "text": "Ruth Abernethy\nAsheville, NC | ruth.abernethy@example.com\n\nSummary\nPractical nurse, licensed in 2024 after ten years looking after people in their own kitchens and bedrooms as an aide and before that as a daughter. I do my best work one person at a time, in their house, not on a ward.\n\nExperience\nLicensed Practical Nurse, Blue Ridge Elder Companions, 2024 to present\n- Call on nine or ten older clients a week, alone, driving between hollows up to an hour apart\n- Set up the week's pills, give insulin, check feet and skin and re-dress sores\n- Ring the supervising nurse or the doctor when something has changed, and write it all down before I leave the driveway\n- Show sons, daughters and neighbors how to help safely\n\nPersonal Care Aide, same employer, 2014 to 2024\n- Bathed, fed and kept company with clients, many with memory loss\n- Stayed with three clients through their last weeks at home\n\nEducation\nPractical Nursing diploma, French Broad Technical College, 2024\n\nOther\n- North Carolina LPN license, CPR card current\n- Own reliable car, clean license\n- Weekends and nights are fine"
+ },
+ {
+  "id": "accounting-ap-r1",
+  "family": "accounting",
+  "track": "ap",
+  "kind": "plain",
+  "text": "Denise Okafor\nColumbus, GA | denise.okafor@example.com | 555-0171\n\nSummary\nAccounts payable and receivable specialist with seven years of experience in distribution and manufacturing. Strong in three-way match, reconciliations and QuickBooks and SAP.\n\nExperience\nAccounts Payable Specialist, Fall Line Industrial Supply, 2021 to present\n- Process 1,100 vendor invoices a month with three-way matching to purchase orders and receipts\n- Prepare weekly check and ACH payment runs\n- Reconcile vendor statements and the AP subledger to the general ledger\n- Maintain vendor master files and issue 1099s\n\nAccounts Receivable Clerk, Chattahoochee Packaging, 2018 to 2021\n- Created customer invoices and posted cash receipts in QuickBooks\n- Followed up on past-due accounts and reduced balances over 60 days by 30 percent\n- Prepared the weekly aging report and daily bank deposits\n\nEducation\nAssociate of Applied Science in Accounting, Muscogee Technical College\n\nSkills\n- Accounts payable, accounts receivable, bookkeeping\n- Bank and credit card reconciliation\n- SAP, QuickBooks, Excel (VLOOKUP, pivot tables)\n- 10-key, month-end close support"
+ },
+ {
+  "id": "accounting-ap-r2",
+  "family": "accounting",
+  "track": "ap",
+  "kind": "hard",
+  "text": "Lena Driver\nSpokane, WA | lena.driver@example.com\n\nSummary\nFor nine years I have kept the money straight for small outfits that had nobody else to do it: a church, then a family-owned garage. Now looking for the same kind of work in a larger office.\n\nExperience\nOffice Manager, Kellerman's Auto Repair, 2020 to present\n- Pay about 70 parts suppliers each month, checking every bill against what was actually delivered before a check goes out\n- Send customers and fleet accounts their bills and phone the ones who are slow to pay; cut money owed past 90 days by half\n- Tie the bank and card statements to the books every month, to the penny\n- Run paychecks for eleven employees and send in the quarterly payroll taxes\n- Hand the tax preparer a clean set of books each January\n\nVolunteer Treasurer, Grace Hill Community Church, 2016 to 2020\n- Counted and banked weekly offerings with a second signer\n- Paid the utilities, insurance and staff and reported income and spending to the board each month\n\nEducation\nCertificate in Office Administration, Inland Empire Community College\n\nTools\n- QuickBooks desktop and online, spreadsheets\n- Fast and accurate on a ten-key"
+ },
+ {
+  "id": "accounting-audit-r1",
+  "family": "accounting",
+  "track": "audit",
+  "kind": "plain",
+  "text": "Kevin Nakamura, CPA\nMinneapolis, MN | kevin.nakamura@example.com | 555-0188\n\nSummary\nCPA with five years of experience across public accounting audit and corporate staff accounting. Strong in GAAP, month-end close and audit work papers.\n\nExperience\nSenior Staff Accountant, Lakeland Medical Devices, 2023 to present\n- Prepare journal entries, accruals and balance sheet account reconciliations for a five-day close\n- Maintain fixed asset and lease schedules\n- Prepare audit support and serve as main contact for external auditors\n- Assist with the federal and state income tax provision\n\nAudit Associate, Hartwell & Boone LLP, 2021 to 2023\n- Performed audit testing of cash, receivables, inventory and revenue for manufacturing and nonprofit clients\n- Documented internal control walkthroughs and tested controls\n- Tied out financial statements and footnotes\n\nEducation\nBachelor of Science in Accounting, Northern Plains State University, 2021 (150 credit hours)\n\nCertifications and Skills\n- Certified Public Accountant, Minnesota\n- GAAP, general ledger, financial statement audits\n- NetSuite, audit work paper software, advanced Excel\n- Corporate and partnership tax basics"
+ },
+ {
+  "id": "accounting-audit-r2",
+  "family": "accounting",
+  "track": "audit",
+  "kind": "hard",
+  "text": "Sofia Marchetti\nProvidence, RI | sofia.marchetti@example.com\n\nSummary\nFormer high school math teacher who went back to school at night for a second degree in accounting. Two exam sections passed toward my license, two to go. I like checking other people's numbers and explaining what I found.\n\nExperience\nSeasonal Preparer, Ocean State Community Tax Clinic, 2025 and 2026 filing seasons\n- Completed about 200 federal and state returns for households and sole proprietors, each one checked by a second reviewer\n- Caught missed credits and mismatched income forms before filing\n- Sat with clients to explain what they owed and why\n\nFinance Office Assistant (part-time), Narragansett Bay Arts Council, 2024 to present\n- Trace a sample of each month's spending back to receipts and approvals and report what does not line up\n- Draft the month-end entries and schedules that the outside accounting firm reviews\n- Gathered the documents the firm requested for the annual examination of the books\n\nMathematics Teacher, Cranston West High School, 2015 to 2023\n- Taught algebra and statistics to 130 students a year\n\nEducation\nB.S. Accounting, Rhode Island Metropolitan College, 2025\nB.A. Mathematics, 2014\n\nTools\n- Spreadsheets, tax filing software"
+ }
+]

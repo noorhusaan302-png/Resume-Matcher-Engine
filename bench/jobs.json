@@ -1,0 +1,962 @@
+[
+ {
+  "id": "backend-java-1",
+  "family": "backend",
+  "track": "java",
+  "title": "Senior Java Backend Engineer",
+  "company": "Larkfield Payments",
+  "text": "Larkfield Payments moves card and bank transfers for regional merchants. Our core ledger team is hiring a senior Java engineer to own the services that authorize and settle transactions.\n\nResponsibilities\n- Design and build Java 21 microservices with Spring Boot that process payment authorizations\n- Tune JVM garbage collection and thread pools for low, predictable latency\n- Lead design reviews and mentor mid-level engineers on the team\n- Own production incidents for your services through a shared rotation\nRequirements\n- 6+ years of professional Java development on server-side systems\n- Deep knowledge of Spring Boot, Spring Data and Hibernate\n- Strong SQL skills with PostgreSQL or Oracle, including query tuning\n- Experience with Kafka or another durable message broker\n- Solid grasp of concurrency and transaction isolation\nNice to have\n- Background in payments, banking or double-entry ledger systems\n- Experience migrating a monolith to services"
+ },
+ {
+  "id": "backend-java-2",
+  "family": "backend",
+  "track": "java",
+  "title": "Java Developer",
+  "company": "Northgate Mutual Insurance",
+  "text": "Our claims platform team maintains the systems adjusters use every day to open, price and close insurance claims. We need a mid-level Java developer to help modernize it.\n\nResponsibilities\n- Develop REST APIs in Java and Spring Boot for the claims workflow\n- Move legacy Java EE modules running on an application server to Spring\n- Write unit and integration tests with JUnit 5 and Mockito\n- Work with business analysts to turn policy rules into code\nRequirements\n- 3+ years of Java experience in an enterprise setting\n- Working knowledge of Spring MVC, JPA and Maven\n- Comfort with relational databases and stored procedures\n- Familiarity with Git, code review and agile delivery\nNice to have\n- Exposure to Drools or another rules engine\n- Experience with SOAP services and XML schemas\n- Insurance domain knowledge"
+ },
+ {
+  "id": "backend-java-3",
+  "family": "backend",
+  "track": "java",
+  "title": "Backend Engineering Intern (Java)",
+  "company": "Parcelwise Logistics",
+  "text": "Spend the summer on the routing team at Parcelwise, where our Java services decide which depot and vehicle each parcel travels through. Interns ship real code with a dedicated mentor.\n\nResponsibilities\n- Implement small features and bug fixes in our Spring Boot services\n- Add test coverage with JUnit and help keep the build green\n- Present your project to the engineering group at the end of the term\nRequirements\n- Currently pursuing a degree in computer science or a related field\n- Coursework or projects written in Java\n- Understanding of data structures, object-oriented design and basic SQL\n- Curiosity and willingness to ask questions early\nNice to have\n- A personal project that exposes a REST API\n- Some exposure to Gradle or Docker"
+ },
+ {
+  "id": "backend-java-4",
+  "family": "backend",
+  "track": "java",
+  "title": "Staff Software Engineer, JVM Platform",
+  "company": "Quillstream Media",
+  "text": "Quillstream serves video metadata to millions of devices. The JVM Platform group provides the frameworks, libraries and runtime guidance that every backend team at the company builds on.\n\nResponsibilities\n- Set technical direction for our shared Java and Kotlin service framework\n- Diagnose hard performance problems using flame graphs, heap dumps and JFR\n- Drive adoption of virtual threads and newer JDK releases across teams\n- Write clear design documents and review those of other engineers\nRequirements\n- 10+ years building distributed systems, most of it on the JVM\n- Expert understanding of JVM internals, memory model and JIT behavior\n- Experience with gRPC, Netty or reactive libraries such as Project Reactor\n- Track record of leading multi-team technical initiatives\nNice to have\n- Contributions to open-source Java libraries\n- Experience with Cassandra or other wide-column stores"
+ },
+ {
+  "id": "backend-java-5",
+  "family": "backend",
+  "track": "java",
+  "title": "Software Engineer II, Order Services",
+  "company": "Brambleway Grocers",
+  "text": "The Order Services team builds the backend behind online grocery checkout, substitutions and delivery slots. We are a Java shop and we deploy several times a day.\n\nResponsibilities\n- Build and maintain Spring Boot services that manage carts and orders\n- Model data in PostgreSQL and cache hot reads in Redis\n- Publish and consume order events over RabbitMQ\n- Add metrics and tracing so problems are easy to find\nRequirements\n- 2 to 5 years of backend development in Java or Kotlin\n- Hands-on experience with Spring Boot and REST API design\n- Good understanding of SQL, indexing and schema migrations with Flyway\n- Experience running services in containers\n- Clear written communication\nNice to have\n- Retail or e-commerce experience\n- Knowledge of OpenAPI and contract testing"
+ },
+ {
+  "id": "backend-pygo-1",
+  "family": "backend",
+  "track": "pygo",
+  "title": "Backend Engineer (Go)",
+  "company": "Tidepool Analytics",
+  "text": "Tidepool Analytics ingests clickstream events for online publishers. Our ingestion team writes high-throughput Go services and is looking for a mid-level backend engineer.\n\nResponsibilities\n- Write and maintain Go services that receive and validate billions of events per day\n- Profile hot paths with pprof and reduce allocations\n- Design gRPC and HTTP APIs consumed by other internal teams\n- Take part in the team on-call rotation\nRequirements\n- 3+ years of backend experience, at least one year writing Go in production\n- Solid understanding of goroutines, channels and context cancellation\n- Experience with PostgreSQL or ClickHouse\n- Comfort working in Linux and with containers\nNice to have\n- Experience with NATS or Kafka\n- Knowledge of Protocol Buffers schema evolution"
+ },
+ {
+  "id": "backend-pygo-2",
+  "family": "backend",
+  "track": "pygo",
+  "title": "Python Backend Developer",
+  "company": "Fernhollow Health",
+  "text": "Fernhollow Health builds scheduling software for outpatient clinics. Join the API team that powers appointment booking for patients, front-desk staff and partner systems.\n\nResponsibilities\n- Build REST endpoints in Python with FastAPI and SQLAlchemy\n- Write asynchronous background jobs with Celery for reminders and exports\n- Keep the API documented and versioned for external integrators\n- Write pytest suites and review teammates' pull requests\nRequirements\n- 3+ years of professional Python development\n- Experience with FastAPI, Django or Flask\n- Strong knowledge of PostgreSQL and database migrations with Alembic\n- Understanding of authentication, OAuth 2.0 and API security basics\n- Type hints and mypy are second nature to you\nNice to have\n- Experience with HL7 FHIR or other healthcare data standards\n- Familiarity with Redis"
+ },
+ {
+  "id": "backend-pygo-3",
+  "family": "backend",
+  "track": "pygo",
+  "title": "Junior Software Engineer, APIs",
+  "company": "Copperline Freight",
+  "text": "Copperline Freight connects shippers with carriers. Our small platform team is hiring a junior engineer to help build the Python and Go services behind our quoting API.\n\nResponsibilities\n- Implement new endpoints in our Django REST Framework application\n- Fix bugs and write tests under the guidance of a senior engineer\n- Help port a few slow Python workers to Go\nRequirements\n- 0 to 2 years of experience, or a strong internship or project portfolio\n- Good fundamentals in Python and a willingness to learn Go\n- Basic knowledge of SQL and HTTP\n- Familiarity with Git and the command line\nNice to have\n- A deployed side project with a public API\n- Exposure to Docker Compose"
+ },
+ {
+  "id": "backend-pygo-4",
+  "family": "backend",
+  "track": "pygo",
+  "title": "Senior Backend Engineer, Platform APIs",
+  "company": "Ironwood Games",
+  "text": "Ironwood Games runs online services for multiplayer titles. The Platform APIs group owns matchmaking, player profiles and inventory, all written in Go.\n\nResponsibilities\n- Architect Go services that stay responsive during launch-day traffic spikes\n- Define API contracts with gRPC and maintain backward compatibility\n- Lead load testing and capacity planning before major releases\n- Coach engineers on idiomatic Go and code review practice\nRequirements\n- 7+ years of backend engineering, including 3+ years of Go\n- Experience designing systems that handle 50,000+ requests per second\n- Deep knowledge of Redis, DynamoDB or similar low-latency stores\n- Strong grasp of distributed systems failure modes and rate limiting\n- Experience owning services in production\nNice to have\n- Game industry background\n- Experience with WebSockets or UDP protocols"
+ },
+ {
+  "id": "backend-pygo-5",
+  "family": "backend",
+  "track": "pygo",
+  "title": "Software Engineer, Billing Services",
+  "company": "Maplegrid Energy",
+  "text": "Maplegrid Energy sells electricity plans to households. The billing team turns smart-meter readings into accurate invoices using Python services and a growing set of Go workers.\n\nResponsibilities\n- Develop Python services that calculate usage charges and generate invoices\n- Write Go workers that consume meter readings from a message queue\n- Ensure idempotent processing so customers are never billed twice\n- Investigate and resolve billing discrepancies with the finance team\nRequirements\n- 4+ years of backend development with Python, Go or both\n- Experience with Flask or FastAPI and with pytest\n- Strong SQL and data modeling skills\n- Understanding of queues such as SQS or RabbitMQ and retry semantics\nNice to have\n- Experience with billing, invoicing or tax systems\n- Familiarity with time-series data\n- Knowledge of OpenTelemetry"
+ },
+ {
+  "id": "frontend-react-1",
+  "family": "frontend",
+  "track": "react",
+  "title": "Frontend Engineer (React)",
+  "company": "Pinecrest Learning",
+  "text": "Pinecrest Learning makes classroom tools used by teachers in 2,000 schools. Our web team is hiring a frontend engineer to build the gradebook and assignment experience in React.\n\nResponsibilities\n- Build accessible, responsive user interfaces with React and TypeScript\n- Manage server state with TanStack Query and client state with Zustand\n- Collaborate closely with designers working in Figma\n- Write component tests with React Testing Library\nRequirements\n- 3+ years of experience with modern JavaScript and React\n- Strong TypeScript skills\n- Solid understanding of HTML semantics, CSS layout and WCAG accessibility\n- Experience consuming REST or GraphQL APIs\nNice to have\n- Experience with Next.js\n- Background in education technology"
+ },
+ {
+  "id": "frontend-react-2",
+  "family": "frontend",
+  "track": "react",
+  "title": "Senior React Engineer, Design Systems",
+  "company": "Orchard Lane Bank",
+  "text": "The Design Systems team at Orchard Lane Bank maintains the component library used by every customer-facing web application. We need a senior engineer who cares about craft.\n\nResponsibilities\n- Own the architecture of our React component library and its TypeScript API\n- Document components in Storybook with usage guidelines\n- Set up visual regression tests and enforce accessibility standards\n- Support product teams adopting the system and gather their feedback\nRequirements\n- 6+ years of frontend development with JavaScript, including 4+ with React\n- Experience building or maintaining a shared component library\n- Expert CSS knowledge, including design tokens and theming\n- Deep understanding of ARIA patterns and keyboard navigation\n- Experience publishing versioned npm packages\nNice to have\n- Experience with Radix or other headless UI primitives\n- Familiarity with monorepo tools such as Turborepo"
+ },
+ {
+  "id": "frontend-react-3",
+  "family": "frontend",
+  "track": "react",
+  "title": "Frontend Engineering Intern",
+  "company": "Wavelet Music",
+  "text": "Wavelet Music is a streaming startup. Our interns join the web player team and ship features in React that listeners use the same week.\n\nResponsibilities\n- Build small features and fix bugs in our React and TypeScript codebase\n- Pair with engineers and take part in code reviews\n- Demo your work at the Friday team showcase\nRequirements\n- Enrolled in a computer science degree or a similar program\n- Projects that show working knowledge of JavaScript, HTML and CSS\n- Some experience with React, from coursework or personal projects\n- Eagerness to learn and receive feedback\nNice to have\n- Familiarity with TypeScript\n- Interest in audio or music products"
+ },
+ {
+  "id": "frontend-react-4",
+  "family": "frontend",
+  "track": "react",
+  "title": "Software Engineer, Web Performance",
+  "company": "Stonebridge Marketplace",
+  "text": "Stonebridge Marketplace is an online store for home goods where every 100 ms of load time affects sales. The Web Performance team makes our Next.js storefront fast.\n\nResponsibilities\n- Improve Core Web Vitals across product listing and checkout pages\n- Optimize bundle size, code splitting and image delivery\n- Implement server-side rendering and streaming with React Server Components\n- Build dashboards that track real-user performance metrics\nRequirements\n- 4+ years of frontend experience with React and TypeScript\n- Production experience with Next.js or a similar SSR framework\n- Strong understanding of the browser rendering pipeline and JavaScript execution cost\n- Experience with Lighthouse, WebPageTest and Chrome DevTools profiling\nNice to have\n- Experience with edge caching and CDNs\n- E-commerce background"
+ },
+ {
+  "id": "frontend-react-5",
+  "family": "frontend",
+  "track": "react",
+  "title": "React Developer, Internal Tools",
+  "company": "Kestrel Air Cargo",
+  "text": "Kestrel Air Cargo's internal tools team builds the dashboards dispatchers and warehouse supervisors rely on. We need a React developer who enjoys data-heavy interfaces.\n\nResponsibilities\n- Build tables, forms and charts in React for operations dashboards\n- Integrate with GraphQL APIs using Apollo Client\n- Handle complex forms with React Hook Form and schema validation\n- Gather requirements directly from operations staff\nRequirements\n- 2+ years building single-page applications in React\n- Good command of TypeScript and modern JavaScript (ES2020+)\n- Experience with a data grid or charting library\n- Familiarity with Jest and end-to-end testing using Playwright or Cypress\n- Ability to work without a dedicated designer\nNice to have\n- Experience with Tailwind CSS\n- Knowledge of WebSockets for live updates"
+ },
+ {
+  "id": "frontend-vue-1",
+  "family": "frontend",
+  "track": "vue",
+  "title": "Vue.js Frontend Developer",
+  "company": "Harborview Hotels",
+  "text": "Harborview Hotels operates 60 properties and a direct booking website. Our digital team is looking for a Vue developer to improve the reservation experience for guests.\n\nResponsibilities\n- Develop features for the booking site using Vue 3 and the Composition API\n- Manage application state with Pinia\n- Work with backend developers to integrate availability and pricing APIs\n- Write unit tests with Vitest and Vue Test Utils\nRequirements\n- 3+ years of frontend experience with JavaScript and Vue\n- Good knowledge of TypeScript, HTML and SCSS\n- Experience with Vue Router and single-file components\n- Understanding of responsive design and cross-browser issues\nNice to have\n- Experience with Nuxt and server-side rendering\n- Familiarity with internationalization and multi-currency interfaces"
+ },
+ {
+  "id": "frontend-vue-2",
+  "family": "frontend",
+  "track": "vue",
+  "title": "Senior Angular Engineer",
+  "company": "Greywell Capital Markets",
+  "text": "Greywell Capital Markets builds trading and risk screens for its own desks. The front-office UI team needs a senior Angular engineer to lead development of a new portfolio workstation.\n\nResponsibilities\n- Architect large Angular applications with lazy-loaded modules and standalone components\n- Build real-time data views using RxJS and WebSocket streams\n- Establish coding standards and review code from a team of six\n- Work with traders to refine workflows\nRequirements\n- 7+ years of frontend development, including 4+ with Angular 12 or later\n- Expert knowledge of TypeScript and RxJS\n- Experience with NgRx or another state management approach\n- Strong understanding of change detection and rendering performance\n- Experience with high-density data grids\nNice to have\n- Financial services experience\n- Knowledge of Angular signals"
+ },
+ {
+  "id": "frontend-vue-3",
+  "family": "frontend",
+  "track": "vue",
+  "title": "Junior Frontend Developer (Vue)",
+  "company": "Tallowmere Veterinary Group",
+  "text": "Tallowmere runs 35 veterinary clinics and builds its own practice software. We are adding a junior developer to the team that maintains the Vue client portal for pet owners.\n\nResponsibilities\n- Implement screens and components in Vue 3 from finished designs\n- Fix interface bugs reported by clinic staff and pet owners\n- Learn our testing and code review practices alongside a mentor\nRequirements\n- Up to 2 years of experience, or a bootcamp or degree plus a portfolio\n- Solid basics in JavaScript, HTML and CSS\n- Some hands-on experience with Vue, in any version\n- Attention to visual detail\nNice to have\n- Exposure to TypeScript or Pinia\n- Experience with Vuetify or another component framework"
+ },
+ {
+  "id": "frontend-vue-4",
+  "family": "frontend",
+  "track": "vue",
+  "title": "Frontend Engineer, Angular",
+  "company": "Clearwater Benefits",
+  "text": "Clearwater Benefits provides an enrollment portal that employees use to choose health and retirement plans. Our frontend is Angular and we are growing the team.\n\nResponsibilities\n- Build multi-step enrollment forms with Angular Reactive Forms\n- Create reusable components with Angular Material and the CDK\n- Write unit tests with Jasmine and end-to-end tests with Cypress\n- Ensure pages meet Section 508 accessibility requirements\nRequirements\n- 3+ years of professional Angular and TypeScript experience\n- Good understanding of RxJS operators and observables\n- Experience integrating REST APIs and handling authentication tokens\n- Solid HTML, CSS and JavaScript fundamentals\n- Experience working in a Scrum team\nNice to have\n- Experience with Nx workspaces\n- Background in HR or benefits software"
+ },
+ {
+  "id": "frontend-vue-5",
+  "family": "frontend",
+  "track": "vue",
+  "title": "Lead Frontend Engineer, Nuxt",
+  "company": "Saffron Table",
+  "text": "Saffron Table is a recipe and meal-kit site read by home cooks worldwide. We are hiring a lead to guide the Nuxt application that serves all of our content and checkout pages.\n\nResponsibilities\n- Lead a team of four engineers building on Nuxt 3 and Vue 3\n- Decide rendering strategy per page: static, server-rendered or hybrid\n- Improve SEO, structured data and page speed for recipe content\n- Plan the roadmap with product and design\nRequirements\n- 6+ years of frontend experience, including 3+ with Vue in production\n- Deep knowledge of Nuxt, the Composition API and TypeScript\n- Experience with headless CMS integration\n- Prior experience leading or mentoring engineers\nNice to have\n- Experience with Storyblok or Contentful\n- Understanding of JavaScript bundlers such as Vite and Rollup\n- Subscription commerce experience"
+ },
+ {
+  "id": "mobile-ios-1",
+  "family": "mobile",
+  "track": "ios",
+  "title": "iOS Engineer",
+  "company": "Trailmark Outdoors",
+  "text": "Trailmark Outdoors makes a hiking app with offline maps and route recording. Our iOS team of five is hiring an engineer to work on navigation and tracking features.\n\nResponsibilities\n- Build new features in Swift using SwiftUI and Combine\n- Work with Core Location and MapKit to record accurate routes while saving battery\n- Maintain offline storage with Core Data\n- Ship releases through TestFlight and App Store Connect\nRequirements\n- 3+ years of iOS development experience\n- Strong Swift skills and familiarity with UIKit and SwiftUI\n- Understanding of background execution limits and energy use\n- Experience writing XCTest unit and UI tests\nNice to have\n- Experience with watchOS\n- A love of the outdoors"
+ },
+ {
+  "id": "mobile-ios-2",
+  "family": "mobile",
+  "track": "ios",
+  "title": "Senior iOS Engineer, Mobile Banking",
+  "company": "Evercrest Savings",
+  "text": "Evercrest Savings serves two million customers through its mobile app. We are looking for a senior iOS engineer to lead work on payments and card controls.\n\nResponsibilities\n- Lead design and implementation of features in a modular Swift codebase\n- Apply Swift Concurrency to simplify networking and state handling\n- Protect customer data using Keychain, biometrics and certificate pinning\n- Mentor engineers and drive architecture decisions\nRequirements\n- 6+ years of iOS experience, with apps shipped at scale\n- Expert knowledge of Swift, UIKit and app architecture patterns such as MVVM\n- Experience with Swift Package Manager and modularization\n- Solid understanding of secure coding on Apple platforms\n- Experience with accessibility features such as VoiceOver and Dynamic Type\nNice to have\n- Experience with Apple Pay and PassKit\n- Background in a regulated industry"
+ },
+ {
+  "id": "mobile-ios-3",
+  "family": "mobile",
+  "track": "ios",
+  "title": "iOS Developer Intern",
+  "company": "Lumenleaf Wellness",
+  "text": "Lumenleaf builds a meditation and sleep app. Our summer intern will join the iOS team and build a real feature in Swift from design to release.\n\nResponsibilities\n- Implement screens in SwiftUI based on designs from our product designer\n- Write unit tests and fix bugs found during QA\n- Take part in sprint planning and code review\nRequirements\n- Working toward a degree in computer science or equivalent experience\n- Knowledge of Swift from classes or personal projects\n- Familiarity with Xcode and basic Git workflows\n- Good communication skills\nNice to have\n- An app published on the App Store or shared on GitHub\n- Interest in HealthKit or audio playback"
+ },
+ {
+  "id": "mobile-ios-4",
+  "family": "mobile",
+  "track": "ios",
+  "title": "Staff iOS Engineer, App Platform",
+  "company": "Rookery Rides",
+  "text": "Rookery Rides is a bike and scooter sharing service in 40 cities. The App Platform team owns build infrastructure, architecture and performance for our iOS rider app.\n\nResponsibilities\n- Define the modular architecture used by eight feature teams\n- Reduce build times and app launch time through measurement and tooling\n- Own the release train, crash monitoring and rollout strategy\n- Evaluate new Apple frameworks each year after WWDC\nRequirements\n- 9+ years of software experience, most of it on iOS\n- Deep expertise in Swift, the Objective-C runtime and Xcode build systems\n- Experience with Instruments for profiling memory and hangs\n- History of leading cross-team technical projects\nNice to have\n- Experience with Bazel or Tuist\n- Knowledge of Bluetooth Low Energy and Core Bluetooth"
+ },
+ {
+  "id": "mobile-ios-5",
+  "family": "mobile",
+  "track": "ios",
+  "title": "Mobile Engineer (iOS), Patient App",
+  "company": "Willowmere Clinics",
+  "text": "Willowmere Clinics lets patients book visits, message care teams and join video appointments from an iPhone. We are adding an iOS engineer to the patient app team.\n\nResponsibilities\n- Develop features in Swift with a mix of UIKit and SwiftUI\n- Integrate REST and GraphQL APIs using URLSession and async/await\n- Implement push notifications and deep links\n- Work with QA to keep crash-free sessions above 99.8 percent\nRequirements\n- 4+ years building native iOS applications\n- Strong knowledge of Swift, Auto Layout and the app lifecycle\n- Experience with dependency injection and unit testing\n- Familiarity with Fastlane or Xcode Cloud for automated builds\n- Awareness of privacy requirements when handling health information\nNice to have\n- Experience with WebRTC or video calling SDKs\n- Experience with HealthKit"
+ },
+ {
+  "id": "mobile-android-1",
+  "family": "mobile",
+  "track": "android",
+  "title": "Android Engineer",
+  "company": "Marigold Delivery",
+  "text": "Marigold Delivery brings restaurant meals to customers in 25 cities. Our Android team is hiring an engineer for the customer ordering app.\n\nResponsibilities\n- Build features in Kotlin using Jetpack Compose\n- Structure code with MVVM, ViewModel and Kotlin Coroutines\n- Integrate REST APIs with Retrofit and persist data with Room\n- Monitor crashes and ANRs and fix the top issues each release\nRequirements\n- 3+ years of Android development experience\n- Strong Kotlin skills, including Flow and coroutines\n- Experience with Jetpack libraries and dependency injection using Hilt\n- Understanding of the activity and fragment lifecycle\nNice to have\n- Experience with Google Maps SDK\n- Knowledge of Play Billing"
+ },
+ {
+  "id": "mobile-android-2",
+  "family": "mobile",
+  "track": "android",
+  "title": "Senior Android Engineer, Courier App",
+  "company": "Flintlock Logistics",
+  "text": "Flintlock Logistics equips 15,000 delivery drivers with an Android app for routes, scanning and proof of delivery. We need a senior engineer to make it dependable in the field.\n\nResponsibilities\n- Lead development of offline-first features with Room and WorkManager\n- Optimize barcode scanning using CameraX and ML Kit\n- Reduce battery drain from location tracking and background services\n- Set technical standards and mentor three engineers\nRequirements\n- 6+ years of native Android experience in Kotlin and Java\n- Deep understanding of background work restrictions across Android versions\n- Experience supporting a wide range of low-end devices\n- Strong testing habits with JUnit, Espresso and MockK\n- Experience with Gradle build configuration\nNice to have\n- Experience with rugged devices or mobile device management\n- Familiarity with Kotlin Multiplatform"
+ },
+ {
+  "id": "mobile-android-3",
+  "family": "mobile",
+  "track": "android",
+  "title": "Android Developer Intern",
+  "company": "Peppercorn Recipes",
+  "text": "Peppercorn Recipes is a cooking app with step-by-step video. Interns on our Android team build a feature in Kotlin and see it reach the Play Store.\n\nResponsibilities\n- Build screens in Jetpack Compose following Material Design\n- Write unit tests for ViewModels\n- Join stand-ups, planning and code review with the team\nRequirements\n- Studying computer science, software engineering or a related subject\n- Experience with Kotlin or Java from coursework or side projects\n- Familiarity with Android Studio\n- Good problem-solving skills and a desire to learn\nNice to have\n- A sample app on GitHub or the Play Store\n- Some exposure to coroutines"
+ },
+ {
+  "id": "mobile-android-4",
+  "family": "mobile",
+  "track": "android",
+  "title": "Staff Android Engineer",
+  "company": "Thornbury Bank",
+  "text": "Thornbury Bank's Android app is the main branch for most of our customers. We are hiring a staff engineer to guide architecture, modularization and quality across six squads.\n\nResponsibilities\n- Own the multi-module Gradle architecture and build performance\n- Lead the migration from XML views to Jetpack Compose\n- Define app security practices, including Keystore and biometric authentication\n- Review designs and unblock squads on complex technical problems\nRequirements\n- 9+ years of engineering experience, primarily on Android\n- Expert Kotlin knowledge and strong command of coroutines and Flow\n- Experience with baseline profiles, R8 and startup optimization\n- Proven ability to influence engineers outside your own team\nNice to have\n- Experience in banking or payments\n- Knowledge of Play Integrity API\n- Conference talks or technical writing"
+ },
+ {
+  "id": "mobile-android-5",
+  "family": "mobile",
+  "track": "android",
+  "title": "Mobile Developer (Android), Smart Home",
+  "company": "Emberglow Devices",
+  "text": "Emberglow makes connected thermostats and lighting. The Android team builds the app customers use to set up and control their devices at home.\n\nResponsibilities\n- Develop device setup flows using Bluetooth Low Energy and Wi-Fi provisioning\n- Build home screen widgets and notifications for device status\n- Write Kotlin code with a clean architecture and unidirectional data flow\n- Test against real hardware with firmware engineers\nRequirements\n- 4+ years of Android application development\n- Good knowledge of Kotlin, Jetpack Compose and Hilt\n- Hands-on experience with Android Bluetooth APIs\n- Experience with CI builds and Firebase Crashlytics\n- Patience for debugging hardware and connectivity problems\nNice to have\n- Experience with Matter or Thread\n- Familiarity with MQTT"
+ },
+ {
+  "id": "devops-cloud-1",
+  "family": "devops",
+  "track": "cloud",
+  "title": "Cloud Infrastructure Engineer",
+  "company": "Hazelbrook Software",
+  "text": "Hazelbrook Software sells accounting tools to small businesses. Our platform team manages everything in AWS and is hiring an engineer to expand our infrastructure as code.\n\nResponsibilities\n- Write and maintain Terraform modules for VPCs, ECS services and RDS databases\n- Build CI/CD pipelines in GitHub Actions that deploy safely to production\n- Manage IAM roles and policies following least privilege\n- Track and reduce cloud spend\nRequirements\n- 3+ years of experience operating workloads on AWS\n- Strong Terraform skills, including remote state and module design\n- Experience building deployment pipelines\n- Scripting ability in Bash or Python\n- Good understanding of networking: subnets, routing, DNS and load balancers\nNice to have\n- AWS Solutions Architect certification\n- Experience with AWS Organizations and multi-account setups"
+ },
+ {
+  "id": "devops-cloud-2",
+  "family": "devops",
+  "track": "cloud",
+  "title": "Senior Platform Engineer, CI/CD",
+  "company": "Vantor Robotics",
+  "text": "Vantor Robotics has 300 engineers who build and test software for warehouse robots. The developer platform team owns the pipelines that take every commit from merge to release.\n\nResponsibilities\n- Design a scalable CI/CD platform on GitLab with self-hosted runners in AWS\n- Cut pipeline duration through caching, parallelism and smarter test selection\n- Provide reusable pipeline templates and golden paths for product teams\n- Secure the software supply chain with signed artifacts and SBOMs\nRequirements\n- 6+ years in DevOps, build or platform engineering roles\n- Deep experience with GitLab CI, Jenkins or Buildkite at scale\n- Strong knowledge of Docker image builds and artifact registries\n- Proficiency with Terraform and AWS EC2 autoscaling\n- Ability to treat internal developers as customers\nNice to have\n- Experience with Bazel remote caching\n- Familiarity with SLSA"
+ },
+ {
+  "id": "devops-cloud-3",
+  "family": "devops",
+  "track": "cloud",
+  "title": "Junior DevOps Engineer",
+  "company": "Cobbleway Travel",
+  "text": "Cobbleway Travel is a holiday booking site. Our four-person infrastructure team wants a junior engineer who will grow into owning parts of our AWS environment.\n\nResponsibilities\n- Maintain build and deployment pipelines in GitHub Actions\n- Make reviewed changes to Terraform under guidance from senior engineers\n- Automate routine tasks with Python and Bash scripts\n- Keep infrastructure documentation current\nRequirements\n- Up to 2 years of experience in IT operations, development or DevOps\n- Basic familiarity with AWS services such as EC2, S3 and IAM\n- Comfort with Linux and the command line\n- Understanding of Git branching and pull requests\nNice to have\n- AWS Cloud Practitioner certification\n- Home lab or personal projects using Docker"
+ },
+ {
+  "id": "devops-cloud-4",
+  "family": "devops",
+  "track": "cloud",
+  "title": "Cloud Security Platform Engineer",
+  "company": "Aldermoor Health Systems",
+  "text": "Aldermoor Health Systems runs patient record systems in AWS under strict compliance rules. This platform role focuses on building secure, auditable cloud foundations.\n\nResponsibilities\n- Build landing zones and guardrails using AWS Control Tower and Terraform\n- Enforce policy as code with OPA and checks in the deployment pipeline\n- Manage secrets with AWS KMS and Secrets Manager\n- Automate evidence collection for HIPAA and SOC 2 audits\nRequirements\n- 5+ years of cloud engineering experience on AWS\n- Strong Terraform and IAM expertise\n- Experience with security services such as GuardDuty, Config and CloudTrail\n- Knowledge of network segmentation and encryption in transit and at rest\n- Experience in a regulated environment\nNice to have\n- AWS Security Specialty certification\n- Experience with Vault"
+ },
+ {
+  "id": "devops-cloud-5",
+  "family": "devops",
+  "track": "cloud",
+  "title": "DevOps Engineer, Release Automation",
+  "company": "Sprocket and Vale Games",
+  "text": "Sprocket and Vale Games ships a mobile title with weekly updates. We need a DevOps engineer to own the automation that builds, tests and releases game servers on AWS.\n\nResponsibilities\n- Maintain Jenkins pipelines that build server images with Packer\n- Deploy to AWS with CloudFormation and blue-green releases\n- Automate database migrations and rollback procedures\n- Support developers when builds break\nRequirements\n- 3+ years of DevOps or build engineering experience\n- Hands-on experience with Jenkins and Groovy pipeline scripts\n- Working knowledge of AWS: EC2, ALB, Auto Scaling and S3\n- Experience with CloudFormation, CDK or Terraform\n- Python scripting skills\nNice to have\n- Experience in games or other live-service products\n- Familiarity with Ansible"
+ },
+ {
+  "id": "devops-sre-1",
+  "family": "devops",
+  "track": "sre",
+  "title": "Site Reliability Engineer",
+  "company": "Glasswing Video",
+  "text": "Glasswing Video delivers live sports streams to several million viewers. Our SRE team keeps the platform up during the moments that matter most.\n\nResponsibilities\n- Operate multi-region Kubernetes clusters that run our streaming services\n- Define SLOs and error budgets with product teams\n- Build alerting and dashboards with Prometheus and Grafana\n- Lead incident response and write blameless postmortems\nRequirements\n- 4+ years in SRE, production engineering or operations roles\n- Strong Kubernetes experience, including Helm and cluster upgrades\n- Solid Linux fundamentals and networking troubleshooting skills\n- Experience with on-call rotations for high-traffic systems\n- Coding ability in Go or Python\nNice to have\n- Experience with CDNs and video delivery\n- Familiarity with eBPF tooling"
+ },
+ {
+  "id": "devops-sre-2",
+  "family": "devops",
+  "track": "sre",
+  "title": "Senior SRE, Observability",
+  "company": "Basalt Financial Technologies",
+  "text": "Basalt Financial Technologies processes brokerage orders for retail investors. The observability group gives every engineering team the metrics, logs and traces they need to run reliable services.\n\nResponsibilities\n- Run and scale our metrics, logging and tracing stack on Kubernetes\n- Roll out OpenTelemetry instrumentation standards across 200 services\n- Reduce alert noise and improve signal quality for on-call engineers\n- Advise teams on SLO design and capacity planning\nRequirements\n- 7+ years of infrastructure or reliability engineering experience\n- Deep knowledge of Prometheus, Thanos or Mimir, and Grafana\n- Experience with Loki, Elasticsearch or another log platform\n- Strong understanding of distributed tracing\n- Experience operating stateful workloads in Kubernetes\nNice to have\n- Financial services experience\n- Contributions to CNCF projects"
+ },
+ {
+  "id": "devops-sre-3",
+  "family": "devops",
+  "track": "sre",
+  "title": "Associate Site Reliability Engineer",
+  "company": "Quarryfield Online",
+  "text": "Quarryfield Online sells building supplies on the web. We are opening an associate SRE position for someone early in their career who wants to learn how production systems stay healthy.\n\nResponsibilities\n- Respond to alerts during business hours with a senior engineer as backup\n- Improve runbooks and automate repetitive operational tasks\n- Help maintain Kubernetes manifests and Helm charts\n- Take part in incident reviews\nRequirements\n- A degree in a technical field or 1+ year in an operations or support role\n- Good knowledge of Linux and basic networking\n- Scripting experience in Python or Bash\n- Interest in monitoring, containers and automation\nNice to have\n- Exposure to Docker or Kubernetes\n- Experience with any monitoring tool such as Grafana or Datadog"
+ },
+ {
+  "id": "devops-sre-4",
+  "family": "devops",
+  "track": "sre",
+  "title": "Staff Reliability Engineer, Kubernetes Platform",
+  "company": "Arclight Mobility",
+  "text": "Arclight Mobility runs ride dispatch across three continents. The Kubernetes Platform team provides the clusters, service mesh and deployment tooling every service depends on.\n\nResponsibilities\n- Set the technical roadmap for 60 Kubernetes clusters\n- Design for regional failover and run regular disaster recovery exercises\n- Operate Istio service mesh and Argo CD for GitOps delivery\n- Drive reliability reviews for the most critical services\nRequirements\n- 9+ years of experience in infrastructure, SRE or systems engineering\n- Expert knowledge of Kubernetes internals, networking and autoscaling\n- Experience writing controllers or operators in Go\n- Track record of leading major incident response\n- Strong written communication\nNice to have\n- Experience with Cilium\n- Experience with chaos engineering tools"
+ },
+ {
+  "id": "devops-sre-5",
+  "family": "devops",
+  "track": "sre",
+  "title": "Production Engineer, On-Call Reliability",
+  "company": "Hollowell Telehealth",
+  "text": "Hollowell Telehealth hosts video visits between patients and clinicians around the clock. Our production engineering team is responsible for availability, incident response and release safety.\n\nResponsibilities\n- Share a follow-the-sun on-call rotation and act as incident commander\n- Tune autoscaling and resource limits for workloads on Kubernetes\n- Add health checks, canary analysis and automated rollback to deployments\n- Track reliability metrics and report trends to leadership\nRequirements\n- 4+ years supporting production services\n- Experience with Kubernetes, Datadog and PagerDuty\n- Ability to debug across application, network and database layers\n- Experience with PostgreSQL operations, replication and failover\n- Calm, clear communication during incidents\nNice to have\n- Experience with WebRTC infrastructure\n- Knowledge of Terraform"
+ },
+ {
+  "id": "data-batch-1",
+  "family": "data",
+  "track": "batch",
+  "title": "Data Engineering Intern",
+  "company": "Larkfield Grocers",
+  "text": "Our analytics platform team loads sales and inventory data from 240 stores into the warehouse every night. We are looking for a summer intern to help keep those batch jobs healthy.\n\nResponsibilities\n- Write and test Airflow DAGs that load store sales files into the warehouse\n- Add dbt tests for row counts, nulls and duplicate keys\n- Investigate failed nightly runs and document the root cause\nRequirements\n- Currently studying computer science, statistics or a related subject\n- Solid SQL, including joins, window functions and aggregations\n- Basic Python scripting\n- Curiosity about how data moves from source systems to reports\nNice to have\n- Coursework or a project using Airflow, dbt or Spark\n- Familiarity with Git and code review"
+ },
+ {
+  "id": "data-batch-2",
+  "family": "data",
+  "track": "batch",
+  "title": "Data Engineer",
+  "company": "Brightwater Insurance",
+  "text": "The claims data team builds the batch pipelines that feed actuarial models and regulatory reports. You will own ETL jobs end to end, from ingestion to the curated warehouse layer.\n\nResponsibilities\n- Design and maintain Spark jobs that process policy and claims data each night\n- Orchestrate dependencies, retries and backfills in Airflow\n- Model curated tables in Snowflake for analysts and actuaries\n- Monitor data quality and fix pipeline failures before the business day starts\nRequirements\n- 3+ years building ETL or ELT data pipelines\n- Strong PySpark and SQL\n- Hands-on experience with Airflow or a similar scheduler\n- Experience with a cloud data warehouse such as Snowflake, Redshift or BigQuery\n- Comfortable with partitioning, incremental loads and slowly changing dimensions\nNice to have\n- Insurance or other regulated-industry background\n- Experience with Great Expectations or similar data quality tools"
+ },
+ {
+  "id": "data-batch-3",
+  "family": "data",
+  "track": "batch",
+  "title": "Senior Data Engineer",
+  "company": "Tallowmere Logistics",
+  "text": "We move four million parcels a day, each leaving a trail of scan events. As a senior engineer on the data platform you will set the direction for our lakehouse and the batch workloads that run on it.\n\nResponsibilities\n- Lead the design of large Spark workloads on Databricks and Delta Lake\n- Cut compute cost through better partitioning, file compaction and cluster sizing\n- Define standards for data pipeline testing, lineage and backfills\n- Mentor engineers and review their designs\nRequirements\n- 7+ years in data engineering, including a production lakehouse\n- Deep knowledge of Spark internals: shuffles, skew, joins and memory tuning\n- Advanced SQL and Python or Scala\n- Experience with Airflow, Dagster or comparable orchestration\n- Track record of leading cross-team data projects\nNice to have\n- Experience with Terraform for data infrastructure\n- Background in supply chain or transport data"
+ },
+ {
+  "id": "data-batch-4",
+  "family": "data",
+  "track": "batch",
+  "title": "Analytics Engineer",
+  "company": "Pennywhistle Health",
+  "text": "Pennywhistle runs 60 outpatient clinics. Our analytics engineers sit between the data engineers and the analysts and turn raw appointment, billing and staffing tables into models people can trust.\n\nResponsibilities\n- Build and document dbt models in BigQuery following dimensional modeling practices\n- Write tests and freshness checks so broken data never reaches a dashboard\n- Work with finance and operations analysts to define shared metrics\n- Refactor slow or duplicated SQL transformations\nRequirements\n- 2+ years as an analytics engineer, BI developer or data engineer\n- Expert SQL and day-to-day dbt experience\n- Understanding of star schemas, fact and dimension tables\n- Version control with Git and pull-request workflows\nNice to have\n- Experience with Looker or another semantic layer\n- Exposure to healthcare data and privacy rules\n- Python for small data tasks"
+ },
+ {
+  "id": "data-batch-5",
+  "family": "data",
+  "track": "batch",
+  "title": "ETL Developer",
+  "company": "Corvane Bank",
+  "text": "The finance data office is retiring a fifteen-year-old Informatica estate and rebuilding it on Spark. We need an ETL developer who can read old mappings, understand the general ledger feeds behind them and rewrite them cleanly.\n\nResponsibilities\n- Migrate Informatica workflows to PySpark jobs scheduled in Airflow\n- Reconcile ledger balances between the legacy warehouse and the new one\n- Tune long-running batch loads on Oracle and Hive tables\n- Write runbooks for month-end and year-end processing\nRequirements\n- 4+ years of ETL development in a data warehouse environment\n- Strong SQL and PL/SQL\n- Experience with Informatica, DataStage or SSIS\n- Working knowledge of Spark or Hadoop\n- Careful approach to reconciliation and audit trails\nNice to have\n- Banking or accounting data experience\n- Knowledge of Control-M or Autosys scheduling"
+ },
+ {
+  "id": "data-streaming-1",
+  "family": "data",
+  "track": "streaming",
+  "title": "Streaming Data Engineer",
+  "company": "Quillon Payments",
+  "text": "Quillon scores every card transaction for fraud in under 200 milliseconds. The streaming team owns the real-time data pipelines that deliver features to those models.\n\nResponsibilities\n- Develop Flink jobs that compute rolling aggregates over transaction streams\n- Operate Kafka topics, consumer groups and schemas for the payments domain\n- Reduce end-to-end latency and handle late or out-of-order events correctly\n- Take part in the on-call rotation for real-time pipelines\nRequirements\n- 3+ years building stream processing applications\n- Production experience with Apache Kafka and Flink or Spark Structured Streaming\n- Strong Java or Scala\n- Good grasp of windowing, watermarks, state and checkpointing\n- Experience debugging lag and backpressure\nNice to have\n- Knowledge of Avro and Schema Registry\n- Background in payments or fraud detection"
+ },
+ {
+  "id": "data-streaming-2",
+  "family": "data",
+  "track": "streaming",
+  "title": "Senior Engineer, Real-Time Data Platform",
+  "company": "Ostrava Mobility",
+  "text": "Every trip on our scooters and bikes produces a stream of location, battery and unlock events. We are hiring a senior engineer to run the Kafka platform that carries them, around 900,000 messages per second at peak.\n\nResponsibilities\n- Own capacity planning, upgrades and multi-region replication for our Kafka clusters\n- Build self-service tooling so product teams can create topics and connectors safely\n- Define SLOs for delivery latency and data loss, and build the dashboards that track them\n- Guide teams on partitioning, retention and consumer design\nRequirements\n- 6+ years of backend or data infrastructure experience\n- Deep operational knowledge of Kafka brokers, KRaft or ZooKeeper, and MirrorMaker\n- Experience with Kafka Connect and stream processing frameworks\n- Proficiency in Java, Kotlin or Go\n- Kubernetes experience in production\nNice to have\n- Experience with Apache Pulsar or Redpanda\n- Contributions to open source streaming projects"
+ },
+ {
+  "id": "data-streaming-3",
+  "family": "data",
+  "track": "streaming",
+  "title": "Junior Data Engineer, Streaming",
+  "company": "Finchley Media",
+  "text": "Our video apps emit play, pause and buffering events from millions of devices. Join the audience data team as a junior engineer and learn to build the real-time pipelines that turn those events into live viewing figures.\n\nResponsibilities\n- Write Kafka Streams applications in Java under the guidance of senior engineers\n- Add monitoring for consumer lag and dropped events\n- Maintain connectors that sink event streams into our analytics store\n- Write unit and integration tests for streaming topologies\nRequirements\n- Degree in computer science or equivalent practical experience\n- Good programming skills in Java (not JavaScript) or Scala\n- Understanding of message queues and publish-subscribe concepts\n- SQL basics\n- Willingness to learn distributed systems\nNice to have\n- A personal or university project using Kafka\n- Familiarity with Docker"
+ },
+ {
+  "id": "data-streaming-4",
+  "family": "data",
+  "track": "streaming",
+  "title": "Real-Time Pipeline Engineer",
+  "company": "Harrowgate Energy",
+  "text": "Harrowgate operates wind and solar farms across three countries. Our grid operations group needs an engineer to build the streaming data pipelines that carry turbine and inverter telemetry from site to control room within seconds.\n\nResponsibilities\n- Ingest sensor readings over MQTT into Kafka and process them with Flink SQL\n- Detect anomalies and missing signals in real time and raise alarms\n- Land streaming data in a time-series store for operators and forecasters\n- Harden pipelines against network outages at remote sites\nRequirements\n- 3+ years of data or backend engineering\n- Experience with Kafka and at least one stream processor such as Flink or Kafka Streams\n- Python and Java or Scala\n- Understanding of event time, late data and exactly-once delivery\nNice to have\n- Experience with IoT or industrial telemetry\n- Knowledge of TimescaleDB, InfluxDB or ClickHouse\n- Familiarity with OPC UA"
+ },
+ {
+  "id": "data-streaming-5",
+  "family": "data",
+  "track": "streaming",
+  "title": "Staff Engineer, Event Streaming",
+  "company": "Mapleton Ads",
+  "text": "Mapleton's ad exchange bills on events, so a duplicated or lost message is real money. We want a staff engineer to lead the architecture of our event streaming backbone and change data capture.\n\nResponsibilities\n- Set the technical direction for exactly-once processing across Kafka and Flink\n- Roll out Debezium-based change data capture from Postgres and MySQL\n- Govern schema evolution with a schema registry and compatibility rules\n- Lead incident reviews for streaming outages and drive the fixes\nRequirements\n- 9+ years of software engineering, with 4+ in large-scale streaming systems\n- Expert knowledge of Kafka semantics, transactions and idempotent producers\n- Experience running stateful Flink jobs with large RocksDB state\n- Strong Java or Scala and system design skills\n- Ability to influence several teams without direct authority\nNice to have\n- Ad tech or billing systems experience\n- Experience with Apache Iceberg for streaming ingestion"
+ },
+ {
+  "id": "ml-nlp-1",
+  "family": "ml",
+  "track": "nlp",
+  "title": "NLP Engineer",
+  "company": "Verbena Legal Tech",
+  "text": "Verbena helps law firms review contracts faster. Our NLP team builds the models that classify clauses and pull out parties, dates and obligations from long documents.\n\nResponsibilities\n- Train and evaluate transformer models for clause classification and named entity recognition\n- Build annotation guidelines with our legal reviewers and manage labeled datasets\n- Ship models behind a Python inference service and monitor their accuracy\n- Analyze errors and propose the next round of improvements\nRequirements\n- 3+ years of applied natural language processing experience\n- Strong Python and PyTorch\n- Experience fine-tuning BERT-style models with Hugging Face Transformers\n- Solid understanding of tokenization, sequence labeling and evaluation metrics\n- Ability to explain model behavior to non-technical colleagues\nNice to have\n- Experience with long-document models or OCR output\n- Interest in legal text"
+ },
+ {
+  "id": "ml-nlp-2",
+  "family": "ml",
+  "track": "nlp",
+  "title": "Machine Learning Engineer, Search and Retrieval",
+  "company": "Dovecote Commerce",
+  "text": "Shoppers type messy queries and expect the right product first. The search relevance team is hiring an engineer to improve semantic retrieval across a catalog of 30 million items.\n\nResponsibilities\n- Train text embedding models with contrastive learning on query and click data\n- Run approximate nearest neighbor indexes and tune recall against latency\n- Build cross-encoder rerankers and measure them with offline metrics and A/B tests\n- Keep embedding refresh jobs and index builds reliable\nRequirements\n- 4+ years in machine learning engineering, with a focus on search or NLP\n- Experience with dense retrieval, vector databases or libraries such as FAISS\n- Proficiency in Python and PyTorch\n- Knowledge of ranking metrics such as NDCG and MRR\n- Experience serving models in production\nNice to have\n- Experience with multilingual text\n- Familiarity with Elasticsearch or OpenSearch"
+ },
+ {
+  "id": "ml-nlp-3",
+  "family": "ml",
+  "track": "nlp",
+  "title": "Senior Applied Scientist, LLM",
+  "company": "Halcyon Support",
+  "text": "Halcyon builds an assistant that drafts replies for customer support agents. We are looking for a senior scientist to lead quality work on our large language model stack.\n\nResponsibilities\n- Design retrieval-augmented generation that grounds answers in each customer's help articles\n- Fine-tune and distill open-weight LLMs for cost and latency\n- Create evaluation suites for factuality, tone and refusal behavior\n- Set research priorities and mentor a team of four\nRequirements\n- PhD or 6+ years of industry experience in NLP or machine learning\n- Hands-on experience with LLM fine-tuning, including LoRA or other parameter-efficient methods\n- Deep understanding of transformer architectures and attention\n- Experience building prompt and retrieval evaluation at scale\n- Strong written communication\nNice to have\n- Publications at ACL, EMNLP or NeurIPS\n- Experience with quantization and GPU inference optimization"
+ },
+ {
+  "id": "ml-nlp-4",
+  "family": "ml",
+  "track": "nlp",
+  "title": "Machine Learning Research Intern, NLP",
+  "company": "Ironbridge Labs",
+  "text": "Ironbridge Labs is a small research group studying efficient language models. Interns work on one focused question for twelve weeks alongside a full-time researcher.\n\nResponsibilities\n- Implement and run experiments on small transformer language models in PyTorch\n- Compare tokenization and positional encoding choices on text benchmarks\n- Keep clear experiment logs and present results to the group\nRequirements\n- Enrolled in a bachelor's, master's or PhD program in computer science or a related field\n- Coursework in machine learning and natural language processing\n- Comfortable in Python and with at least one deep learning framework\n- Linear algebra and probability fundamentals\nNice to have\n- Previous experience training a language model from scratch\n- Familiarity with GPU clusters and Slurm\n- A course project or paper in NLP"
+ },
+ {
+  "id": "ml-nlp-5",
+  "family": "ml",
+  "track": "nlp",
+  "title": "Conversational AI Engineer",
+  "company": "Tamarind Telehealth",
+  "text": "Tamarind's virtual front desk answers patient messages and routes them to the right clinician. Our team builds the language understanding behind it, from intent detection to summarizing the notes nurses and doctors write.\n\nResponsibilities\n- Develop intent classification and entity extraction models for patient messages\n- Build summarization of clinical notes using LLMs with strict grounding checks\n- Create test sets with clinical staff and track regressions on every release\n- Work with backend engineers to integrate models into the chat product\nRequirements\n- 3+ years building NLP or dialogue systems\n- Experience with transformer models and prompt engineering\n- Python, PyTorch and REST service development\n- Careful approach to privacy and de-identification of text\nNice to have\n- Experience with medical vocabularies such as SNOMED or ICD-10\n- Knowledge of speech-to-text systems"
+ },
+ {
+  "id": "ml-vision-1",
+  "family": "ml",
+  "track": "vision",
+  "title": "Computer Vision Engineer",
+  "company": "Scarcroft Robotics",
+  "text": "Scarcroft makes safety systems for busy warehouses. Our cameras watch aisles and loading docks and warn operators when a person steps into the path of a forklift.\n\nResponsibilities\n- Train object detection and tracking models for people, forklifts and pallets\n- Curate image datasets and manage labeling for new sites and lighting conditions\n- Optimize models to run in real time on edge GPUs\n- Evaluate false alarms from field video and close the gaps\nRequirements\n- 3+ years of computer vision experience in industry\n- Strong PyTorch and Python\n- Experience with detection architectures such as YOLO, Faster R-CNN or DETR\n- Familiarity with OpenCV and video processing\n- Understanding of precision, recall and mAP\nNice to have\n- Experience with TensorRT or ONNX Runtime\n- Multi-object tracking experience"
+ },
+ {
+  "id": "ml-vision-2",
+  "family": "ml",
+  "track": "vision",
+  "title": "Senior Computer Vision Engineer, Medical Imaging",
+  "company": "Lumenhart Diagnostics",
+  "text": "Lumenhart develops software that helps radiologists find lung nodules on CT scans. You will lead model development for our next segmentation product through clinical validation.\n\nResponsibilities\n- Design 3D segmentation and detection networks for volumetric CT images\n- Plan reader studies with clinical partners and analyze the results\n- Establish reproducible training and evaluation for regulatory submissions\n- Guide junior engineers on experiment design\nRequirements\n- 6+ years in computer vision or medical image analysis\n- Deep experience with convolutional networks and U-Net style architectures\n- PyTorch, plus tools such as MONAI or SimpleITK\n- Knowledge of DICOM and imaging physics basics\n- Experience with data imbalance and annotation noise\nNice to have\n- Experience shipping a regulated medical device\n- Publications at MICCAI or CVPR"
+ },
+ {
+  "id": "ml-vision-3",
+  "family": "ml",
+  "track": "vision",
+  "title": "Machine Learning Engineer, Vision",
+  "company": "Peregrine Agritech",
+  "text": "Peregrine flies drones over orchards and vineyards to count fruit and spot disease early. We need an engineer to own image models from data collection to deployment on the aircraft.\n\nResponsibilities\n- Build instance segmentation models that count fruit in aerial images\n- Stitch and georeference drone imagery for field-level maps\n- Compress models with pruning and quantization for an onboard Jetson\n- Collect hard examples from growers and retrain regularly\nRequirements\n- 2+ years of experience training image models\n- Python, PyTorch and OpenCV\n- Experience with augmentation, transfer learning and class imbalance\n- Comfortable with Linux and Docker\nNice to have\n- Experience with multispectral or thermal cameras\n- Knowledge of photogrammetry\n- C++ for inference code"
+ },
+ {
+  "id": "ml-vision-4",
+  "family": "ml",
+  "track": "vision",
+  "title": "Computer Vision Intern",
+  "company": "Oddfellow Retail Analytics",
+  "text": "Oddfellow analyzes photos of supermarket shelves to tell brands when their products are missing or misplaced. Interns join the vision team for a summer and ship a real improvement.\n\nResponsibilities\n- Train and compare image classification models for product recognition\n- Write data loaders and augmentation code in PyTorch\n- Label a small evaluation set and report accuracy by product category\nRequirements\n- Pursuing a degree in computer science, electrical engineering or similar\n- Completed a course in computer vision or deep learning\n- Good Python skills\n- Basic understanding of convolutional neural networks\nNice to have\n- Experience with vision transformers or CLIP\n- A project involving image data, for example on Kaggle\n- Familiarity with Git"
+ },
+ {
+  "id": "ml-vision-5",
+  "family": "ml",
+  "track": "vision",
+  "title": "Perception Engineer",
+  "company": "Wexcombe Autonomy",
+  "text": "Wexcombe builds self-driving software for mining haul vehicles. The perception team turns raw camera and lidar data into a reliable picture of the world around a 200-tonne machine.\n\nResponsibilities\n- Develop camera-based detection, depth estimation and semantic segmentation models\n- Fuse multi-camera views with lidar for 3D object tracking\n- Write production C++ that runs models within a fixed latency budget\n- Mine failure cases from fleet logs and build targeted test sets\nRequirements\n- 4+ years in perception for robotics or autonomous vehicles\n- Strong C++ and Python\n- Experience with deep learning for images and point clouds\n- Solid grounding in camera calibration, projective geometry and Kalman filtering\nNice to have\n- Experience with ROS 2\n- Work in dusty, low-light or off-road environments\n- CUDA programming"
+ },
+ {
+  "id": "security-appsec-1",
+  "family": "security",
+  "track": "appsec",
+  "title": "Application Security Engineer",
+  "company": "Marlowe Fintech",
+  "text": "Marlowe's product security team works inside engineering. You will partner with developers building our lending platform to find and fix vulnerabilities before release.\n\nResponsibilities\n- Perform security code review on Python and TypeScript services\n- Run threat modeling sessions for new features and track the resulting mitigations\n- Tune SAST, dependency and secret scanning in the build\n- Help developers fix issues such as injection, broken access control and SSRF\nRequirements\n- 3+ years in application security or security-focused development\n- Strong knowledge of the OWASP Top 10 and common web vulnerability classes\n- Ability to read and write code in at least one backend language\n- Experience with tools such as Semgrep, CodeQL or Snyk\n- Understanding of OAuth 2.0, session handling and cryptography basics\nNice to have\n- Experience in financial services\n- Bug bounty or CTF participation"
+ },
+ {
+  "id": "security-appsec-2",
+  "family": "security",
+  "track": "appsec",
+  "title": "Penetration Tester",
+  "company": "Greyfriar Consulting",
+  "text": "Greyfriar is a boutique IT security consultancy. Our testers spend their weeks breaking into client web applications, APIs and cloud environments, then explaining clearly how they did it.\n\nResponsibilities\n- Conduct manual penetration tests of web applications and REST and GraphQL APIs\n- Chain findings into realistic attack paths and demonstrate impact\n- Write clear reports with reproduction steps and remediation advice\n- Present results to client developers and retest fixes\nRequirements\n- 2+ years of hands-on penetration testing\n- Expert use of Burp Suite and comfort scripting in Python\n- Thorough understanding of authentication, authorization and injection flaws\n- Good written English for client reports\n- OSCP or equivalent practical certification\nNice to have\n- Experience testing AWS or Azure configurations\n- Mobile application testing experience\n- Published CVEs or research"
+ },
+ {
+  "id": "security-appsec-3",
+  "family": "security",
+  "track": "appsec",
+  "title": "Senior Product Security Engineer",
+  "company": "Tidewater Cloud",
+  "text": "Tidewater runs a multi-tenant object storage service written mostly in Go. We are looking for a senior engineer to lead secure design for the control plane and own our vulnerability response.\n\nResponsibilities\n- Review designs for tenant isolation, authentication and key management\n- Audit Go and Rust code for memory safety, race conditions and logic flaws\n- Run the bug bounty program and coordinate fixes and disclosure\n- Build fuzzing harnesses and secure-by-default libraries for developers\nRequirements\n- 7+ years in product or application security\n- Deep code review skills in Go, Rust, C or C++\n- Experience threat modeling distributed systems\n- Knowledge of TLS, envelope encryption and identity protocols\n- History of leading security work across multiple engineering teams\nNice to have\n- Experience with Kubernetes and container escape techniques\n- Conference talks or published security research"
+ },
+ {
+  "id": "security-appsec-4",
+  "family": "security",
+  "track": "appsec",
+  "title": "Application Security Intern",
+  "company": "Juniper Lane Software",
+  "text": "Juniper Lane builds scheduling software for dental practices. Our two-person security team wants an intern who likes reading code and figuring out how it can be misused.\n\nResponsibilities\n- Triage findings from static analysis and dependency scanners on Java and JavaScript code\n- Reproduce reported vulnerabilities in a test environment and confirm fixes\n- Write short secure coding guides for developers\nRequirements\n- Studying computer science, cybersecurity or a related field\n- Programming experience in Java, JavaScript or Python\n- Understanding of how web applications work: HTTP, cookies, sessions\n- Awareness of common flaws such as SQL injection and cross-site scripting\nNice to have\n- Capture-the-flag experience\n- Familiarity with Burp Suite or OWASP ZAP\n- A security course or home lab"
+ },
+ {
+  "id": "security-appsec-5",
+  "family": "security",
+  "track": "appsec",
+  "title": "Mobile Application Security Engineer",
+  "company": "Bexhill Health Apps",
+  "text": "Bexhill publishes iOS and Android apps used by two million patients to manage prescriptions. We are adding a security engineer dedicated to the mobile clients and the APIs behind them.\n\nResponsibilities\n- Assess Swift and Kotlin apps for insecure storage, weak transport security and exposed secrets\n- Reverse engineer release builds with Frida and jadx to verify hardening\n- Review API authorization for each mobile release\n- Add mobile security checks to the developers' release process\nRequirements\n- 3+ years in application security with a mobile focus\n- Familiarity with the OWASP MASVS and mobile testing guide\n- Ability to read Swift, Kotlin or Java\n- Experience with certificate pinning, keychain and keystore usage\n- Clear communication with product teams\nNice to have\n- Healthcare privacy knowledge\n- Experience with jailbreak and root detection"
+ },
+ {
+  "id": "security-soc-1",
+  "family": "security",
+  "track": "soc",
+  "title": "SOC Analyst, Tier 1",
+  "company": "Northgate Managed Defense",
+  "text": "Northgate monitors the networks of 150 small and mid-sized businesses around the clock. Tier 1 analysts are the first eyes on every alert in our security operations center.\n\nResponsibilities\n- Monitor the SIEM queue and triage alerts as true or false positives\n- Investigate suspicious logins, malware detections and phishing reports\n- Escalate confirmed incidents to Tier 2 with clear notes and evidence\n- Work rotating shifts, including some nights and weekends\nRequirements\n- 1+ year in IT security, help desk or network administration\n- Understanding of TCP/IP, DNS, Windows event logs and common attack techniques\n- Exposure to a SIEM such as Splunk, QRadar or Microsoft Sentinel\n- Clear written communication for tickets and handovers\nNice to have\n- Security+ or CySA+ certification\n- Experience with an EDR tool\n- Home lab or blue team CTF experience"
+ },
+ {
+  "id": "security-soc-2",
+  "family": "security",
+  "track": "soc",
+  "title": "Incident Response Analyst",
+  "company": "Calloway Hospital Group",
+  "text": "Calloway operates nine hospitals, and a ransomware outbreak here means diverted ambulances. Our incident response team contains threats quickly and keeps clinical systems running.\n\nResponsibilities\n- Lead investigations of security incidents from detection through containment and recovery\n- Collect and analyze disk, memory and log evidence from affected hosts\n- Build timelines of attacker activity and write post-incident reports\n- Run tabletop exercises with IT and clinical leadership\nRequirements\n- 4+ years in incident response, digital forensics or a SOC\n- Experience with EDR platforms and forensic tools such as Velociraptor or Volatility\n- Strong knowledge of Windows and Active Directory attack paths\n- Ability to stay calm and communicate clearly during an outage\nNice to have\n- GCIH, GCFA or similar certification\n- Experience with medical device networks\n- Scripting in PowerShell or Python"
+ },
+ {
+  "id": "security-soc-3",
+  "family": "security",
+  "track": "soc",
+  "title": "Senior Detection Engineer",
+  "company": "Emberline Bank",
+  "text": "Emberline's cyber defense center is rebuilding its detection library. We want a senior engineer who treats detections as code: versioned, tested and mapped to real adversary behavior.\n\nResponsibilities\n- Write and tune detection rules in Splunk SPL and Sigma, mapped to MITRE ATT&CK\n- Onboard new log sources and normalize them for correlation\n- Measure alert quality and retire noisy rules\n- Work with red team operators to validate coverage after each exercise\nRequirements\n- 6+ years in security operations, threat detection or incident response\n- Expert-level query skills in a major SIEM\n- Detailed knowledge of endpoint, identity and cloud telemetry\n- Python for automation and testing of detections\n- Experience mentoring analysts\nNice to have\n- Experience with detection-as-code in Git and CI\n- Financial sector threat intelligence background"
+ },
+ {
+  "id": "security-soc-4",
+  "family": "security",
+  "track": "soc",
+  "title": "Security Operations Analyst II",
+  "company": "Wrenfield Utilities",
+  "text": "Wrenfield supplies water and electricity to 600,000 homes. Our security operations team defends both the corporate network and the control systems behind the service.\n\nResponsibilities\n- Handle escalated alerts from EDR, email security and network sensors\n- Analyze phishing emails and malicious attachments in a sandbox\n- Build and maintain SOAR playbooks that automate enrichment and containment\n- Improve runbooks after each incident\nRequirements\n- 3+ years as a SOC analyst or in a similar IT security role\n- Hands-on experience with CrowdStrike, Defender for Endpoint or SentinelOne\n- Comfortable reading packet captures and proxy, firewall and DNS logs\n- Familiarity with the incident response lifecycle\n- Basic scripting in Python or PowerShell\nNice to have\n- Exposure to industrial control system or OT security\n- GCIA or GCIH certification"
+ },
+ {
+  "id": "security-soc-5",
+  "family": "security",
+  "track": "soc",
+  "title": "Threat Hunter",
+  "company": "Ashgrove Retail",
+  "text": "Ashgrove runs 900 stores and a large online shop. The threat hunting team looks for intruders that our automated alerts have missed, across endpoints, point-of-sale systems and cloud accounts.\n\nResponsibilities\n- Form hypotheses from threat intelligence and hunt for matching activity in Microsoft Sentinel\n- Write KQL queries over endpoint, identity and cloud audit logs\n- Turn successful hunts into permanent detections for the SOC\n- Brief incident responders when a hunt finds a live compromise\nRequirements\n- 4+ years in a SOC, incident response or threat intelligence role\n- Strong KQL or SPL and data analysis skills\n- Knowledge of attacker tradecraft: lateral movement, persistence, credential theft\n- Experience analyzing Windows, Linux and Azure or AWS logs\nNice to have\n- Malware analysis or reverse engineering skills\n- Experience with payment card environments"
+ },
+ {
+  "id": "embedded-firmware-1",
+  "family": "embedded",
+  "track": "firmware",
+  "title": "Embedded Firmware Engineer",
+  "company": "Kestrel Climate Controls",
+  "text": "Kestrel designs battery-powered thermostats and radiator valves. The firmware team writes the C code that runs for five years on two AA cells.\n\nResponsibilities\n- Develop firmware in C for STM32 microcontrollers running FreeRTOS\n- Write peripheral code for I2C sensors, SPI flash and a segment LCD\n- Profile and reduce sleep current with a power analyzer\n- Bring up new boards with the hardware engineers using a scope and logic analyzer\nRequirements\n- 3+ years of embedded C development on ARM Cortex-M\n- Experience with an RTOS: tasks, queues, mutexes and interrupt handling\n- Ability to read schematics and datasheets\n- Experience debugging with JTAG or SWD\n- Understanding of low-power design techniques\nNice to have\n- Experience with Zigbee, Thread or sub-GHz radio\n- Unit testing of firmware with Unity or CppUTest"
+ },
+ {
+  "id": "embedded-firmware-2",
+  "family": "embedded",
+  "track": "firmware",
+  "title": "Junior Firmware Engineer",
+  "company": "Dunmore Wearables",
+  "text": "Dunmore makes a heart-rate strap for runners. We are a team of six and are hiring a junior engineer to grow into owning the Bluetooth side of our firmware.\n\nResponsibilities\n- Implement Bluetooth Low Energy services on the nRF52 using Zephyr RTOS\n- Write and test C modules for the accelerometer and optical sensor\n- Automate hardware-in-the-loop tests on the bench\n- Fix bugs reported from field units\nRequirements\n- Bachelor's degree in electrical or computer engineering, or similar\n- Good C programming skills, including pointers and bit manipulation\n- Some microcontroller experience from coursework, internships or hobby projects\n- Basic knowledge of UART, SPI and I2C\nNice to have\n- Experience with BLE or Zephyr\n- Comfortable with a soldering iron and oscilloscope\n- Python for test scripts"
+ },
+ {
+  "id": "embedded-firmware-3",
+  "family": "embedded",
+  "track": "firmware",
+  "title": "Senior Firmware Engineer, Motor Control",
+  "company": "Halvorsen Motion",
+  "text": "Halvorsen builds servo controllers for packaging machines. You will lead firmware for our next controller family, where a control loop that runs 50 microseconds late is a defect.\n\nResponsibilities\n- Architect bare-metal firmware for field-oriented control on dual-core microcontrollers\n- Implement hard real-time current and position loops in interrupt context\n- Develop the CAN and EtherCAT communication stacks\n- Define coding standards and review the team's work against MISRA C\nRequirements\n- 8+ years of embedded firmware development in C\n- Experience with motor control, power electronics or similar real-time control\n- Deep understanding of timers, ADCs, PWM and DMA\n- Fixed-point math and control theory fundamentals\n- Experience leading a firmware project to production\nNice to have\n- Functional safety experience (IEC 61508)\n- Experience with TI C2000 or Infineon AURIX parts"
+ },
+ {
+  "id": "embedded-firmware-4",
+  "family": "embedded",
+  "track": "firmware",
+  "title": "Firmware Engineer, Medical Devices",
+  "company": "Sorrel Infusion Systems",
+  "text": "Sorrel makes the bedside infusion pumps that nurses program dozens of times a shift. Our firmware has to be right, and it has to prove it is right.\n\nResponsibilities\n- Design and implement safety-critical firmware in C on Cortex-M microcontrollers\n- Maintain the secure bootloader and over-the-air update mechanism\n- Write requirements-traced unit and integration tests\n- Take part in hazard analysis and code reviews under IEC 62304\nRequirements\n- 4+ years of embedded C on resource-constrained microcontrollers\n- Experience with an RTOS and with watchdog and fault-handling design\n- Familiarity with static analysis and MISRA C\n- Disciplined approach to documentation and version control\n- Experience in a regulated industry such as medical, automotive or aerospace\nNice to have\n- Knowledge of stepper motor and pressure sensor interfaces\n- Experience with cryptographic firmware signing"
+ },
+ {
+  "id": "embedded-firmware-5",
+  "family": "embedded",
+  "track": "firmware",
+  "title": "Firmware Engineering Intern",
+  "company": "Pikestaff Sensors",
+  "text": "Pikestaff builds soil moisture probes that farmers leave in the ground for years. Our interns write real firmware that ships, with a mentor reviewing every change.\n\nResponsibilities\n- Write C code for a new I2C temperature sensor and add it to the measurement task\n- Extend our host-side unit tests and run them in continuous integration\n- Measure current draw in each power state and record the results\nRequirements\n- Studying electrical engineering, computer engineering or computer science\n- Completed a course in embedded systems or computer architecture\n- Comfortable writing C\n- Has programmed a microcontroller board such as an STM32 Nucleo, ESP32 or Arduino\nNice to have\n- Experience with FreeRTOS\n- Familiarity with LoRaWAN\n- Able to use a multimeter and logic analyzer"
+ },
+ {
+  "id": "embedded-drivers-1",
+  "family": "embedded",
+  "track": "drivers",
+  "title": "Linux Kernel Driver Engineer",
+  "company": "Brindle Semiconductors",
+  "text": "Brindle designs application processors for industrial gateways. Our software group writes the Linux device drivers that let customers use every peripheral on the chip from day one.\n\nResponsibilities\n- Develop and maintain kernel drivers for I2C, SPI, UART, GPIO and clock controllers on our SoCs\n- Write device tree bindings and bring up drivers on new silicon\n- Upstream drivers to the mainline Linux kernel and respond to maintainer review\n- Debug driver issues reported by customers on their boards\nRequirements\n- 4+ years of Linux kernel or device driver development in C\n- Good understanding of the driver model, interrupts, DMA and locking\n- Experience with ARM or RISC-V platforms and device tree\n- Ability to read hardware specifications and register maps\n- Experience with Git and mailing-list patch workflows\nNice to have\n- Patches accepted in the mainline kernel\n- Experience with U-Boot or Yocto"
+ },
+ {
+  "id": "embedded-drivers-2",
+  "family": "embedded",
+  "track": "drivers",
+  "title": "Senior Device Driver Engineer, Graphics",
+  "company": "Varrow Graphics",
+  "text": "Varrow builds low-power GPUs for laptops and handhelds. The Linux driver team owns the kernel side of our graphics stack and works closely with the hardware architects.\n\nResponsibilities\n- Design and implement DRM/KMS display drivers and the GPU memory management driver\n- Tune driver power management: runtime suspend, clock scaling and thermal limits\n- Investigate hangs and corruption using ftrace, kernel dumps and hardware traces\n- Lead upstream submission of the driver and mentor newer driver developers\nRequirements\n- 8+ years of systems programming in C, most of it on kernel device drivers\n- Deep knowledge of Linux memory management, scheduling and concurrency primitives\n- Experience with graphics, video or other high-throughput drivers\n- Proven ability to debug hardware and driver interactions\n- Clear technical writing for design documents and patch descriptions\nNice to have\n- Experience with Mesa or Vulkan user-space drivers\n- Windows driver experience"
+ },
+ {
+  "id": "embedded-drivers-3",
+  "family": "embedded",
+  "track": "drivers",
+  "title": "Linux Device Driver Developer, Networking",
+  "company": "Coldharbour Networks",
+  "text": "Coldharbour sells 25 and 100 gigabit network adapters to data centers. We need a developer for the Linux Ethernet driver that ships with every card.\n\nResponsibilities\n- Add features to our netdev driver: new offloads, XDP support and ethtool statistics\n- Optimize driver receive and transmit paths for throughput and latency\n- Port the driver to new kernel versions and distribution kernels\n- Reproduce and fix driver bugs found by customers and by our test lab\nRequirements\n- 3+ years of kernel-space C programming\n- Experience writing or maintaining Linux network device drivers\n- Understanding of NAPI, interrupts, ring buffers and PCIe\n- Knowledge of TCP/IP and Ethernet fundamentals\n- Familiarity with kernel debugging tools such as kgdb, perf and crash\nNice to have\n- Experience with DPDK or eBPF\n- Knowledge of SR-IOV and virtualization\n- RDMA driver experience"
+ },
+ {
+  "id": "embedded-drivers-4",
+  "family": "embedded",
+  "track": "drivers",
+  "title": "Junior Kernel Engineer, Camera Drivers",
+  "company": "Thistledown Imaging",
+  "text": "Thistledown makes camera modules for robots and drones. As a junior engineer you will learn to write the Linux drivers that connect our image sensors to customer boards.\n\nResponsibilities\n- Write and test V4L2 sensor drivers for new camera modules\n- Create device tree overlays for common single-board computers\n- Debug I2C and MIPI CSI-2 link problems with senior driver engineers\n- Keep our out-of-tree drivers building against new kernel releases\nRequirements\n- Degree in computer or electrical engineering, or equivalent experience\n- Strong C programming skills\n- Understanding of operating system concepts: processes, interrupts, memory\n- Has built and booted a Linux kernel, or written a simple kernel module\nNice to have\n- A hobby or course project involving a device driver\n- Experience with Raspberry Pi or Jetson boards\n- Basic knowledge of image sensors"
+ },
+ {
+  "id": "embedded-drivers-5",
+  "family": "embedded",
+  "track": "drivers",
+  "title": "Storage Driver Engineer",
+  "company": "Eastmoor Storage",
+  "text": "Eastmoor builds NVMe solid-state drives and RAID controllers for servers. Our host software team develops the Linux kernel drivers that customers load to get the most out of that hardware.\n\nResponsibilities\n- Develop block layer and NVMe driver features for our controllers\n- Write driver error handling for timeouts, resets and hot removal\n- Measure driver performance with fio and remove bottlenecks in the I/O path\n- Qualify drivers against enterprise Linux distributions\nRequirements\n- 5+ years of C development, including Linux kernel drivers\n- Knowledge of the block layer, blk-mq and SCSI or NVMe protocols\n- Experience with PCIe devices, MSI-X interrupts and DMA mapping\n- Careful approach to locking and error paths\n- Experience analyzing kernel crash dumps\nNice to have\n- Experience with SPDK or io_uring\n- Firmware and driver co-debugging experience"
+ },
+ {
+  "id": "warehouse-forklift-1",
+  "family": "warehouse",
+  "track": "forklift",
+  "title": "Forklift Operator, 2nd Shift",
+  "company": "Harlow Ridge Distribution",
+  "text": "Our beverage distribution center moves about 400 pallets a night and needs a steady sit-down forklift operator for the 2 pm to 10:30 pm shift. This is a temp-to-hire assignment on the outbound dock.\n\nResponsibilities\n- Load and unload trailers with a sit-down counterbalance forklift\n- Stage full pallets by route so trucks leave on schedule\n- Scan pallet labels with an RF scanner and confirm moves in the WMS\n- Complete the pre-shift lift inspection checklist and report damage\nRequirements\n- Current forklift certification and 1 year of recent operating time\n- Comfortable working on a busy dock around pedestrians and trucks\n- Able to lift 50 lbs by hand when a pallet needs restacking\n- Reliable attendance, including some Saturday overtime\n- Pass a drug screen and background check\nNice to have\n- Experience double-stacking beverage or other heavy liquid loads\n- Clamp attachment experience"
+ },
+ {
+  "id": "warehouse-forklift-2",
+  "family": "warehouse",
+  "track": "forklift",
+  "title": "Reach Truck Operator",
+  "company": "Castellan Cold Storage",
+  "text": "Castellan stores frozen food for regional grocers in a minus-ten-degree freezer with racking seven levels high. We are adding reach truck operators to the putaway crew; freezer gear is supplied.\n\nResponsibilities\n- Put away and pull pallets in narrow aisles with a stand-up reach truck\n- Rotate stock first-in, first-out and check date codes\n- Record every move on a truck-mounted terminal\n- Swap and water batteries at the end of each shift\nRequirements\n- Two years on a reach truck or other narrow-aisle equipment\n- Experience placing loads above 25 feet\n- Willing to work a full shift in freezer temperatures\n- Basic math for counting cases and checking pallet quantities\n- Able to work 5 am to 1:30 pm, Monday through Friday\nNice to have\n- Order picker (cherry picker) license\n- Previous food-grade or cold-chain warehouse work"
+ },
+ {
+  "id": "warehouse-forklift-3",
+  "family": "warehouse",
+  "track": "forklift",
+  "title": "Shipping and Receiving Clerk (Forklift)",
+  "company": "Brindle Building Supply",
+  "text": "Brindle is a family-run lumber and building materials yard. The shipping and receiving clerk runs the back gate: checking in vendor trucks, unloading them and getting contractor orders out the door.\n\nResponsibilities\n- Unload flatbeds of lumber, drywall and roofing with an 8,000 lb yard forklift\n- Check deliveries against the purchase order and note shortages or damage\n- Pull and load customer orders, then get the bill of lading signed\n- Keep the receiving area and racks tidy and safe\nRequirements\n- Forklift certification, or prior certification we can renew on site\n- Six months in shipping, receiving or yard work\n- Comfortable outdoors in all weather\n- Able to lift 75 lbs and read a tape measure\n- Valid ID and a clean safety record\nNice to have\n- Experience with long loads or a side-loader\n- Knowledge of lumber grades and dimensions"
+ },
+ {
+  "id": "warehouse-forklift-4",
+  "family": "warehouse",
+  "track": "forklift",
+  "title": "Lead Forklift Operator",
+  "company": "Ostrander Auto Components",
+  "text": "Ostrander supplies stamped parts to two assembly plants on a just-in-time schedule. The lead forklift operator runs the material handling crew on first shift and keeps the production lines fed.\n\nResponsibilities\n- Assign six lift drivers to docks and line-side routes each morning\n- Operate sit-down, stand-up and tugger equipment as the day requires\n- Train and re-certify operators and correct unsafe driving on the spot\n- Resolve late or mis-shipped loads with shipping and receiving supervisors\nRequirements\n- Five years of forklift operation, at least one in a lead or trainer role\n- Experience in a manufacturing or automotive plant\n- Confident with SAP or a similar system for goods receipts and transfers\n- Strong safety record and knowledge of OSHA lift truck rules\n- Clear communicator on a radio and in shift handoffs\nNice to have\n- Train-the-trainer forklift credential\n- Experience with kanban or line-side replenishment"
+ },
+ {
+  "id": "warehouse-forklift-5",
+  "family": "warehouse",
+  "track": "forklift",
+  "title": "Forklift Operator Trainee",
+  "company": "Pemberly Paper Products",
+  "text": "No lift experience? Pemberly will train and certify you. Trainees start as general warehouse labor in our paper goods warehouse and move onto the forklift within the first 60 days.\n\nResponsibilities\n- Wrap, label and stage pallets for shipping\n- Learn to operate a sit-down forklift and electric pallet jack under a trainer\n- Help receiving unload trailers and sort incoming freight\n- Sweep aisles and keep dock doors clear\nRequirements\n- Six months of any warehouse, dock or labor job\n- Willingness to complete classroom and hands-on forklift certification\n- Able to stand for a 10-hour shift and lift 40 lbs repeatedly\n- Dependable transportation to a site with no bus service\nNice to have\n- Pallet jack or walkie-rider experience\n- High school diploma or GED"
+ },
+ {
+  "id": "warehouse-picker-1",
+  "family": "warehouse",
+  "track": "picker",
+  "title": "Order Picker",
+  "company": "Tallow & Finch Fulfillment",
+  "text": "Tallow & Finch ships online orders for about thirty small home-goods brands. Order pickers walk the shelving zones with a cart and handheld and are the first step in getting each order out the same day.\n\nResponsibilities\n- Pick items to totes by following the route on an RF scanner\n- Check item, size and quantity before confirming each pick\n- Hand finished carts to the packing stations and restock empty bins\n- Flag damaged or missing stock to the inventory team\nRequirements\n- Able to walk 8 to 10 miles a shift and lift up to 35 lbs\n- Comfortable using a handheld scanner or smartphone\n- Accuracy with item numbers and counts\n- Available for the 7 am to 3:30 pm shift with overtime in peak season\nNice to have\n- Earlier pick, pack or stockroom experience\n- Experience meeting an hourly pick rate"
+ },
+ {
+  "id": "warehouse-picker-2",
+  "family": "warehouse",
+  "track": "picker",
+  "title": "Packer, Day Shift",
+  "company": "Greenlow Cosmetics",
+  "text": "Greenlow makes skin care products and packs every retail and subscription order in house. We need careful packers for the day shift on our kitting and packing line.\n\nResponsibilities\n- Pack orders into the right box with inserts, samples and padding\n- Assemble gift sets and subscription kits from a build sheet\n- Print and apply shipping labels and sort parcels by carrier\n- Inspect product for leaks, dents and wrong shades before sealing\nRequirements\n- Six months of packing, kitting or light assembly work\n- Good eye for detail and neat hand work\n- Able to stand at a station for 8 hours and lift 25 lbs\n- Follows hygiene rules: hair net, gloves, no jewelry on the line\n- Basic reading and counting for build sheets\nNice to have\n- Experience in cosmetics, food or other clean-room style packing\n- Familiarity with shipping stations and scales"
+ },
+ {
+  "id": "warehouse-picker-3",
+  "family": "warehouse",
+  "track": "picker",
+  "title": "Inventory Control Clerk",
+  "company": "Marrow Medical Supply",
+  "text": "Marrow distributes gloves, dressings and other disposables to clinics. The inventory control clerk keeps what is on the shelf matching what is in the system, so pickers never walk to an empty slot.\n\nResponsibilities\n- Run daily cycle counts and research any variances\n- Correct bin locations, lot numbers and quantities in the WMS\n- Check expiry dates and pull short-dated product\n- Help pick and pack rush orders when volume spikes\nRequirements\n- One to two years in a warehouse, with some counting or stock control duties\n- Comfortable with RF scanners and spreadsheets\n- Careful with lot and expiration tracking\n- Able to climb rolling ladders and lift 40 lbs\n- Trustworthy with high-value stock\nNice to have\n- Experience with medical or pharmaceutical products\n- Order picker or pallet jack experience"
+ },
+ {
+  "id": "warehouse-picker-4",
+  "family": "warehouse",
+  "track": "picker",
+  "title": "Seasonal Warehouse Associate (Pick/Pack)",
+  "company": "Oakhaven Toys",
+  "text": "Oakhaven Toys triples its shipping volume from October through December and is hiring seasonal pickers and packers. No experience is needed; you will be trained on your first day.\n\nResponsibilities\n- Pick toys and games from shelves using a paper or scanner pick list\n- Pack orders, add gift wrap when requested and tape cartons\n- Sort packed boxes onto the correct outbound conveyor\n- Break down cardboard and keep your work area clear\nRequirements\n- Able to work on your feet all shift and lift 30 lbs\n- Willing to work weekends and extended hours before the holidays\n- Can follow written and spoken instructions\n- Punctual and able to commit through the end of December\n- At least 18 years old\nNice to have\n- Any retail stockroom or warehouse experience\n- Interest in staying on after the season"
+ },
+ {
+  "id": "warehouse-picker-5",
+  "family": "warehouse",
+  "track": "picker",
+  "title": "Pick Lead / Senior Inventory Specialist",
+  "company": "Vintner Grocery Wholesale",
+  "text": "Vintner supplies 120 independent grocery stores overnight. The pick lead owns the dry-goods selection floor on third shift: twenty order selectors, a voice-pick system and a hard 4 am truck departure.\n\nResponsibilities\n- Release pick waves and balance selectors across aisles to hit departure times\n- Coach selectors on rate, accuracy and safe pallet building\n- Investigate mis-picks and shorts and fix slotting problems with inventory control\n- Audit finished pallets before they are wrapped and loaded\nRequirements\n- Four years of order selection or inventory work, including leading a team\n- Hands-on experience with voice picking or RF-directed picking\n- Able to read WMS reports on rates, shorts and replenishment\n- Electric pallet jack experience\n- Able to lift 60 lbs and work overnight\nNice to have\n- Grocery or food distribution background\n- Bilingual English/Spanish"
+ },
+ {
+  "id": "driver-cdl-1",
+  "family": "driver",
+  "track": "cdl",
+  "title": "CDL-A OTR Truck Driver",
+  "company": "Red Mesa Freight",
+  "text": "Red Mesa Freight runs dry van loads across the lower 48 with late-model sleeper trucks. We are hiring over-the-road truck drivers who like long miles and are out two to three weeks at a time.\n\nResponsibilities\n- Drive a tractor-trailer coast to coast and deliver freight on time\n- Complete pre-trip and post-trip inspections and report defects\n- Log hours of service accurately on the electronic logging device\n- Communicate with dispatch about delays, weather and appointment changes\nRequirements\n- Valid CDL-A and 12 months of recent tractor-trailer driving\n- Current DOT medical card\n- Clean motor vehicle record with no major violations in three years\n- Able to pass a DOT drug test and background check\n- Comfortable with mountain grades and winter driving\nNice to have\n- Experience as a solo OTR driver\n- Doubles/triples endorsement"
+ },
+ {
+  "id": "driver-cdl-2",
+  "family": "driver",
+  "track": "cdl",
+  "title": "Regional CDL-A Driver (Home Weekends)",
+  "company": "Kessler Dry Van Lines",
+  "text": "Kessler hauls packaged consumer goods within a five-state region. Our regional drivers run about 2,200 miles a week, mostly drop-and-hook, and are home every weekend.\n\nResponsibilities\n- Run assigned regional lanes between distribution centers and customer docks\n- Drop and hook trailers and check seals and paperwork at each stop\n- Keep the truck clean, fueled and inspected\n- Follow hours-of-service rules and company safety policy\nRequirements\n- CDL-A with at least 6 months of driving experience\n- DOT physical and medical card on file\n- No preventable accidents in the past two years\n- Able to back into tight docks at older facilities\n- Willing to work Monday through Friday with early starts\nNice to have\n- Experience with live unloads at grocery warehouses\n- Familiarity with common ELD tablets"
+ },
+ {
+  "id": "driver-cdl-3",
+  "family": "driver",
+  "track": "cdl",
+  "title": "CDL-A Tanker Driver (Hazmat)",
+  "company": "Bluewater Bulk Carriers",
+  "text": "Bluewater delivers fuel and liquid chemicals to terminals and industrial customers. We need seasoned tanker drivers who take loading procedures seriously and want a dedicated truck.\n\nResponsibilities\n- Load and unload bulk liquid using pumps, hoses and vapor recovery\n- Drive a tanker combination on regional routes, usually out two nights a week\n- Complete hazardous materials shipping papers and placard the trailer correctly\n- Inspect valves, fittings and safety equipment before every load\nRequirements\n- CDL-A with tanker and hazmat endorsements\n- Three years as a commercial truck driver, one pulling tankers\n- TWIC card or ability to obtain one\n- Clean driving record and no hazmat incidents\n- Able to climb trailer ladders and drag heavy hoses\nNice to have\n- Fuel or chemical hauling experience\n- Smith System or similar defensive driving training"
+ },
+ {
+  "id": "driver-cdl-4",
+  "family": "driver",
+  "track": "cdl",
+  "title": "Entry-Level CDL-A Driver (Recent Graduates)",
+  "company": "Ironwood Transport",
+  "text": "Just finished truck driving school? Ironwood pairs every new driver with a driver trainer for six weeks, then moves you to your own truck on regional dry van routes.\n\nResponsibilities\n- Ride and drive with a certified trainer until you are signed off\n- Practice backing, coupling and trip planning on real loads\n- Deliver freight safely and keep accurate electronic logs\n- Learn to scale loads and slide tandems to stay legal\nRequirements\n- CDL-A earned within the last 12 months from an accredited driving school\n- DOT medical card\n- No DUI and no more than two moving violations in three years\n- At least 21 years old for interstate driving\n- Willing to be away from home for most of training\nNice to have\n- Manual transmission experience\n- Prior work as a non-CDL delivery or yard driver"
+ },
+ {
+  "id": "driver-cdl-5",
+  "family": "driver",
+  "track": "cdl",
+  "title": "CDL-A Flatbed Driver",
+  "company": "Stonebridge Steel Haulers",
+  "text": "Stonebridge moves coils, beams and plate from mills to fabricators. Flatbed drivers here secure their own loads and run regional lanes with most nights in the truck and weekends at home.\n\nResponsibilities\n- Haul steel on 48-foot flatbed and step-deck trailers\n- Secure loads with chains, binders, straps and tarps to DOT standards\n- Check securement at every stop and re-tighten as needed\n- Work with shippers and crane operators during loading\nRequirements\n- CDL-A and one year of tractor-trailer driving\n- Flatbed or other load securement experience\n- Able to lift and throw 80 lb tarps\n- Good driving record and current medical card\n- Physically able to climb on and off the deck all day\nNice to have\n- Coil hauling experience\n- Oversize load or permit load experience"
+ },
+ {
+  "id": "driver-delivery-1",
+  "family": "driver",
+  "track": "delivery",
+  "title": "Delivery Van Driver",
+  "company": "Parcel Sprout Logistics",
+  "text": "Parcel Sprout delivers packages to homes and small businesses from our station on the east side. Delivery drivers run a set neighborhood route in a company cargo van, four ten-hour days a week.\n\nResponsibilities\n- Load the van in stop order and deliver 150 to 200 packages a day\n- Follow the route and scan each package with the handheld app\n- Leave packages safely and take a photo as proof of delivery\n- Return undelivered items and fuel the van\nRequirements\n- Valid driver's license held for at least two years\n- Clean driving record\n- Able to lift 50 lbs and get in and out of the van all day\n- Comfortable with smartphone navigation\n- At least 21 years old; no CDL required\nNice to have\n- Previous last-mile or courier driver experience\n- Knowledge of local streets and apartment complexes"
+ },
+ {
+  "id": "driver-delivery-2",
+  "family": "driver",
+  "track": "delivery",
+  "title": "Route Delivery Driver",
+  "company": "Maple Crown Bakery",
+  "text": "Maple Crown bakes bread overnight and has it on store shelves by breakfast. Our route drivers start at 3 am, drive a 16-foot box truck and visit the same cafes and grocers each day.\n\nResponsibilities\n- Load racks of fresh bread and pastries onto the truck\n- Drive a fixed local route and deliver to 20 to 25 stores\n- Rotate product on the shelf and pick up day-old returns\n- Collect signed invoices and note any order changes for the next day\nRequirements\n- Valid driver's license and a clean record\n- One year as a delivery driver or in a similar route job\n- Able to push loaded racks and lift 40 lbs\n- Friendly and dependable with store staff\n- Fine with early mornings and one weekend day\nNice to have\n- Box truck or liftgate experience\n- Food or beverage route sales background"
+ },
+ {
+  "id": "driver-delivery-3",
+  "family": "driver",
+  "track": "delivery",
+  "title": "Pharmacy Delivery Driver",
+  "company": "Wellspring Rx Courier",
+  "text": "Wellspring carries prescriptions from a long-term care pharmacy to nursing homes and patients' doors. Drivers use a company hatchback and run an afternoon and an evening loop.\n\nResponsibilities\n- Deliver sealed medication totes to facilities and private homes\n- Check names and addresses and collect a signature at each stop\n- Keep refrigerated items in the cooler and follow chain-of-custody steps\n- Report missed or refused deliveries to the pharmacy right away\nRequirements\n- Valid driver's license and three years of driving history\n- Spotless background check; you will handle controlled medications\n- Polite and patient with elderly customers\n- Able to work 2 pm to 10 pm including rotating weekends\n- Good at keeping simple, accurate paperwork\nNice to have\n- Courier or medical delivery experience\n- Familiarity with patient privacy rules"
+ },
+ {
+  "id": "driver-delivery-4",
+  "family": "driver",
+  "track": "delivery",
+  "title": "Furniture Delivery Driver",
+  "company": "Hearthside Home",
+  "text": "Hearthside delivers sofas, beds and dining sets from our showroom warehouse into customers' homes. Each truck has a driver and a helper, and the driver is in charge of the crew and the day.\n\nResponsibilities\n- Drive a 26-foot box truck on local residential routes\n- Carry furniture into homes, up stairs and around tight corners\n- Assemble beds and tables and remove packaging\n- Walk the customer through the delivery and get sign-off\nRequirements\n- Valid driver's license and a clean driving record; non-CDL\n- One year driving a box truck or similar large vehicle\n- Able to team-lift 150 lbs repeatedly\n- Careful in customers' homes and good at explaining problems calmly\n- Basic hand tool skills\nNice to have\n- Furniture, appliance or moving company experience\n- DOT medical card"
+ },
+ {
+  "id": "driver-delivery-5",
+  "family": "driver",
+  "track": "delivery",
+  "title": "Lead Delivery Driver",
+  "company": "Quickleaf Grocery Delivery",
+  "text": "Quickleaf brings grocery orders from our dark store to households within a ten-mile radius. The lead driver runs a route most days and also keeps a team of fifteen van drivers on time.\n\nResponsibilities\n- Deliver chilled and frozen grocery orders in a refrigerated van\n- Coach new drivers on routes, customer service and safe driving\n- Step in for dispatch to re-route vans when orders run late\n- Check vans daily for damage, cleanliness and cooler temperature\nRequirements\n- Three years as a delivery driver, with some time training or leading others\n- Clean motor vehicle record\n- Comfortable with routing software and handheld delivery apps\n- Able to lift 50 lb totes and climb stairs\n- Flexible for evenings and Sundays\nNice to have\n- Experience in grocery, meal kit or other perishable delivery\n- Fleet or dispatch experience"
+ },
+ {
+  "id": "nursing-hospital-1",
+  "family": "nursing",
+  "track": "hospital",
+  "title": "Registered Nurse, ICU",
+  "company": "St. Aldric Regional Medical Center",
+  "text": "St. Aldric's 18-bed medical-surgical intensive care unit is seeking registered nurses for 13-week contract assignments on night shift, with a 1:2 nurse-to-patient ratio.\n\nResponsibilities\n- Care for critically ill adults on ventilators, vasoactive drips and continuous dialysis\n- Monitor hemodynamics and respond quickly to changes in condition\n- Document assessments, medications and care plans in Epic\n- Support families and take part in daily multidisciplinary rounds\nRequirements\n- Active RN license in this state or a compact license\n- Two years of recent ICU experience\n- Current BLS and ACLS certification\n- Able to work three 12-hour night shifts, including every other weekend\n- Skilled with titrating drips and managing arterial and central lines\nNice to have\n- CCRN certification\n- Experience with CRRT or post-cardiac-surgery patients"
+ },
+ {
+  "id": "nursing-hospital-2",
+  "family": "nursing",
+  "track": "hospital",
+  "title": "RN, Medical-Surgical (Nights)",
+  "company": "Fenwick Valley Hospital",
+  "text": "Fenwick Valley is a 140-bed community hospital. Our 32-bed med-surg unit cares for post-operative, orthopedic and general medical patients and needs night shift nurses.\n\nResponsibilities\n- Manage a team of five to six patients with the help of a nursing assistant\n- Give medications, start IVs and manage wound care and drains\n- Teach patients and families before discharge\n- Chart in the electronic health record and hand off clearly at shift change\nRequirements\n- Associate or bachelor's degree in nursing\n- Current RN license\n- One year of acute care hospital experience\n- BLS certification; ACLS within six months\n- Able to lift and reposition patients with assistance\nNice to have\n- Medical-surgical nursing certification\n- Experience with orthopedic or bariatric patients"
+ },
+ {
+  "id": "nursing-hospital-3",
+  "family": "nursing",
+  "track": "hospital",
+  "title": "Emergency Department RN",
+  "company": "Calloway Memorial Hospital",
+  "text": "Calloway's emergency department sees 55,000 visits a year and is a Level II trauma center. We are hiring emergency nurses for day and mid shifts on a travel or per diem basis.\n\nResponsibilities\n- Triage incoming patients and prioritize care by acuity\n- Start lines, draw labs, give medications and assist with procedures\n- Respond to trauma, stroke and cardiac alerts as part of the team\n- Reassess and document continuously in a fast-moving environment\nRequirements\n- RN license in good standing\n- Eighteen months of emergency room nursing\n- BLS, ACLS and PALS\n- Calm under pressure and able to manage several patients at once\n- Available for 12-hour shifts with rotating weekends and holidays\nNice to have\n- TNCC or CEN\n- Experience charting in Epic or Cerner"
+ },
+ {
+  "id": "nursing-hospital-4",
+  "family": "nursing",
+  "track": "hospital",
+  "title": "New Graduate RN Residency",
+  "company": "Larkspur Community Hospital",
+  "text": "Larkspur's one-year nurse residency brings newly licensed nurses onto our medical, surgical and telemetry floors with a dedicated preceptor and monthly classes.\n\nResponsibilities\n- Provide bedside care for a growing patient assignment under a preceptor\n- Practice assessments, medication passes and safe patient handling\n- Attend skills labs and simulation days\n- Complete an evidence-based practice project with your cohort\nRequirements\n- Graduate of an accredited nursing program within the past 12 months\n- RN license, or NCLEX scheduled before the start date\n- BLS for healthcare providers\n- Willing to rotate between day and night shifts\n- Strong clinical evaluations from school\nNice to have\n- Bachelor of Science in Nursing\n- Senior practicum or nurse tech work in a hospital"
+ },
+ {
+  "id": "nursing-hospital-5",
+  "family": "nursing",
+  "track": "hospital",
+  "title": "Charge Nurse, Telemetry Step-Down",
+  "company": "Ridgemont Heart Institute",
+  "text": "Ridgemont's 24-bed cardiac step-down unit receives patients from the cath lab and the ICU. The charge nurse leads each shift, sets assignments and keeps beds moving.\n\nResponsibilities\n- Make patient assignments and adjust staffing as acuity changes\n- Act as the clinical resource for rhythm interpretation and cardiac drips\n- Coordinate admissions, transfers and discharges with the bed office\n- Mentor newer nurses and handle patient or family concerns\nRequirements\n- Bachelor's degree in nursing and an active RN license\n- Four years of telemetry, step-down or ICU nursing\n- Previous charge or preceptor experience\n- BLS and ACLS\n- Confident reading 12-lead ECGs and managing post-procedure patients\nNice to have\n- Progressive care (PCCN) certification\n- Experience with heart failure or post-cath patients"
+ },
+ {
+  "id": "nursing-homecare-1",
+  "family": "nursing",
+  "track": "homecare",
+  "title": "Home Health RN",
+  "company": "Amberline Home Care",
+  "text": "Amberline provides Medicare-certified home health in three counties. Our registered nurses see five to six patients a day in their homes and manage their own schedule and territory.\n\nResponsibilities\n- Complete start-of-care and recertification visits, including OASIS assessments\n- Provide wound care, IV therapy and medication teaching at home\n- Coordinate with physicians, therapists and home health aides\n- Document each visit on a tablet the same day\nRequirements\n- RN license in this state\n- One year of nursing experience, in home health or med-surg\n- Valid driver's license, insured car and willingness to drive 60 miles a day\n- Current CPR/BLS certification\n- Comfortable working alone and making independent judgments\nNice to have\n- OASIS documentation experience\n- Wound care certification"
+ },
+ {
+  "id": "nursing-homecare-2",
+  "family": "nursing",
+  "track": "homecare",
+  "title": "Private Duty LPN, Pediatrics",
+  "company": "Little Harbor Home Nursing",
+  "text": "Little Harbor staffs nurses in the homes of medically fragile children. We are looking for LPNs to cover overnight shifts for one family, caring for a child with a tracheostomy and feeding tube.\n\nResponsibilities\n- Provide one-to-one nursing care through the night\n- Manage trach suctioning, ventilator checks and tube feedings\n- Give scheduled medications and record intake, output and vital signs\n- Keep parents informed and call the on-call nurse with concerns\nRequirements\n- Licensed Practical Nurse license\n- Six months of nursing experience; trach and vent training is provided\n- Pediatric CPR certification\n- Able to stay awake and alert on 8 or 12-hour night shifts\n- Reliable transportation to the family's home\nNice to have\n- Previous pediatric or private duty home care\n- Experience with seizure precautions"
+ },
+ {
+  "id": "nursing-homecare-3",
+  "family": "nursing",
+  "track": "homecare",
+  "title": "Hospice Visiting Nurse",
+  "company": "Quiet Meadow Hospice",
+  "text": "Quiet Meadow cares for people in their last months of life, wherever they call home. Visiting nurses carry a caseload of about twelve patients and share after-hours call.\n\nResponsibilities\n- Visit patients at home to manage pain and other symptoms\n- Teach family caregivers how to give medications and what to expect\n- Update the plan of care with the hospice physician and team\n- Attend deaths and support the family afterward\nRequirements\n- Registered nurse license\n- Two years of nursing, ideally in hospice, oncology or home health\n- Compassionate communicator with patients and families\n- Driver's license, insured vehicle and ability to travel between homes\n- Able to take one night of on-call a week\nNice to have\n- Hospice and palliative nurse certification\n- Experience with electronic visit documentation"
+ },
+ {
+  "id": "nursing-homecare-4",
+  "family": "nursing",
+  "track": "homecare",
+  "title": "Home Health LPN (Weekends)",
+  "company": "Sycamore Senior Care at Home",
+  "text": "Sycamore helps older adults stay in their own homes. Our weekend LPNs make scheduled visits to seniors for medication setup, dressing changes and health checks. New LPN graduates are welcome.\n\nResponsibilities\n- Fill weekly pill organizers and check for missed doses\n- Take vital signs, check blood sugar and give insulin as ordered\n- Change simple dressings and report skin changes to the RN case manager\n- Chart visits on the mobile app before leaving each home\nRequirements\n- Current LPN license\n- CPR certification\n- Kind, patient manner with elderly clients, including those with dementia\n- Own car, valid driver's license and proof of insurance\n- Available Saturdays and Sundays, 8 am to 4 pm\nNice to have\n- Long-term care or assisted living experience\n- Experience supervising home health aides"
+ },
+ {
+  "id": "nursing-homecare-5",
+  "family": "nursing",
+  "track": "homecare",
+  "title": "Clinical Supervisor, Home Health",
+  "company": "Dovetail Visiting Nurses",
+  "text": "Dovetail's visiting nurse team serves 300 home health patients. The clinical supervisor oversees eight field nurses and LPNs and is responsible for the quality of their care and charting.\n\nResponsibilities\n- Review OASIS assessments and visit notes for accuracy and compliance\n- Assign new referrals and balance caseloads across the team\n- Make joint home visits to coach nurses and assess difficult cases\n- Lead weekly case conferences and prepare for state surveys\nRequirements\n- RN license; bachelor's degree preferred\n- Three years of home health nursing, with one in a lead or supervisory role\n- Strong knowledge of Medicare home health rules\n- Comfortable with home care software and productivity reports\n- Valid driver's license for occasional field visits\nNice to have\n- OASIS specialist certification\n- Experience with a home health survey or accreditation visit"
+ },
+ {
+  "id": "accounting-ap-1",
+  "family": "accounting",
+  "track": "ap",
+  "title": "Accounts Payable Specialist",
+  "company": "Norcross Plumbing Supply",
+  "text": "Norcross is a wholesale distributor with eight branches. The accounts payable specialist processes about 900 vendor invoices a month and reports to the controller.\n\nResponsibilities\n- Match invoices to purchase orders and receiving documents, then code and enter them\n- Prepare weekly check runs and ACH payments\n- Reconcile vendor statements and resolve pricing or quantity disputes\n- Maintain vendor files, W-9s and year-end 1099s\nRequirements\n- Two years of accounts payable experience\n- Working knowledge of three-way matching\n- Proficient in Excel, including lookups and pivot tables\n- Experience in a mid-size accounting system such as Sage or NetSuite\n- Accurate, organized and able to meet payment deadlines\nNice to have\n- Distribution or construction supply background\n- Associate degree in accounting"
+ },
+ {
+  "id": "accounting-ap-2",
+  "family": "accounting",
+  "track": "ap",
+  "title": "Accounts Receivable Clerk",
+  "company": "Tidewater Marine Services",
+  "text": "Tidewater repairs commercial boats and bills by the job. We need an accounts receivable clerk to get invoices out quickly and bring in overdue balances.\n\nResponsibilities\n- Create customer invoices from work orders and time sheets\n- Post checks, card payments and wires and apply them to open invoices\n- Call and email customers about past-due accounts\n- Prepare the weekly aging report and the daily bank deposit\nRequirements\n- One year of accounts receivable or billing experience\n- Comfortable talking to customers about money, politely but firmly\n- Solid QuickBooks and spreadsheet skills\n- Careful data entry and a habit of double-checking\n- High school diploma; some accounting coursework\nNice to have\n- Collections experience\n- Experience with job or project billing"
+ },
+ {
+  "id": "accounting-ap-3",
+  "family": "accounting",
+  "track": "ap",
+  "title": "Full-Charge Bookkeeper",
+  "company": "Petrie & Lowe Dental Group",
+  "text": "Petrie & Lowe runs four dental offices and needs a full-charge bookkeeper to keep the books for all of them, working with our outside CPA at year end.\n\nResponsibilities\n- Handle accounts payable, deposits and the general ledger for four entities\n- Reconcile bank and credit card accounts every month\n- Process biweekly payroll and file payroll tax returns\n- Produce monthly profit-and-loss statements for the owners\nRequirements\n- Five years of bookkeeping experience through month-end close\n- Advanced QuickBooks Online skills\n- Sound understanding of debits, credits and accruals\n- Experience with multi-entity books\n- Discreet with payroll and owner information\nNice to have\n- Medical or dental office experience\n- QuickBooks ProAdvisor or certified bookkeeper credential"
+ },
+ {
+  "id": "accounting-ap-4",
+  "family": "accounting",
+  "track": "ap",
+  "title": "AP/AR Assistant",
+  "company": "Halvorsen Property Management",
+  "text": "Halvorsen manages 60 apartment buildings. This entry-level accounting assistant role supports both the payables and the receivables desks and is a good first job in an accounting office.\n\nResponsibilities\n- Open and scan mail, and enter utility and maintenance invoices\n- Post tenant rent payments and prepare bank deposits\n- File paid invoices and answer vendor payment questions\n- Help reconcile tenant ledgers and security deposit accounts\nRequirements\n- High school diploma or GED; accounting classes a plus\n- Fast, accurate 10-key and data entry\n- Basic Excel and email skills\n- Dependable and comfortable with repetitive detail work\n- Any office or cashier experience handling money\nNice to have\n- Experience with property management software\n- Bookkeeping certificate in progress"
+ },
+ {
+  "id": "accounting-ap-5",
+  "family": "accounting",
+  "track": "ap",
+  "title": "Senior Accounts Payable Lead",
+  "company": "Cinderford Foods",
+  "text": "Cinderford is a food manufacturer with three plants and a shared services center. The AP lead supervises four processors and owns the payables close in SAP.\n\nResponsibilities\n- Review and release payment proposals and resolve blocked invoices\n- Lead the month-end AP close, accruals and subledger-to-ledger reconciliation\n- Train processors and set daily priorities\n- Improve invoice automation and tighten controls over vendor master data\nRequirements\n- Six years in accounts payable, two leading a team\n- Hands-on SAP accounts payable experience\n- Strong knowledge of internal controls and audit requests\n- Advanced Excel\n- Able to work with purchasing and plant managers to fix process problems\nNice to have\n- Bachelor's degree in accounting or business\n- Experience with OCR invoice capture or a payables automation tool"
+ },
+ {
+  "id": "accounting-audit-1",
+  "family": "accounting",
+  "track": "audit",
+  "title": "Staff Accountant",
+  "company": "Wrenfield Manufacturing",
+  "text": "Wrenfield makes industrial fasteners and has a five-person accounting team. The staff accountant handles a share of the monthly close and assists with the annual audit.\n\nResponsibilities\n- Prepare journal entries, accruals and prepaid schedules\n- Reconcile balance sheet accounts and investigate differences\n- Maintain the fixed asset register and depreciation\n- Pull support for external auditors and answer their questions\nRequirements\n- Bachelor's degree in accounting\n- One to three years of general ledger experience\n- Solid understanding of GAAP\n- Strong Excel skills and experience with an ERP system\n- Able to meet a five-day close calendar\nNice to have\n- Cost accounting or inventory experience\n- Working toward the CPA exam"
+ },
+ {
+  "id": "accounting-audit-2",
+  "family": "accounting",
+  "track": "audit",
+  "title": "Audit Associate",
+  "company": "Dunmore & Pryce LLP",
+  "text": "Dunmore & Pryce is a 60-person public accounting firm serving privately held companies and nonprofits. Audit associates join engagement teams in the field from their first week.\n\nResponsibilities\n- Perform audit testing on cash, receivables, payables and expenses\n- Document work papers and tie out financial statements\n- Run walkthroughs and test internal controls\n- Discuss findings with the senior and with client staff\nRequirements\n- Bachelor's or master's degree in accounting\n- Eligible to sit for the CPA exam\n- Coursework in auditing and financial accounting\n- Clear writing and professional skepticism\n- Willing to travel to client sites and work busy-season hours\nNice to have\n- Previous public accounting internship\n- Experience with audit work paper software"
+ },
+ {
+  "id": "accounting-audit-3",
+  "family": "accounting",
+  "track": "audit",
+  "title": "Tax Associate",
+  "company": "Abernathy Tax Advisors",
+  "text": "Abernathy prepares returns for small businesses and their owners. We are adding tax associates for the January to April season, with full-time roles available for strong performers.\n\nResponsibilities\n- Prepare individual, partnership and S corporation returns\n- Organize client documents and follow up on missing information\n- Calculate estimated payments and research straightforward tax questions\n- Clear review notes from senior preparers\nRequirements\n- Degree in accounting, or enrolled agent credential\n- One prior tax season of preparation experience\n- Familiarity with professional tax preparation software\n- Careful attention to detail and deadlines\n- Available for overtime and Saturdays through mid-April\nNice to have\n- CPA license or exam sections passed\n- Experience with multi-state returns"
+ },
+ {
+  "id": "accounting-audit-4",
+  "family": "accounting",
+  "track": "audit",
+  "title": "Senior Internal Auditor",
+  "company": "Meridale Credit Union",
+  "text": "Meridale is a member-owned credit union with $2 billion in assets. The senior internal auditor plans and leads audits of branches, lending and finance and reports results to the audit committee.\n\nResponsibilities\n- Build risk-based audit programs and lead fieldwork\n- Test controls over loans, deposits, wires and financial reporting\n- Write audit reports and track management's corrective actions\n- Coordinate with external auditors and regulatory examiners\nRequirements\n- Bachelor's degree in accounting or finance\n- Five years of audit experience, public or internal\n- CPA or CIA certification\n- Knowledge of financial institution regulations\n- Able to supervise two staff auditors\nNice to have\n- Bank or credit union background\n- Data analytics skills for audit sampling"
+ },
+ {
+  "id": "accounting-audit-5",
+  "family": "accounting",
+  "track": "audit",
+  "title": "Accounting Intern (Audit and Tax)",
+  "company": "Blackthorn Keyes CPAs",
+  "text": "Blackthorn Keyes offers a paid winter internship for accounting students who want to try both sides of public accounting before choosing a path.\n\nResponsibilities\n- Help with audit fieldwork: vouching, confirmations and footing schedules\n- Prepare simple individual tax returns under supervision\n- Scan, index and organize client files\n- Sit in on client meetings and planning sessions\nRequirements\n- Junior or senior majoring in accounting\n- Completed intermediate accounting\n- GPA of 3.0 or higher\n- Comfortable in Excel\n- Available 30 hours a week from January through March\n- Plans to pursue the 150 credit hours for CPA licensure\nNice to have\n- Volunteer income tax assistance experience\n- Member of a student accounting society"
+ }
+]
