@@ -1,7 +1,7 @@
 # Study guide
 
 Read the code in this order: `model.cpp` (bottom half, `CpuEngine::step`), then
-`gpu.cu`, then `tokenizer.cpp`, then `generate.h` and `main.cpp`, then `server.cpp`. For the matcher: `encoder.cpp`, then `matcher.cpp`, then `scorer.cpp`, then `vector_store.cpp`. Everything in the GPU file is a
+`gpu.cu`, then `tokenizer.cpp`, then `generate.h` and `main.cpp`, then `server.cpp`. For the matcher: `encoder.cpp`, then `matcher.cpp`, then `bm25.cpp`, then `scorer.cpp`, then `vector_store.cpp`. Everything in the GPU file is a
 copy of a step you already saw on the CPU.
 
 ## The numbers to know
@@ -24,6 +24,29 @@ Where 12C² + 13C comes from, per block:
 - MLP shrink: 4C × C + C
 - two layernorms: 4C
 - weights: 3C² + C² + 4C² + 4C² = 12C². Biases and layernorms: 3C + C + 4C + C + 4C = 13C.
+
+Retrieval and the recall bench (details in the sections further down):
+
+| What | Value |
+|---|---|
+| BM25 settings | k1 = 1.2, b = 0.75 |
+| The constant in the rank merge (RRF) | 60 |
+| Default merge weights, meaning : keywords | 1 : 1 |
+| Nearest job lines asked for per resume line | 24 |
+| Jobs that go on to scoring | max(top_k x 3, 30) |
+| Recall bench size | 120 job posts, 48 resumes (24 plain, 24 hard) |
+| Recall@30, any fit: keyword / dense / hybrid | 0.854 / 0.940 / 0.935 |
+| Strong fits in the first 10: keyword / dense / hybrid | 0.883 / 0.904 / 0.938 |
+| Hard resumes, any@30: keyword / dense / hybrid | 0.771 / 0.900 / 0.887 |
+| Final top 10: recall@10, nDCG@10, MRR | 0.70, 0.84, 0.94 (same for all three) |
+| Final top 10 with no cut (all 120 scored) | 0.698, 0.842, 0.937 |
+| Qdrant search step, resume seen before | 33.4 ms, now 9.6 ms |
+| Qdrant search step, new resume | 44.9 ms, now 11.6 ms |
+| Qdrant requests per match | 24 before, 1 now |
+| Keyword step on 400 posts (2-core CPU) | 1.8 ms |
+| Checks in `make test_retrieval` | 49 |
+
+"Dense" means the meaning search. The bench numbers are from a Colab CPU run and are about quality. The Qdrant numbers are from a 2-core CPU machine, not the T4.
 
 ## One token, start to finish
 
@@ -113,6 +136,32 @@ Every thread in a head reads the whole row to find the max and the sum. If threa
 **How does the weight get onto the GPU?**
 One `cudaMalloc` for all 124M floats and one `cudaMemcpy`. Each weight's GPU address is the same offset as its CPU address (`dev()` in `gpu.cu`).
 
+The next questions are about retrieval. The sections "Keyword search", "Merging two rankings" and "Measuring retrieval" further down have the details and the worked examples.
+
+**Why hybrid search? Why not just embeddings?**
+They fail in different ways. Embeddings find a post that means the same in other words, but they blur exact names: "C#" and "C++" look alike to them. Keywords are exact on names, but miss a resume that describes the work in other words. On the bench, hybrid put more strong fits in the first 10 than either alone: 0.938 against 0.904 for dense and 0.883 for keyword.
+
+**Why RRF instead of adding the two scores?**
+The scores are on different scales. A vote total might be 9.1, a BM25 score 1.2. Adding them would let one side drown the other, and rescaling them needs tuning. RRF only uses the position in each list, so there is nothing to make comparable.
+
+**How do you know retrieval works?**
+I measured it. 120 made-up job posts and 48 resumes, with the right answers fixed by how the data is built and not by me reading results. Then recall@K: of the jobs that fit, how many are among the first K candidates. Hybrid finds 93.5% of them in the first 30.
+
+**What does recall@30 mean, and why 30?**
+Of the jobs that fit this resume, the share that is among the first 30 candidates. 30 because that is how many jobs the engine normally sends on to scoring. A fitting job outside the first 30 is lost for good, so recall@30 says how much the cut loses.
+
+**What did the bench show that surprised you?**
+The final top 10 is the same for keyword, dense and hybrid: recall@10 0.70, nDCG 0.84. It is the same even when nothing is cut and all 120 jobs are scored (0.698). So at this size retrieval is not what holds the result back. The scoring stage is.
+
+**Why keep the keyword index in memory instead of Qdrant sparse vectors?**
+The engine already holds every job in memory, so an in-memory index costs little, needs no extra service, and can be tested with no model. The cost is that the keyword side does not scale past one machine. If the job list outgrew one machine, sparse vectors in Qdrant would be the next step.
+
+**Given the results, what would you do next?**
+Work on scoring, not retrieval, because the top 10 does not move when retrieval changes. Also get real labels, since mine come from job families and count a neighbouring family as wrong. And test with a much longer job list, because the cut gets harsher as the list grows and that is where retrieval starts to matter.
+
+**Did you tune the merge weights on the bench?**
+No. 1:1, 2:1 and 3:1 differ by 1 to 2 points, which is noise on 48 resumes. Leaning toward keywords was worse (any@30 0.917 and 0.898). The default stays 1:1. Tuning on 48 made-up resumes would only fit those 48.
+
 ## The server
 
 **How does the server work?**
@@ -156,25 +205,362 @@ MiniLM's tokenizer. Lowercase the text, strip accents, split on spaces and punct
 ## The matcher
 
 **Walk me through a match.**
-Cut the resume and each job post into lines. Embed every line (cached). Retrieve: each resume line asks the vector store for its nearest job lines, and each hit is a vote for that job. The top-voted jobs are the candidates. Rerank: for every requirement of every candidate, find the resume line with the highest cosine similarity, check which named skills in the requirement appear in the resume, and blend the two. The job's fit is the weighted average over its requirements.
+Cut the resume and each job post into lines. Embed every line (cached). Retrieve, two ways. By meaning: each resume line asks the vector store for its 24 nearest job lines, and each hit is a vote for that job. By keywords: a BM25 word search of the resume's words over the job posts. The two rankings are merged by rank, and the top of the merged list are the candidates. Score: for every requirement of every candidate, find the resume line with the highest cosine similarity, check which named skills in the requirement appear in the resume, and blend the two. The job's fit is the weighted average over its requirements.
 
 **Why two stages?**
-Scoring a job exactly means comparing every requirement with every resume line. That is fine for 30 jobs and wasteful for 30,000. The vector search is a cheap way to throw out jobs that are clearly unrelated, so the exact scoring only runs on the few that might fit. With fewer than about 30 jobs the first stage is skipped.
+Scoring a job exactly means comparing every requirement with every resume line. That is fine for 30 jobs and wasteful for 30,000. The first stage is a cheap way to throw out jobs that are clearly unrelated, so the exact scoring only runs on the few that might fit. With fewer than about 30 jobs the first stage is skipped.
+
+**What are the layers, in order?**
+1. Retrieval: keywords (BM25) and meaning (vector votes), merged by rank.
+2. Scoring: requirement by requirement, with meaning, about 220 named-skill checks and the trained scorer.
+3. Optional, off by default: a cross-encoder reranker.
+4. Optional: a language-model second opinion on the top few.
+
+Each layer is slower and smarter than the one before and sees fewer jobs.
+
+**What if the vector store is down during a match?**
+Hybrid falls back to keyword-only candidates and says so in `warning`. Before, it scored every job.
+
+**Did adding keywords change the old behaviour?**
+Not if you ask for the old one. With `--retrieve dense` the results are byte-identical to the previous version. That was checked on 36 jobs and 9 resumes, with top_k 10 and 3, on the built-in store and on Qdrant, with hand-tuned scoring.
 
 **Why not use cosine similarity alone?**
 Embeddings blur exact names. "Experience with PostgreSQL" and "used MySQL" are close in meaning, which is right for search and wrong for telling someone what is missing. So named skills are also checked literally against a list, and the result shows both.
 
 **What does Qdrant do that the built-in search does not?**
-The built-in store compares the query with every vector, which is exact and fast up to tens of thousands of vectors. Qdrant builds an index (HNSW, a graph you walk toward the nearest vectors) so a search touches a small fraction of the vectors, and it keeps the data on disk. Both sit behind the same four-method interface in `vector_store.h`.
+The built-in store compares the query with every vector, which is exact and fast up to tens of thousands of vectors. Qdrant builds an index (HNSW, a graph you walk toward the nearest vectors) so a search touches a small fraction of the vectors, and it keeps the data on disk. Both sit behind the same small interface in `vector_store.h`.
 
 **How does the code talk to Qdrant?**
-Plain HTTP on a socket: create the collection (size 384, cosine distance), upsert points (id, vector, the job id as payload), delete by a payload filter, and query for the nearest points. No client library.
+Plain HTTP on a socket: create the collection (size 384, cosine distance), upsert points (id, vector, the job id as payload), delete by a payload filter, and query for the nearest points. A match sends all its resume lines in one batched query. No client library.
 
 **How do you know the embeddings are right?**
 `verify_minilm.py` runs the same texts through this encoder and through PyTorch and compares all 384 numbers, and compares the tokenizer's ids with Hugging Face's.
 
 **What would you improve?**
 Tune the weights and the match bar against jobs where the right answer is known. Use a cross-encoder for the rerank stage. Read PDFs directly. Run the encoder on the GPU in batches.
+
+## Keyword search (BM25)
+
+**What is it, in one breath?**
+A word search over the job posts. It finds posts that share words with the resume and ranks them. BM25 is the scoring rule. The code is `bm25.cpp`, with no library.
+
+**When would you use this?**
+When exact words matter: tool names, job titles, part numbers. And next to embeddings, to catch what embeddings blur. Not on its own when people describe the same thing in different words.
+
+**What is an inverted index?**
+The index at the back of a textbook. You do not read every page to find "Kafka". You look up "Kafka" and it lists the pages. Here: for each word, the list of job posts that hold it and how many times. A search only touches the posts that share at least one word with the resume.
+
+**Why do rare words count more?**
+"Engineer" is in almost every post, so finding it says little. "Kafka" is in a few, so finding it says a lot. Each word gets a weight called IDF that is high when few posts hold the word:
+
+```text
+idf = ln(1 + (N - df + 0.5) / (df + 0.5))
+
+N  = number of posts
+df = number of posts that hold the word
+```
+
+**Why do repeats count less each time?**
+A post that says "Java" three times is not three times as much about Java. The first mention matters most. In a post of average length the word part of the score goes:
+
+```text
+1 mention    1.00
+2 mentions   1.38
+3 mentions   1.57
+10 mentions  1.96
+```
+
+It can never pass k1 + 1 = 2.2. That is what k1 = 1.2 controls.
+
+**Why does a long post not win just by being long?**
+A long post holds more words, so it matches more by chance. BM25 compares each post's length with the average length. Longer than average: each match counts a bit less. Shorter: a bit more. b = 0.75 says how strongly; b = 0 would turn it off.
+
+**The whole formula?**
+For each word of the query, and each post that holds it:
+
+```text
+score += idf * tf * (k1 + 1)
+               / (tf + k1 * (1 - b + b * len / avg_len))
+
+tf      = times the word is in the post
+len     = words in the post
+avg_len = average words per post
+k1 = 1.2, b = 0.75
+```
+
+**Work one example by hand.**
+Three posts, after common words are dropped:
+
+```text
+A: java engineer                           2 words
+B: java java java engineer react css       6 words
+C: kafka engineer linux                    3 words
+```
+
+The query is: java, kafka, engineer.
+
+Step 1, the average length: (2 + 6 + 3) / 3 = 11 / 3 = 3.667.
+
+Step 2, the IDF of each word (N = 3):
+
+```text
+java      in 2 posts: (3 - 2 + 0.5) / (2 + 0.5) = 1.5 / 2.5
+          = 0.6      ln(1 + 0.6)   = 0.470
+kafka     in 1 post:  (3 - 1 + 0.5) / (1 + 0.5) = 2.5 / 1.5
+          = 1.667    ln(1 + 1.667) = 0.981
+engineer  in 3 posts: (3 - 3 + 0.5) / (3 + 0.5) = 0.5 / 3.5
+          = 0.143    ln(1 + 0.143) = 0.134
+```
+
+The rare word, kafka, has the biggest weight. The word in every post, engineer, has the smallest.
+
+Step 3, the length part of each post, 1 - b + b * len / avg_len, then times k1:
+
+```text
+A: 0.25 + 0.75 * 2 / 3.667 = 0.25 + 0.409 = 0.659
+   0.659 * 1.2 = 0.791
+B: 0.25 + 0.75 * 6 / 3.667 = 0.25 + 1.227 = 1.477
+   1.477 * 1.2 = 1.773
+C: 0.25 + 0.75 * 3 / 3.667 = 0.25 + 0.614 = 0.864
+   0.864 * 1.2 = 1.036
+```
+
+Step 4, each word in each post: tf * 2.2 / (tf + the number from step 3), then times the IDF.
+
+```text
+java, A (tf 1):     1 * 2.2 / (1 + 0.791) = 1.228
+                    1.228 * 0.470 = 0.577
+java, B (tf 3):     3 * 2.2 / (3 + 1.773) = 1.383
+                    1.383 * 0.470 = 0.650
+kafka, C (tf 1):    1 * 2.2 / (1 + 1.036) = 1.080
+                    1.080 * 0.981 = 1.060
+engineer, A (tf 1): 1.228 * 0.134 = 0.164
+engineer, B (tf 1): 1 * 2.2 / (1 + 1.773) = 0.793
+                    0.793 * 0.134 = 0.106
+engineer, C (tf 1): 1.080 * 0.134 = 0.144
+```
+
+Step 5, add up per post:
+
+```text
+A: 0.577 + 0.164 = 0.741
+B: 0.650 + 0.106 = 0.756
+C: 1.060 + 0.144 = 1.204
+```
+
+The order is C, B, A.
+
+What the example shows. C wins with one rare word. B says "java" three times and A says it once, yet B's java score is only 0.650 against 0.577: repeats count less, and B is a long post. For "engineer", the long post B gets 0.106 and the short post A gets 0.164 for the same single mention.
+
+**What counts as a word?**
+Text is lowercased. Tech names stay whole: "c++", "c#", ".net", "node.js", "ci/cd". So "c" is a different word from "c++" and "c#", and a C# resume does not match every post that mentions C. A short list of common English words (the, and, with) is dropped. The only stemming is trimming a plural "s" from plain words of 5 or more letters: "systems" becomes "system". Words where that would be wrong are left alone: aws, ios, class, status, redis.
+
+**What is a "document" here?**
+One per job: its title plus its scored lines.
+
+**What is searched with?**
+The resume text, with the candidate's own name removed. Each different word counts once, however often the resume repeats it.
+
+**Why remove the name?**
+Some surnames are job words. A person called "Dana Driver" would match truck-driver posts by surname alone. The resume reader already finds the name, so it is cut out before the search. Only the first place it stands (the header) is removed. "Driver" further down is the person's work, not their name.
+
+**Where does the index live?**
+In the engine's memory, next to the job list. It changes together with it when a job is added, replaced or removed. Qdrant's sparse vectors are not used. Say the limit plainly: the keyword side does not scale past one machine. That is fine here, because the engine holds every job in memory anyway.
+
+**How fast is it?**
+1.8 ms on 400 posts, on a 2-core CPU (`tools/bench_match.py`, the "keywords" column).
+
+## Merging two rankings (Reciprocal Rank Fusion)
+
+**What is the problem?**
+There are now two ranked lists of jobs: one by meaning, one by keywords. One list is needed.
+
+**When would you use this?**
+Any time two or more rankers have to be combined and their scores do not mean the same thing. Keyword and vector search is the usual case.
+
+**The formula?**
+
+```text
+score(job) = w_dense   / (60 + rank in the meaning list)
+           + w_keyword / (60 + rank in the keyword list)
+```
+
+Ranks start at 1. A job that is missing from a list gets nothing from that list. Ties are broken by job id. Both weights are 1 by default.
+
+**Why ranks and not scores?**
+Think of two judges. One marks out of 10, the other out of 100. Add their marks and the second judge decides everything. Ask each judge for an order instead (first, second, third) and they count the same. Here a vote total and a BM25 score are on different scales, and RRF never needs them to be comparable.
+
+**Why the 60?**
+It flattens the top. Without it, rank 1 would be worth 1 and rank 2 only 0.5, so a single first place would beat everything. With it, rank 1 is 1/61 and rank 2 is 1/62, nearly the same. So being near the top of both lists beats being first in one and missing from the other. 60 is the usual value.
+
+**Work one example by hand.**
+Four jobs.
+
+```text
+By meaning:  A, B, C, D     (A is rank 1)
+By keywords: C, A, D        (B shares no word, so it is missing)
+```
+
+With weights 1 and 1:
+
+```text
+A: 1/(60+1) + 1/(60+2) = 1/61 + 1/62
+   = 0.01639 + 0.01613 = 0.03252
+B: 1/(60+2)            = 1/62
+   = 0.01613
+C: 1/(60+3) + 1/(60+1) = 1/63 + 1/61
+   = 0.01587 + 0.01639 = 0.03227
+D: 1/(60+4) + 1/(60+3) = 1/64 + 1/63
+   = 0.01563 + 0.01587 = 0.03150
+```
+
+Final order: A, C, D, B.
+
+B was second by meaning and ends last, because only one list backs it. D was last in both lists and still beats B, because both lists back it.
+
+**What do the weights do?**
+They say how much each list counts. Same example with meaning 1 and keywords 3:
+
+```text
+A: 1/61 + 3/62 = 0.01639 + 0.04839 = 0.06478
+C: 1/63 + 3/61 = 0.01587 + 0.04918 = 0.06505
+```
+
+Now C is ahead of A, because C is first by keywords and keywords count three times. On the bench, leaning toward keywords was worse, and 1:1, 2:1 and 3:1 could not be told apart, so the default stays 1:1.
+
+**What happens after the merge?**
+The top `max(top_k * 3, 30)` jobs of the merged list go on to scoring. Scoring is unchanged.
+
+**How do you pick one side only?**
+`--retrieve dense` or `--retrieve keyword` (the default is `hybrid`), or `"retrieve"` in the request. `--dense-weight` and `--keyword-weight` set the weights.
+
+## Measuring retrieval (recall@k)
+
+**Why measure retrieval on its own?**
+A job that the first cut drops can never be shown, however good the scoring is. So the first question is: do the right jobs get through the cut?
+
+**When would you use this?**
+Any time a cheap first stage feeds an expensive second stage: search engines, recommenders, question answering over documents. Recall@K checks the first stage. nDCG and MRR check the final order.
+
+**What is recall@K?**
+Of the jobs that fit, the share that is among the first K. Like a fishing net: of the fish you wanted, how many are in the net?
+
+```text
+A resume has 10 fitting jobs.
+9 of them are among the first 30 candidates.
+recall@30 = 9 / 10 = 0.9
+```
+
+**Why 30?**
+The engine normally sends 30 candidates on to scoring. So recall@30 is the number that says how much the cut loses.
+
+**What is MRR?**
+Mean reciprocal rank. Find the position of the first strong fit in the top 10 and take 1 divided by it. Then average over the resumes. It answers: how far down do you read before the first really good job?
+
+```text
+Resume 1: first strong fit at position 1  ->  1/1 = 1.0
+Resume 2: first strong fit at position 2  ->  1/2 = 0.5
+Resume 3: first strong fit at position 1  ->  1/1 = 1.0
+MRR = (1.0 + 0.5 + 1.0) / 3 = 2.5 / 3 = 0.833
+```
+
+No strong fit in the top 10 counts as 0.
+
+**What is nDCG?**
+A score for the order of a list. It gives more for a strong fit than a partial one, and more for a good job near the top than near the bottom. Then it divides by the best score possible, so 1.0 means a perfect order.
+
+The gain of a job is 2^grade - 1: strong fit (grade 2) = 3, partial fit (grade 1) = 1, no fit = 0. The gain at position p is divided by log2(p + 1).
+
+A small example with a top 5 (the bench uses the top 10). The resume has 2 strong fits and 1 partial fit in total. The list came back as: strong, none, partial, strong, none.
+
+```text
+pos 1: gain 3, log2(2) = 1.000   3 / 1.000 = 3.000
+pos 2: gain 0                                0
+pos 3: gain 1, log2(4) = 2.000   1 / 2.000 = 0.500
+pos 4: gain 3, log2(5) = 2.322   3 / 2.322 = 1.292
+pos 5: gain 0                                0
+DCG = 3.000 + 0.500 + 1.292 = 4.792
+```
+
+The best possible order is strong, strong, partial:
+
+```text
+pos 1: 3 / 1.000 = 3.000
+pos 2: 3 / log2(3) = 3 / 1.585 = 1.893
+pos 3: 1 / 2.000 = 0.500
+ideal DCG = 3.000 + 1.893 + 0.500 = 5.393
+
+nDCG = 4.792 / 5.393 = 0.889
+```
+
+**What is the test data?**
+120 made-up job posts and 48 made-up resumes, written for this test. No real people or companies. 12 families, 2 tracks each, 5 posts per track: for example backend (java, pygo), mobile (ios, android), nursing (hospital, homecare). Four families are not software jobs: warehouse, driver, nursing, accounting. Each track has a "plain" resume (the field's usual words) and a "hard" one (the same real fit in other words: outcomes instead of buzzwords, or a career changer).
+
+**What traps are in it?**
+"Driver" is a truck driver in one family and a Linux device driver in another. Java against JavaScript. Data pipelines against CI/CD pipelines. And five resumes belong to people whose surname is a job word (Driver, Cook, Packer).
+
+**How are the labels made?**
+From the families, not from a person reading results and not from real hiring. For a resume, the 5 posts of its own track are a strong fit, the 5 posts of the other track in its family are a partial fit, and the other 110 are no fit. This matters: I could not nudge the labels toward my own results, because the labels were fixed by how the data was built.
+
+**The main results?**
+Means over the 48 resumes. Real MiniLM weights, built-in store, trained scorer, run on a Colab CPU machine. These are quality numbers, so the hardware does not change them.
+
+| Retrieve | any@10 | any@30 | any@50 | strong@10 | strong@30 |
+|---|---|---|---|---|---|
+| Keyword only | 0.642 | 0.854 | 0.925 | 0.883 | 0.967 |
+| Dense only (the old way) | 0.710 | 0.940 | 0.977 | 0.904 | 0.996 |
+| Hybrid 1:1 (the default) | 0.700 | 0.935 | 0.979 | 0.938 | 0.987 |
+| Hybrid, dense 2 : keyword 1 | 0.719 | 0.954 | 0.979 | 0.938 | 0.996 |
+| Hybrid, dense 3 : keyword 1 | 0.725 | 0.952 | 0.979 | 0.933 | 0.996 |
+| Hybrid, dense 1 : keyword 2 | 0.685 | 0.917 | 0.971 | 0.925 | 0.983 |
+| Hybrid, dense 1 : keyword 3 | 0.677 | 0.898 | 0.960 | 0.917 | 0.979 |
+
+Plain against hard resumes:
+
+| Retrieve | any@30 plain | any@30 hard | strong@10 plain | strong@10 hard |
+|---|---|---|---|---|
+| Keyword | 0.938 | 0.771 | 0.992 | 0.775 |
+| Dense | 0.979 | 0.900 | 0.975 | 0.833 |
+| Hybrid | 0.983 | 0.887 | 0.992 | 0.883 |
+
+Software against non-software families, any@30: keyword 0.800 / 0.963, dense 0.919 / 0.981, hybrid 0.906 / 0.994.
+
+**What do they mean?**
+- Keywords alone lose the most on hard resumes: any@30 0.771 against 0.900 for dense. A resume that describes the work in other words shares few words with the post. Meaning is what finds those.
+- Hybrid is best at the very top for strong fits: strong@10 0.938 against 0.904 for dense and 0.883 for keyword. On hard resumes 0.883 against 0.833 and 0.775. Exact words help rank the closest posts first.
+- At recall@30, dense and hybrid are the same within noise: 0.940 against 0.935. Do not claim hybrid "finds more" at 30. It does not.
+- The weights 1:1, 2:1 and 3:1 cannot be told apart on 48 resumes (1 to 2 points). Leaning toward keywords is worse: any@30 0.917 for 1:2 and 0.898 for 1:3. The default stays 1:1 and was not tuned on this set.
+
+**And the final top 10?**
+With the usual 30 candidates: recall@10 = 0.70, nDCG@10 = 0.84, MRR of the first strong fit = 0.94. Plain resumes: 0.78, 0.92, 1.00. Hard resumes: 0.62, 0.77, 0.87.
+
+The honest finding: it is the same for keyword, dense and hybrid. Recall@10 is between 0.696 and 0.704 and nDCG between 0.843 and 0.846. Scoring every one of the 120 jobs with no cut at all gives 0.698 / 0.842 / 0.937.
+
+**What does that say?**
+With only 120 jobs and 30 candidates, the cut loses little. Whatever the first stage does, nearly the same good jobs reach scoring, and scoring puts them in the same order. So what limits the top 10 now is the scoring stage, not retrieval. That is where to work next. Retrieval matters more as the job list grows, because the cut gets harsher.
+
+**Is 0.70 bad?**
+It is a strict number. Many "misses" are neighbouring families: a Java backend resume gets Kafka streaming and DevOps posts in its top 10. The labels count those as wrong. A person reading them might not.
+
+**What are the limits of the bench?**
+- 48 resumes is small. One or two points is noise.
+- The texts are made up.
+- The labels are by family, not by who was actually hired.
+- Nothing was tuned on it, and tuning on it would only fit this set.
+
+**Was anything tried and dropped?**
+Yes. Letting a resume line count each job only once (its best hit) instead of adding up all its hits. No gain: dense any@30 0.925 against 0.940, hybrid 0.933 against 0.935. It was removed.
+
+**How fast were the three modes on that run?**
+Resume already in the cache, 120 jobs: keyword 5.0 ms, dense 7.5 ms, hybrid 8.1 ms per match.
+
+**How do you run it?**
+
+```bash
+python tools/bench_recall.py --weights "3:1,1:3" --score-all
+```
+
+It needs `minilm.bin`, starts its own engine and uses only the standard library. About a minute the first time on a laptop, seconds after that thanks to the embedding cache. `--qdrant URL` keeps the vectors in Qdrant, `--out file.json` writes every number.
 
 ## MiniLM on the GPU
 
@@ -233,19 +619,52 @@ They answer the question "did you consider X?" with a number instead of a guess.
 ## Where the time goes
 
 **How long does one match take, and which step is slow?**
-On a Tesla T4 machine, a 24-line resume against 400 job posts (8,000 lines): on the CPU about 1 second, of which 968 ms is the model embedding the resume. On the GPU 67 ms: 21 ms embedding, 35 ms search, 11 ms scoring. A resume that was seen before skips the model (its lines are in the cache) and takes 49 ms either way.
+On a Tesla T4 machine, a 24-line resume against 400 job posts (8,000 lines): on the CPU about 1 second, of which 968 ms is the model embedding the resume. On the GPU 67 ms: 21 ms embedding, 35 ms search, 11 ms scoring. A resume that was seen before skips the model (its lines are in the cache) and takes 49 ms either way. Those numbers were taken before the keyword search was added. The keyword step was measured later on a 2-core CPU machine: 1.8 ms on the same 400 posts.
 
 **How was it measured?**
-`match()` reads the clock between its stages and reports four numbers that add up to the total: embed, search, rerank, score. The server returns them as `timing_ms`. `tools/bench_match.py` runs 10 new resumes and takes the middle value, so one slow run does not skew it.
+`match()` reads the clock between its stages and reports five numbers that add up to the total: embed, search, keyword, rerank, score. The server returns them as `timing_ms`. `tools/bench_match.py` runs 10 new resumes and takes the middle value, so one slow run does not skew it.
 
 **What is the bottleneck now?**
 On the CPU, the model. On the GPU, the search: it compares each of the 24 resume lines with all 8,000 job vectors, one line at a time, on the CPU. That is 24 x 8,000 x 384 multiplications. It could run as one matrix multiply on the GPU, or use an index.
 
-**Why is the built-in search faster than Qdrant here?**
-At 8,000 vectors, comparing with everything takes about 1 ms per lookup. Each Qdrant lookup is an HTTP request, which costs more than that before any searching happens. Qdrant's index wins when there are millions of vectors, where comparing with everything would take seconds.
+**Is the built-in search still faster than Qdrant here?**
+It used to be, because every one of the 24 lookups to Qdrant was its own HTTP request. Now a match sends one batched request. On a 2-core CPU machine with Qdrant on the same machine, the Qdrant search step went from 33.4 ms to 9.6 ms for a resume seen before, and the built-in store took 15.9 ms there. See "One request instead of 24" below. Qdrant's index matters most when there are millions of vectors, where comparing with everything would take seconds.
 
 **What does the reranker cost?**
 141 seconds for a first match on that machine: 1,800 pairs, each a full pass through a 6-layer model, on two CPU cores. It did not improve accuracy either, so it is off.
+
+## One request instead of 24 (batching Qdrant searches)
+
+**What was the problem?**
+The meaning search asks one question per resume line: "which job lines are nearest to this one?" With Qdrant, each question was its own HTTP request. A 24-line resume meant 24 requests.
+
+**Why do round trips cost time?**
+Every request pays a fixed price before any searching happens: write the request, send it, the server reads and parses it, writes an answer, sends it back. Think of buying 24 things at a shop by walking there 24 times with one item on the list each time. The shopping is quick. The walking is the cost. One trip with the whole list is faster.
+
+**What is the fix?**
+One `POST /points/query/batch` request that carries all the lines. In the code it is `VectorStore::search_batch`. The built-in store has the same call and just loops inside it, since it has no network to save.
+
+**When would you use this?**
+Whenever many small calls go to the same service over a network: database queries, API calls, cache lookups. If the fixed cost per call is bigger than the work, batch them.
+
+**The numbers?**
+Measured with `tools/bench_match.py` and `QDRANT` set. 400 posts (8,000 lines), a 24-line resume, middle value of 10 matches. A 2-core CPU machine with Qdrant on the same machine. Not the T4 machine of the other timing tables.
+
+| Search step, Qdrant | Before | After |
+|---|---|---|
+| A resume seen before | 33.4 ms | 9.6 ms |
+| A new resume | 44.9 ms | 11.6 ms |
+
+About 3.5x to 4x. Check it: 33.4 / 9.6 = 3.5 and 44.9 / 11.6 = 3.9. For comparison the built-in store on that machine took 15.9 ms.
+
+**How do you know the batch gives the same answers?**
+Checked against a real Qdrant 1.20.2: 30 queries x 24 hits, batch against loop, 0 mismatches. `make test_retrieval` also checks that batch equals loop.
+
+**How can someone see it from outside?**
+The match answer has `store_calls`. With Qdrant it is 1. The built-in store counts one per resume line.
+
+**What is not tested?**
+On older Qdrant servers the code falls back to `/points/search/batch`. That fallback is written but was not tested, because only Qdrant 1.20.2 was available. Say so if asked.
 
 ## The language-model step
 
@@ -259,7 +678,7 @@ Cost. The matcher handles thousands of lines in tens of milliseconds. The model 
 No, and that was measured, not assumed. On the 237 labelled lines the matcher's AUC is 0.991. llama3.2:3b scored 0.928 and qwen2.5:7b 0.935, at 444 ms and 1,056 ms per line against under 1 ms. The small model also gave a marketing job 70 out of 100 for a systems resume. So the model's number is shown beside the matcher's and never replaces it or changes the order.
 
 **Then why have it?**
-For the sentence. The matcher can say which lines matched. It cannot say "JavaScript and TypeScript match, but lacks GIS and DevOps experience". Also, averaging the matcher with the larger model ranked the lines better than either alone (AUC 1.000), which suggests they make different mistakes. Say that carefully: the set is small and the matcher was trained on those same lines, so it is a lead, not a result.
+For the sentence. The matcher can say which lines matched. It cannot say "JavaScript and TypeScript match, but lacks GIS and DevOps experience". Also, averaging the matcher with the larger model ranked the lines better than either alone (AUC 1.000), which suggests they make different mistakes. Say that carefully: the set is small and the matcher was trained on those same lines, so the 1.000 is not a held-out number. It is a lead, not a result.
 
 **How do you make a language model return something a program can use?**
 Three things. The request carries a JSON schema (`format`), and Ollama then only lets the model produce JSON of that shape. Temperature is 0, so the same input gives the same output. And the reply is still checked: it must parse and hold a number and a sentence, and the number is kept inside 0 to 100. Anything else is turned away.
@@ -327,7 +746,36 @@ A worker slept until the time of the soonest "later" item, holding a reference t
 Not per item. The model work is the slow part and it runs one item at a time either way. Measured on a 2-core CPU: 100 posts in 2.5 s as a batch, 2.3 s as single requests. What bulk changes is that the request returns in milliseconds and nothing is lost on a failure. The GPU is what makes it fast: 300 new posts (6,000 lines) took 273 s on two CPU cores and 6.4 s on a Tesla T4, about 940 lines a second.
 
 **What would you improve?**
-Try embedding the lines of many posts in one GPU batch instead of one post at a time, and measure whether it beats 940 lines a second. Let a running batch be cancelled. Add a bulk upload to the page.
+Try embedding the lines of many posts in one GPU batch instead of one post at a time, and measure whether it beats 940 lines a second. Let a running batch be cancelled.
+
+## Bulk upload on the page
+
+**What is on the page?**
+A "Bulk upload" area under the two main panels (`demo.html`). "Match many resumes": pick many PDF or .txt files at once, or one .json file that is a list of {name, resume}. "Add many job posts": one .json file that is a list of {title, company, url, text}, or many .txt files, where the file name becomes the title.
+
+**How does the progress bar work?**
+Polling. The upload request returns an id at once. Then the page asks `GET /v1/bulk/{id}` once a second and redraws the bar from the answer: done, retrying, failed, and a clear finished state. Like checking a parcel's tracking page every so often. The server never has to push anything, which keeps the server simple.
+
+**When would you use polling?**
+For slow background work where a one-second delay in the display does not matter. If updates had to be instant, you would use server-sent events or a WebSocket instead.
+
+**What happens to items that fail?**
+The card shows a failed list with each item's reason and a "Retry failed" button. The button calls `POST /v1/bulk/{id}/retry`, which puts the failed items back in the line.
+
+**What if the page is reloaded in the middle of a batch?**
+The batch is picked up again. The page remembers the ids of its batches in the browser (`localStorage`), and after a reload it asks the server about each one. The work itself never stopped, because it runs on the server, not in the page.
+
+**What is shown when a batch finishes?**
+For resumes: a table of resume, best job and fit %, and each row opens to show its top jobs. For job posts: the job list refreshes.
+
+**What about the limits?**
+500 items and 8 MB per batch. The page checks both before sending and shows a plain message, so nobody waits for an upload that the server would refuse.
+
+**How is it tested?**
+`tools/check_bulk_page.py` drives the real page in a browser (Python Playwright) against a real server. 27 checks in the normal run. 9 in the failures run (`--failures`), where the server is started with `--fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000` so that items fail and the Retry button has work to do.
+
+**What was not verified?**
+PDF files in bulk (only .txt and .json were run), the "server unreachable" message, and the 8 MB message.
 
 ## Resume parsing
 

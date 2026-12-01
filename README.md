@@ -66,6 +66,8 @@ Under the resume box it also shows what it read: name, school, degree, projects,
 
 In plain words: a librarian who has read a one-line summary of every line in your resume. When a job post says "experience with databases", the librarian finds the resume lines closest in meaning, even if the words differ ("stored orders in PostgreSQL"). A second, smaller model then decides whether that is close enough to count.
 
+Before any of that, the job list is cut down to the posts worth a close look. Two quick searches do it. One looks for the resume's own words in each post, which is good at exact names like "C#". The other looks for posts that mean the same, which still works when the words differ. Their two rankings are merged, and only the top of the merged list is scored line by line.
+
 ```text
 Resume (PDF / Word / image / text)            Job posts
         │                                         │
@@ -81,8 +83,11 @@ Resume (PDF / Word / image / text)            Job posts
 │    ├── GPU: all lines padded and run as one batch            │
 │    └── LRU cache on disk: nothing is embedded twice          │
 │                                                              │
-│ 3. Retrieve candidate jobs                                   │
-│    └── Vector search: built-in exact search, or Qdrant       │
+│ 3. Pick the candidate jobs, two ways                         │
+│    ├── Keywords: BM25 word search over every job post        │
+│    ├── Meaning: vector search, built-in or Qdrant            │
+│    └── The two rankings are merged by rank. The top of       │
+│        the merged list (usually 30 jobs) goes on.            │
 │                                                              │
 │ 4. Score each requirement                                    │
 │    ├── Meaning: closest resume line, and the top three       │
@@ -90,10 +95,13 @@ Resume (PDF / Word / image / text)            Job posts
 │    └── A logistic regression trained here turns those into   │
 │        the chance the requirement is met                     │
 │                                                              │
-│ 5. Rank the jobs                                             │
+│ 5. Optional, off by default: a reranker model                │
+│    └── Reads each requirement with its closest resume lines  │
+│                                                              │
+│ 6. Rank the jobs                                             │
 │    └── Required lines count more than preferred ones         │
 │                                                              │
-│ 6. Optional: a language model reads the top three            │
+│ 7. Optional: a language model reads the top three            │
 │    └── A score and one sentence each; the ranking stays      │
 └──────────────────────────────────────────────────────────────┘
         │
@@ -103,11 +111,33 @@ Web page  +  JSON API (OpenAI-style embeddings and completions)
 
 Why both meaning and skills: an embedding knows "PostgreSQL" and "MySQL" are similar, which is exactly why it cannot tell you which one is missing. So named tools are also checked literally.
 
+### The layers of a match
+
+Each layer is slower and smarter than the one before, and sees fewer jobs.
+
+| Layer | What it does | On by default |
+| :--- | :--- | :--- |
+| 1. Retrieval | Keywords (BM25) and meaning (vector votes), merged by rank | Yes |
+| 2. Scoring | Requirement by requirement: meaning, about 220 named-skill checks, the trained scorer | Yes |
+| 3. Reranker | A cross-encoder reads requirement and resume line together | No. Optional, `--reranker` |
+| 4. Language model | A second opinion on the top few jobs | No. Optional, `--llm` |
+
+How layer 1 works:
+
+- **Meaning.** Each resume line asks the vector store for its 24 nearest job lines. The similarities are added up per job ("votes"). Jobs that keep showing up rank high.
+- **Keywords.** A word index over the job posts, scored with BM25 (`bm25.cpp`, no library). One document per job: its title and its scored lines. Rare words count more, a repeated word counts less each time, and a long post does not win just by being long. Tech names stay whole, so "c" is a different word from "c++" and "c#".
+- **Merge.** Reciprocal Rank Fusion: `1/(60 + rank by meaning) + 1/(60 + rank by keywords)`. Only the ranks are used, so the two kinds of score never have to be comparable. A job missing from one list gets nothing from it.
+- **Cut.** The top `max(top_k * 3, 30)` of the merged list go on to scoring. Scoring itself did not change.
+
+Two details. The candidate's own name is taken out of the keyword search (the resume reader finds it), so a person called "Dana Driver" does not match truck-driver posts by surname. Only the first place the name stands, the header, is removed. And if the vector store cannot be reached, the match falls back to keyword-only candidates and says so in `warning`.
+
+`--retrieve dense` gives back the old meaning-only behaviour. Its results were checked to be byte-identical to the previous version: 36 jobs, 9 resumes, `top_k` 10 and 3, built-in store and Qdrant, hand-tuned scoring.
+
 ---
 
 ## How Accurate Is It?
 
-Measured, not guessed. All numbers below are from a Tesla T4 with the real model weights. The test set is small and the labels are one person's, so read the matching numbers as a sanity check, not a benchmark.
+Measured, not guessed. The numbers in this section are from a Tesla T4 with the real model weights, unless a line says otherwise. The test set is small and the labels are one person's, so read the matching numbers as a sanity check, not a benchmark.
 
 **The engine gives the same answers as PyTorch**
 
@@ -140,9 +170,26 @@ One resume of 24 lines against 400 saved job posts (8,000 lines), on the same Te
 
 Search and scoring run on the CPU in both builds, so their numbers are the same within noise. Once the model is on the GPU, search is the largest step.
 
+This table was measured before the keyword search was added, so it has no row for it. The keyword step was measured later on a different machine (2-core CPU, same 400 posts): 1.8 ms. `tools/bench_match.py` now prints it as a "keywords" column.
+
 The reranker stage, when turned on, adds 141 s to a first match on this machine: it reads 1,800 requirement-and-line pairs on two CPU cores. That cost, for no gain in accuracy, is the other reason it is off.
 
-With Qdrant as the store (measured on a different 2-core machine), search took 50 ms against 20 ms for the built-in store. At 8,000 vectors the built-in search is faster because each of the 24 lookups to Qdrant is an HTTP request; Qdrant is for when there are far more vectors than this.
+**Qdrant: one request per match instead of 24**
+
+A match used to send Qdrant one HTTP request per resume line, 24 for a 24-line resume. Now all the lines go in one request (`POST /points/query/batch`). The built-in store has the same batch call and just loops inside it.
+
+Measured with `tools/bench_match.py` and `QDRANT` set: 400 posts (8,000 lines), a 24-line resume, middle value of 10 matches. This was a 2-core CPU machine with Qdrant running on the same machine. It is not the T4 machine of the tables above.
+
+| Search step, Qdrant | One request per line | One batched request |
+| :--- | :--- | :--- |
+| A resume seen before | 33.4 ms | 9.6 ms |
+| A new resume | 44.9 ms | 11.6 ms |
+
+That is about 3.5x to 4x. For comparison, the built-in store on that machine took 15.9 ms.
+
+Checked against a real Qdrant 1.20.2: the batch gives the same hits as the loop (30 queries x 24 hits, 0 mismatches). The response's `store_calls` shows the change: 1 with Qdrant. The built-in store counts one per resume line.
+
+Not tested: on older Qdrant servers the code falls back to `/points/search/batch`. That fallback is written, but only Qdrant 1.20.2 was available, so it has never run against an old server.
 
 **The matching: trained beats hand-tuned**
 
@@ -162,19 +209,106 @@ With Qdrant as the store (measured on a different 2-core machine), search took 5
 | Marketing student | Marketing internship, 84% | Under 14% |
 | Nursing student | Nursing externship, 97% | Under 5% |
 
-**Three ideas that were tested and dropped**
+**Four ideas that were tested and dropped**
 
 | Idea | Result | Verdict |
 | :--- | :--- | :--- |
 | A cross-encoder reranker reads each requirement together with its three closest resume lines | AUC 0.887 on its own, against 0.974 for the embedding. Adding it to the scorer: 0.987 against 0.989 | Off by default. It was trained on web search questions, not resumes |
 | GPT-2 as a second opinion: does the resume line make the requirement more likely? | AUC 0.67 | Dropped |
 | GPT-2 flags garbled text from image uploads | Caught 43% of lightly garbled lines; a check with no model caught 26% | Not worth loading a 500 MB model |
+| Best-hit votes: a resume line counts each job once (its best hit) instead of adding up all its hits | Recall@30 on the recall bench below: meaning-only 0.925 against 0.940, hybrid 0.933 against 0.935 | No gain, removed |
 
-The reranker still runs and still matches PyTorch; `--reranker` turns it on.
+The reranker still runs and still matches PyTorch. It is optional and off by default; `--reranker` turns it on.
 
 **Qdrant**
 
 Tested against a real Qdrant 1.20.2 server with 48 jobs (608 vectors). Same ranking as the built-in search, deleting a job removed exactly that job's vectors, and the full server test suite passed with Qdrant as the store.
+
+---
+
+## Does the First Cut Find the Right Jobs?
+
+The first cut (step 3 above) decides which jobs get scored at all. A job it drops can never be shown. So it was measured on its own, with `tools/bench_recall.py`.
+
+These numbers are about quality, not speed. They came from a run on a Colab CPU machine, not the T4, and they do not depend on the hardware. Real MiniLM weights, built-in store, trained scorer. Every number is the mean over 48 resumes.
+
+**The data**
+
+120 made-up job posts and 48 made-up resumes, written for this test. No real people or companies. They are in `bench/`.
+
+- 12 families, 2 tracks each, 5 posts per track. For example backend (java, pygo), frontend (react, vue), nursing (hospital, homecare). The full list is in [bench/README.md](bench/README.md).
+- Four of the families are not software jobs: warehouse, driver, nursing, accounting. These are the kind of roles a staffing agency fills.
+- Each track has 2 resumes. A "plain" one uses the field's usual vocabulary. A "hard" one is the same real fit described in other words: outcomes instead of buzzwords, or a career changer. That makes 24 plain and 24 hard.
+- Traps on purpose: "driver" means truck driver in one family and Linux device driver in another; Java against JavaScript; data pipelines against CI/CD pipelines; and five resumes belong to people whose surname is a job word (Driver, Cook, Packer).
+
+**The labels**
+
+The labels come from the families. Nobody read the results to make them, and they do not come from real hiring. For a resume, the 5 posts of its own track are a strong fit, the 5 posts of the other track in its family are a partial fit, and the other 110 are no fit.
+
+**What is measured**
+
+- **Recall@K of the first cut.** Of the resume's fitting jobs, the share that is among the first K candidates, for K = 10, 30 and 50. "Any fit" counts all 10 fitting jobs, "strong fit" counts the 5 strong ones. The engine normally sends 30 candidates on to scoring, so recall@30 is the number that says how much the cut loses.
+- **End to end.** The top 10 after scoring: recall@10 for any fit, nDCG@10 (a score that also rewards putting strong fits higher), and MRR (one divided by the position of the first strong fit).
+
+**The first cut**
+
+| Retrieve | any@10 | any@30 | any@50 | strong@10 | strong@30 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Keyword only | 0.642 | 0.854 | 0.925 | 0.883 | 0.967 |
+| Dense only (what the engine did before) | 0.710 | 0.940 | 0.977 | 0.904 | 0.996 |
+| Hybrid 1:1 (the default now) | 0.700 | 0.935 | 0.979 | 0.938 | 0.987 |
+| Hybrid, dense 2 : keyword 1 | 0.719 | 0.954 | 0.979 | 0.938 | 0.996 |
+| Hybrid, dense 3 : keyword 1 | 0.725 | 0.952 | 0.979 | 0.933 | 0.996 |
+| Hybrid, dense 1 : keyword 2 | 0.685 | 0.917 | 0.971 | 0.925 | 0.983 |
+| Hybrid, dense 1 : keyword 3 | 0.677 | 0.898 | 0.960 | 0.917 | 0.979 |
+
+"Dense" is the meaning search.
+
+**Plain against hard resumes (first cut)**
+
+| Retrieve | any@30 plain | any@30 hard | strong@10 plain | strong@10 hard |
+| :--- | :--- | :--- | :--- | :--- |
+| Keyword | 0.938 | 0.771 | 0.992 | 0.775 |
+| Dense | 0.979 | 0.900 | 0.975 | 0.833 |
+| Hybrid | 0.983 | 0.887 | 0.992 | 0.883 |
+
+Software against non-software families, any@30: keyword 0.800 / 0.963, dense 0.919 / 0.981, hybrid 0.906 / 0.994.
+
+**End to end (top 10 after scoring, the usual 30 candidates)**
+
+| | recall@10 | nDCG@10 | MRR of the first strong fit |
+| :--- | :--- | :--- | :--- |
+| All 48 resumes | 0.70 | 0.84 | 0.94 |
+| Plain resumes | 0.78 | 0.92 | 1.00 |
+| Hard resumes | 0.62 | 0.77 | 0.87 |
+
+The first row is the same for keyword, dense and hybrid: recall@10 between 0.696 and 0.704, nDCG between 0.843 and 0.846. Scoring every one of the 120 jobs with no cut at all gives 0.698 / 0.842 / 0.937.
+
+**How to read it**
+
+- **Keywords alone lose the most on hard resumes** (any@30 0.771 against 0.900 for dense). A resume that describes the work in other words shares few words with the post. Meaning is what finds those.
+- **Hybrid is best at the very top for strong fits**: strong@10 0.938 against 0.904 for dense and 0.883 for keyword. On hard resumes 0.883 against 0.833 and 0.775. Exact words help rank the closest posts first.
+- **At recall@30, dense and hybrid are the same within noise** (0.940 against 0.935).
+- **The weights 1:1, 2:1 and 3:1 cannot be told apart** on 48 resumes. The differences are 1 to 2 points. Leaning toward keywords (1:2, 1:3) is worse (any@30 0.917 and 0.898). The default stays 1:1. It was not tuned on this set.
+- **The final top 10 does not change with the retrieval method**, not even when nothing is cut. With only 120 jobs and 30 candidates, the cut loses little. What limits the top 10 now is the scoring stage, not retrieval. Retrieval matters more as the job list grows, because the cut gets harsher.
+- **Many "misses" are neighbouring families.** A Java backend resume gets Kafka streaming and DevOps posts in its top 10. The labels count those as wrong; a person reading them might not. So 0.70 is a strict number.
+
+**Limits of this test**
+
+- 48 resumes is small. One or two points is noise.
+- The texts are made up.
+- The labels are by family, not by who was actually hired.
+- Nothing was tuned on it, and tuning on it would only fit this set.
+
+Speed on the same run (resume already in the cache, 120 jobs): keyword 5.0 ms, dense 7.5 ms, hybrid 8.1 ms per match.
+
+**Run it**
+
+```bash
+python tools/bench_recall.py --weights "3:1,1:3" --score-all
+```
+
+It needs `minilm.bin`, starts its own engine, and uses only Python's standard library. About a minute the first time on a laptop, seconds after that thanks to the embedding cache. `--qdrant URL` keeps the vectors in Qdrant. `--out file.json` writes every number.
 
 ---
 
@@ -198,17 +332,22 @@ docker run -p 6333:6333 qdrant/qdrant
 ./engine --serve --qdrant http://127.0.0.1:6333
 ```
 
+Qdrant holds the vectors for the meaning search. The keyword index stays in the engine's memory; Qdrant's sparse vectors are not used.
+
 ## Bulk Uploads
 
 Add hundreds of job posts, or match hundreds of resumes, in one request. The request is answered at once with an id; the work happens in the background and you ask how it is going.
 
 ```bash
 curl http://127.0.0.1:8080/v1/bulk/jobs -H "Content-Type: application/json" \
-  -d '{"jobs": [{"title": "Backend Intern", "company": "Acme", "text": "Requirements\n- Python\n- SQL"}, ...]}'
-# {"id": "3f9a1c2b7d10", "total": 200, "status": "/v1/bulk/3f9a1c2b7d10"}
+  -d '{"jobs": [{"title": "Backend Intern", "company": "Acme",
+                 "text": "Requirements\n- Python\n- SQL"}, ...]}'
+# {"id": "3f9a1c2b7d10", "total": 200,
+#  "status": "/v1/bulk/3f9a1c2b7d10"}
 
 curl http://127.0.0.1:8080/v1/bulk/3f9a1c2b7d10
-# {"state": "running", "total": 200, "done": 131, "failed": 1, "retrying": 2, "failed_items": [...]}
+# {"state": "running", "total": 200, "done": 131, "failed": 1,
+#  "retrying": 2, "failed_items": [...]}
 ```
 
 What keeps an item from being lost or done twice:
@@ -235,6 +374,22 @@ The bulk tests also pass on the GPU build, including the `kill -9` restart.
 
 Bulk is not faster per item than single requests on the same machine: on a 2-core CPU, 100 short posts took 2.5 s as one batch and 2.3 s as 100 requests. What changes is that the request returns in milliseconds instead of holding a connection open, and nothing is lost if something fails part way.
 
+### Bulk upload on the page
+
+The page has a "Bulk upload" area under the two main panels.
+
+- **Match many resumes.** Pick many PDF or .txt files at once, or one .json file that is a list of `{name, resume}`.
+- **Add many job posts.** One .json file that is a list of `{title, company, url, text}`, or many .txt files (the file name becomes the title).
+- **Progress.** Each batch gets a card with a progress bar. The page asks `GET /v1/bulk/{id}` once a second and shows done, retrying and failed, and a clear finished state.
+- **Failures.** A failed list with each item's reason, and a "Retry failed" button (`POST /v1/bulk/{id}/retry`).
+- **Results.** When a resume batch finishes: a table of resume, best job and fit %, and each row opens to show its top jobs. When a job batch finishes, the job list refreshes.
+- **Reload.** A batch that is still running is picked up again after the page is reloaded.
+- **Limits.** The 500-item and 8 MB limits are checked in the page before sending, with a plain message.
+
+Checked by `tools/check_bulk_page.py`, which drives the real page in a browser (Python Playwright) against a real server: 27 checks in the normal run, and 9 in the failures run (`--failures`, with the server started with `--fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000`).
+
+Not verified: PDF files in bulk (only .txt and .json were run), the "server unreachable" message, and the 8 MB message.
+
 ---
 
 ## A Second Opinion from a Language Model
@@ -243,12 +398,15 @@ Off by default. With `--llm`, the best three jobs of each match are also read by
 
 ```bash
 ollama pull qwen2.5:7b
-./engine --serve --llm http://127.0.0.1:11434        # --llm-model, --llm-top N, --llm-timeout S
+./engine --serve --llm http://127.0.0.1:11434
+# also: --llm-model, --llm-top N, --llm-timeout S
 ```
 
 ```text
-Esri       fit 52%   second opinion 75   JavaScript and TypeScript match, but lacks GIS and DevOps experience.
-Hospital   fit  1%   second opinion  0   No nursing or clinical experience; skills are tech-related.
+Esri       fit 52%   second opinion 75
+           JavaScript and TypeScript match, but lacks GIS and DevOps experience.
+Hospital   fit  1%   second opinion  0
+           No nursing or clinical experience; skills are tech-related.
 ```
 
 The model never changes the matcher's score or the order of the jobs. If it is down, slow, or does not answer in the asked-for format, the match comes back without its opinion. An answer is remembered, so the same resume against the same job is asked once.
@@ -264,7 +422,7 @@ The same 237 labelled lines, on a Tesla T4. Each model was shown the whole resum
 | qwen2.5:7b | 0.935 | 95.8% | 1,056 ms |
 | The matcher and qwen2.5:7b, averaged | 1.000 | 95.4% | 1,056 ms |
 
-The matcher's numbers here are on lines it was trained on, so the comparison flatters it a little. Even so, neither model ranks the lines better, and both are several hundred times slower. Averaging the matcher with the larger model did rank the lines better than either alone, which suggests the two make different mistakes. It is a small set and a lead, not a result, and at a second per line it is too slow to use on every line.
+The matcher's numbers here are on lines it was trained on, so the comparison flatters it a little. Even so, neither model ranks the lines better, and both are several hundred times slower. Averaging the matcher with the larger model did rank the lines better than either alone, which suggests the two make different mistakes. But that 1.000 is not a held-out number: it was measured on the same labelled lines the comparison was made on, lines the matcher was also trained on. It is a small set and a lead, not a result, and at a second per line it is too slow to use on every line.
 
 Scoring whole jobs, the larger model picked the same best job as the matcher for all four test resumes. The smaller one disagreed once, and gave a marketing post 70 out of 100 for a systems-programming resume the matcher scored 6%. That is why the default is `qwen2.5:7b`, and why the model's number is shown next to the matcher's and never replaces it.
 
@@ -295,7 +453,7 @@ curl http://127.0.0.1:8080/v1/match \
 
 | Route | What it does |
 | :--- | :--- |
-| `POST /v1/match` | `resume`, `top_k`, `threshold`. Jobs ranked by fit, with every requirement scored. With `--llm`, the top jobs also carry `llm: {score, reason}`; `"llm": false` skips it |
+| `POST /v1/match` | `resume`, `top_k`, `threshold`. Jobs ranked by fit, with every requirement scored. With `--llm`, the top jobs also carry `llm: {score, reason}`; `"llm": false` skips it. Retrieval fields are listed below |
 | `GET /v1/jobs`, `POST /v1/jobs` | List the saved jobs, or add one: `title`, `company`, `url`, `text` |
 | `DELETE /v1/jobs/{id}` | Remove a job |
 | `POST /v1/parse` | `resume`. Returns it as fields: name, education, skills, projects, jobs |
@@ -306,6 +464,25 @@ curl http://127.0.0.1:8080/v1/match \
 | `POST /v1/embeddings` | `input`: a string or a list. Same format as OpenAI's embeddings API |
 | `POST /v1/completions` | `prompt`, `max_tokens`, `temperature`, `top_k`, `stream`. Same format as OpenAI's completions API |
 | `GET /stats`, `GET /health`, `GET /v1/models` | Counters, a liveness check, the loaded models |
+
+Extra fields for `POST /v1/match`:
+
+| Field | What it does |
+| :--- | :--- |
+| `"retrieve"` | `"hybrid"`, `"dense"` or `"keyword"`: how the candidate jobs are picked |
+| `"candidates"` | 1 to 500: how many jobs go on to scoring |
+| `"debug": true` | Adds `candidate_ids` to the answer: the job ids in retrieval order |
+| `"dense_weight"`, `"keyword_weight"` | The merge weights for this request. Only read with `"debug": true` |
+
+The answer always has `retrieve` (the mode that was used) and `store_calls` (searches sent to the vector store). `timing_ms` has a `keyword` entry next to the others.
+
+Flags for the same thing when starting the engine:
+
+| Flag | What it does |
+| :--- | :--- |
+| `--retrieve hybrid\|dense\|keyword` | How candidates are picked. Default `hybrid` |
+| `--dense-weight F` | How much the meaning ranking counts in the merge. Default 1 |
+| `--keyword-weight F` | How much the keyword ranking counts in the merge. Default 1 |
 
 The server is written on raw POSIX sockets: one thread per connection, size limits and timeouts on everything a client controls, and streaming over server-sent events. It listens on 127.0.0.1 only; `--host 0.0.0.0` opens it up.
 
@@ -325,6 +502,7 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 
 ```text
 ├── matcher.*          # Splits resumes and job posts, skills list, scoring
+├── bm25.*             # Keyword search (BM25 index) and the rank merge
 ├── scorer.*           # Logistic regression: predict, and train
 ├── scorer.txt         # The trained weights
 ├── resume.*           # Resume text to fields
@@ -350,10 +528,12 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 ├── export*.py         # Download weights into flat binary files
 ├── verify*.py         # Check every model against PyTorch
 ├── test_server.py     # Checks a running server
-├── test_bulk_server.py  # Bulk uploads against a real server, including kill -9
-├── test_llm_server.py   # The language-model step against a stand-in model server
-├── tools/             # Benchmarks, the language-model evaluation, the stand-in model server
-├── tests/             # Bulk logic checked without a model
+├── test_bulk_server.py  # Bulk uploads against a real server, with kill -9
+├── test_llm_server.py   # The language-model step against a stand-in server
+├── tools/             # Benchmarks, the recall bench, the bulk page check,
+│                      # the language-model evaluation, the stand-in server
+├── tests/             # Bulk and retrieval logic checked without a model
+├── bench/             # 120 made-up job posts and 48 resumes (recall bench)
 ├── data/              # The labelled lines the scorer was trained on
 ├── docs/              # Badge images for this page
 └── STUDY.md           # How it all works, as questions and answers
@@ -369,14 +549,19 @@ python verify.py            # GPT-2 against PyTorch
 python verify_reranker.py   # reranker (after: python export_reranker.py)
 ./engine --serve &
 python test_server.py       # every route, good input and bad
-make test_bulk              # bulk logic: retries, failed list, restart (no model needed)
-python test_bulk_server.py  # bulk against a real server: refused writes, kill -9
-python test_llm_server.py   # the language-model step: model down, slow, or talking nonsense
+make test_bulk              # bulk logic: retries, failed list, restart
+make test_retrieval         # keyword search and the rank merge (no model)
+python test_bulk_server.py  # bulk on a real server: refused writes, kill -9
+python test_llm_server.py   # language-model step: model down, slow, or nonsense
 ```
 
 ```text
 ALL PASSED
 ```
+
+`make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 21. All pass.
+
+The bulk area of the page has its own check, `tools/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file.
 
 The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with eight clients adding jobs and matching at the same time. So do both bulk tests and the language-model test.
 
@@ -391,7 +576,12 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 - **Files are read in the browser.** PDFs and images use PDF.js and Tesseract.js from a CDN, and only the text goes to the server. Reading text out of an image can misread letters.
 - **Simple GPU kernels.** One thread per output. Correct and batched, but not tuned.
 - **One user.** There is one saved job list and no login. GPT-2 requests run one at a time.
-- **Bulk is an API, not yet a button.** The page has no bulk upload. A batch holds up to 500 items, a running batch cannot be cancelled, and the model work still runs one item at a time.
+- **Bulk has limits.** A batch holds up to 500 items and 8 MB, a running batch cannot be cancelled, and the model work still runs one item at a time. On the page, PDF files in bulk, the "server unreachable" message and the 8 MB message were not verified.
+- **The keyword index is in memory.** It lives inside the engine, and Qdrant's sparse vectors are not used. So the keyword side does not scale past one machine. That is fine at this size, since the engine holds every job in memory anyway.
+- **The recall bench is small and made up.** 48 resumes and 120 posts written for the test, labelled by family and not by real hiring. One or two points is noise, and nothing was tuned on it.
+- **Scoring is what limits the top 10 now.** On the bench the final top 10 is the same for every retrieval method, even with no cut at all. With only 120 jobs the cut loses little, so the scoring stage is the limit, not retrieval.
+- **The reranker is optional and off by default.** It did not improve accuracy and is very slow on a CPU.
+- **The old-Qdrant fallback is untested.** Only Qdrant 1.20.2 was available.
 - **The language model is a second opinion, not a judge.** It was less accurate than the matcher line by line, a small model can be confidently wrong, and it adds seconds. With `--llm`, resume and job text is sent to the Ollama server you point it at, so keep that on your own machine. A resume could also contain text written to steer the model. The text is fenced off and the reply is forced into a score and a sentence, but the score can still be nudged, which is one more reason it never replaces the matcher's.
 - **Bulk batches are kept on disk.** Resumes sent to `/v1/bulk/match` sit in the `bulk/` folder on the server until the batch is dropped (the 20 newest batches are kept).
 - **Tokenizer edge cases.** MiniLM's tokenizer matches Hugging Face on normal text; about 0.4% of random Unicode strings differ, all on rare characters. GPT-2's may split emoji differently.
@@ -404,5 +594,5 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 - **Languages:** C++17, CUDA. Python for exporting weights and for tests
 - **Models:** all-MiniLM-L6-v2, GPT-2 (124M), cross-encoder/ms-marco-MiniLM-L-6-v2, logistic regression trained in-repo, and optionally any Ollama model (tested: qwen2.5:7b, llama3.2:3b)
 - **Systems:** POSIX sockets and threads, server-sent events, LRU cache, hand-written JSON and tokenizers, a work queue with retries and an append-only journal
-- **Search:** built-in exact vector search, Qdrant over REST
+- **Search:** BM25 keyword index and Reciprocal Rank Fusion written here, built-in exact vector search, Qdrant over REST
 - **Verification:** PyTorch and Hugging Face as the reference, ASan, UBSan, TSan
