@@ -784,3 +784,69 @@ Rules. Find the section headings (Education, Skills, Projects, Experience). Befo
 
 **Why rules and not a model?**
 Resumes follow a few layouts, so rules get most of them and every decision can be read in the code. The cost is that an unusual layout is read wrong, which is why anything it cannot place goes under "other" instead of being dropped.
+
+## Tests on every push (CI)
+
+**What is CI?**
+Continuous integration. Every time code is pushed to GitHub, a fresh computer in GitHub's cloud (GitHub Actions) downloads the repo, builds it and runs the tests. If anything fails, the commit gets a red X. Like a building inspector who checks every change before anyone moves in. The setup lives in `.github/workflows/tests.yml`.
+
+**When does it run?**
+On every push to `main`, on every pull request, and by hand from the Actions tab (`workflow_dispatch`).
+
+**What are the two jobs?**
+1. **build**: needs no model, so it is fast. It builds the engine with `-Wall -Werror`, so a single compiler warning fails the build. It also builds `engine_emu`, the GPU kernels compiled as plain CPU loops, so the CUDA code is checked on a machine with no GPU. Then it runs `make test_retrieval` (keyword search, rank merge, batch search) and `make test_bulk` (queue, retries, failed list, restart).
+2. **model**: uses the real MiniLM weights. It installs CPU-only PyTorch, runs `export_minilm.py` to download MiniLM and write `minilm.bin`, then:
+   - `verify_minilm.py`: the engine's tokens and embeddings must match PyTorch's.
+   - Starts a real server and runs `test_server.py` against every route.
+   - `test_bulk_server.py`: bulk uploads with refused writes and a `kill -9` in the middle.
+   - `test_llm_server.py`: the language-model step against a stand-in model.
+   - `tools/bench_recall.py`: prints the recall table.
+
+**Why does the model job need `needs: build`?**
+It only starts if the build job passed. No point downloading a 90 MB model to test code that does not compile.
+
+**Why export MiniLM in CI instead of keeping it in the repo?**
+The weights are 90 MB, too big to keep in git. The export script downloads them from Hugging Face each run. This is also why the quality numbers are real in CI: the sandbox used to write the code could not reach Hugging Face and only had random weights.
+
+**Why CPU-only PyTorch?**
+GitHub's free machines have no GPU. The CPU build is a much smaller download, and PyTorch is only used to export the model and to check the engine against it. The engine itself never uses PyTorch.
+
+**What does it not test?**
+The CUDA kernels on a real GPU (only the CPU emulation), Qdrant (no Qdrant server in CI), and the bulk page in a browser (`check_bulk_page.py` needs Playwright and is run by hand).
+
+**How long does it take?**
+The first run took about 4 minutes and passed.
+
+## Running the demo yourself
+
+**How do I start it?**
+```bash
+source venv/bin/activate      # the Python environment from the README
+python export_minilm.py       # only the first time: downloads MiniLM, writes minilm.bin
+make engine
+./engine --serve              # then open http://127.0.0.1:8080
+```
+It listens on 127.0.0.1 only, so only your own computer can open it. `--port` changes the port. `--qdrant URL` uses Qdrant instead of the built-in store. `--llm URL` turns on the second opinion from Ollama.
+
+**What do I do on the page?**
+1. Put a resume in the left box: paste text, or drop a PDF, Word file or screenshot.
+2. Add job posts on the right: title, company and the whole description. The more of the description, the better, because each requirement line gets scored.
+3. Press **Match**.
+
+**What does a result card show?**
+- **Rank and fit %**: the jobs sorted best first. Under the % it says "X of Y lines matched", how many of the job's requirement lines the resume covers.
+- **"in the resume"** tags: named skills from the job that the resume has.
+- **"not in the resume"** tags: named skills from the job that the resume is missing.
+- **"second opinion N%"**: only if `--llm` is on. The language model's own score and a one-line reason.
+- **"line by line"**: open it to see every requirement with its score and the resume line that answered it, or "nothing in the resume comes close".
+
+**What should I try when showing it to someone?**
+Use your own resume and one job that fits and one that does not, so the ranking is obvious. Open "line by line" on the top job and point at a match where the words differ but the meaning is the same (that is MiniLM). Then show a "not in the resume" tag and say what you would learn next.
+
+**How do I check it is healthy without the page?**
+`curl localhost:8080/health`. Then `python test_server.py http://127.0.0.1:8080` runs every route.
+
+**What usually goes wrong?**
+- The server prints "resume matcher: not loaded (no minilm.bin)" at startup: run `python export_minilm.py` first.
+- Port already in use: another server is still running. Stop it, or use `--port 8081`.
+- Every fit looks the same: the weights are wrong (for example a random test export). Re-run the export.
