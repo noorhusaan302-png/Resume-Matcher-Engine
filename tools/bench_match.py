@@ -71,11 +71,11 @@ try:
         rows["again"].append(call("/v1/match", {"resume": text, "top_k": 10}))
     m = rows["new"][0]
     print("each match: %d resume lines, %d of %d jobs scored after search" % (m["resume_lines"], m["jobs_scored"], m["jobs_total"]))
-    print("%-22s %9s %9s %9s %9s %9s" % ("middle value, ms", "embed", "search", "rerank", "score", "total"))
+    print("%-22s %9s %9s %9s %9s %9s %9s" % ("middle value, ms", "embed", "keywords", "search", "rerank", "score", "total"))
     for name, label in (("new", "new resume"), ("again", "same resume again")):
         mid = lambda key: statistics.median(x["timing_ms"][key] for x in rows[name])
         total = statistics.median(x["seconds"] * 1000 for x in rows[name])
-        print("%-22s %9.1f %9.1f %9.1f %9.1f %9.1f" % (label, mid("embed"), mid("search"), mid("rerank"), mid("score"), total))
+        print("%-22s %9.1f %9.1f %9.1f %9.1f %9.1f %9.1f" % (label, mid("embed"), mid("keyword"), mid("search"), mid("rerank"), mid("score"), total))
 finally:
     proc.terminate()
     proc.wait()
