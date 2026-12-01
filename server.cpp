@@ -7,7 +7,10 @@
 //   POST   /v1/jobs           add a job post {title, company, url, text}
 //   DELETE /v1/jobs/{id}      remove one
 //   POST   /v1/match          {resume, top_k, threshold, llm} -> jobs ranked by fit; with --llm, the top few
-//                             also get a language model's score and one-sentence reason
+//                             also get a language model's score and one-sentence reason.
+//                             Optional: "retrieve": "hybrid"|"dense"|"keyword" (how candidates are picked),
+//                             "candidates": N (how many go on to scoring), "debug": true (adds "candidate_ids";
+//                             with debug, "dense_weight" and "keyword_weight" set the fusion weights)
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
 //   POST   /v1/bulk/match     {resumes:[{name, resume}, ...], top_k, threshold} -> match many resumes in the background
@@ -602,18 +605,45 @@ void handle_match(Server &sv, int fd, const std::string &body) {
     if (!j["llm"].is_null() && !j["llm"].is_bool()) { send_error(fd, 400, "llm must be true or false"); return; }
     bool want_llm = j["llm"].is_null() ? true : j["llm"].b;   // on when the server has a model, unless the request says no
 
+    // How candidates are picked: the server's defaults (--retrieve and the weights), unless the request says otherwise.
+    MatchOptions mo = sv.matcher->match_defaults();
+    if (!j["retrieve"].is_null() && !(j["retrieve"].is_string() && parse_retrieve(j["retrieve"].s, mo.retrieve))) {
+        send_error(fd, 400, "retrieve must be \"hybrid\", \"dense\" or \"keyword\"");
+        return;
+    }
+    if (!j["candidates"].is_null()) {
+        const Json &c = j["candidates"];
+        if (!c.is_number() || c.n != (double)(int)c.n || c.n < 1 || c.n > Matcher::MAX_JOBS) {
+            send_error(fd, 400, "candidates must be a whole number between 1 and " + std::to_string(Matcher::MAX_JOBS));
+            return;
+        }
+        mo.candidates = (int)c.n;
+    }
+    if (!j["debug"].is_null() && !j["debug"].is_bool()) { send_error(fd, 400, "debug must be true or false"); return; }
+    mo.debug = j["debug"].is_bool() && j["debug"].b;
+    // The fusion weights can be tried per request, but only by somebody who is measuring (debug).
+    for (const char *key : {"dense_weight", "keyword_weight"}) {
+        const Json &w = j[key];
+        if (w.is_null()) continue;
+        if (!mo.debug) { send_error(fd, 400, std::string(key) + " needs \"debug\": true"); return; }
+        if (!w.is_number() || !(w.n >= 0 && w.n <= 100)) { send_error(fd, 400, std::string(key) + " must be a number between 0 and 100"); return; }
+        (key[0] == 'd' ? mo.w_dense : mo.w_keyword) = (float)w.n;
+    }
+
     MatchResult r;
     {
         std::lock_guard<std::mutex> g(sv.embed_lock);
-        r = sv.matcher->match(resume, (int)top_k, (float)threshold);
+        r = sv.matcher->match(resume, (int)top_k, (float)threshold, mo);
     }
     sv.n_matches++;
     std::vector<LlmVerdict> opinions;                         // outside the lock: other matches need not wait for the model
     double t_llm = want_llm ? llm_opinions(sv, resume, r, opinions) : 0;
     printf("match       %d resume lines  %d of %d jobs scored  cache %zu hit / %zu miss  %zu pairs reranked  %.2f s"
-           "  (embed %.1f ms, search %.1f ms, rerank %.1f ms, score %.1f ms, language model %.0f ms for %zu jobs)\n",
+           "  (embed %.1f ms, search %.1f ms in %d store calls, keywords %.1f ms, rerank %.1f ms, score %.1f ms,"
+           " language model %.0f ms for %zu jobs)  retrieve %s\n",
            r.resume_lines, r.jobs_considered, r.jobs_total, r.cache_hits, r.cache_misses, r.pairs_reranked, r.seconds,
-           r.t_embed * 1000, r.t_search * 1000, r.t_rerank * 1000, r.t_score * 1000, t_llm * 1000, opinions.size());
+           r.t_embed * 1000, r.t_search * 1000, r.store_calls, r.t_keyword * 1000, r.t_rerank * 1000, r.t_score * 1000,
+           t_llm * 1000, opinions.size(), r.retrieve.c_str());
     fflush(stdout);
 
     std::string o = "{\"object\":\"match\",\"jobs\":[";
@@ -643,11 +673,13 @@ void handle_match(Server &sv, int fd, const std::string &body) {
          ",\"jobs_scored\":" + std::to_string(r.jobs_considered) + ",\"threshold\":" + json_number(threshold, 3) +
          ",\"cache\":{\"hits\":" + std::to_string(r.cache_hits) + ",\"misses\":" + std::to_string(r.cache_misses) +
          "},\"seconds\":" + json_number(r.seconds, 4) + ",\"timing_ms\":{\"embed\":" + json_number(r.t_embed * 1000, 4) +
-         ",\"search\":" + json_number(r.t_search * 1000, 4) + ",\"rerank\":" + json_number(r.t_rerank * 1000, 4) +
+         ",\"search\":" + json_number(r.t_search * 1000, 4) + ",\"keyword\":" + json_number(r.t_keyword * 1000, 4) + ",\"rerank\":" + json_number(r.t_rerank * 1000, 4) +
          ",\"score\":" + json_number(r.t_score * 1000, 4) + ",\"llm\":" + json_number(t_llm * 1000, 5) +
          "},\"vector_store\":" + json_string(r.store) +
          ",\"scoring\":" + json_string(r.scoring) + ",\"reranked\":" + (r.reranked ? "true" : "false") +
-         ",\"pairs_reranked\":" + std::to_string(r.pairs_reranked);
+         ",\"pairs_reranked\":" + std::to_string(r.pairs_reranked) +
+         ",\"retrieve\":" + json_string(r.retrieve) + ",\"store_calls\":" + std::to_string(r.store_calls);
+    if (mo.debug) o += ",\"candidate_ids\":" + json_list(r.candidate_ids);
     if (sv.llm) o += ",\"llm_model\":" + json_string(sv.llm->options().model) + ",\"llm_jobs\":" + std::to_string(opinions.size());
     if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);
     send_json(fd, 200, o + "}");

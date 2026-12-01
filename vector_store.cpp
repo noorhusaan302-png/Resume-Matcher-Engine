@@ -22,9 +22,11 @@ namespace {
 class BruteStore : public VectorStore {
     std::mutex mu;
     std::vector<StoredPoint> pts;
+    std::atomic<long> n_search{0};
 
   public:
     const char *name() const override { return "built-in"; }
+    long search_calls() const override { return n_search; }
 
     bool upsert(const std::vector<StoredPoint> &points, std::string &) override {
         std::lock_guard<std::mutex> g(mu);
@@ -45,6 +47,7 @@ class BruteStore : public VectorStore {
     // Score every stored vector against the query and keep the best k.
     bool search(const std::vector<float> &query, int k, std::vector<SearchHit> &hits, std::string &) override {
         std::lock_guard<std::mutex> g(mu);
+        n_search++;
         hits.clear();
         for (const StoredPoint &p : pts) {
             if (p.vec.size() != query.size()) continue;
@@ -64,6 +67,7 @@ class QdrantStore : public VectorStore {
     std::string host, collection;
     int port;
     bool use_query_api = true;       // newer Qdrant: /points/query. Older: /points/search.
+    std::atomic<long> n_search{0};
 
     bool call(const char *method, const std::string &path, const std::string &body, Json &out, int &status,
               std::string &err) {
@@ -83,6 +87,7 @@ class QdrantStore : public VectorStore {
   public:
     QdrantStore(const std::string &h, int p, const std::string &c) : host(h), collection(c), port(p) {}
     const char *name() const override { return "qdrant"; }
+    long search_calls() const override { return n_search; }
 
     bool init(int dim, std::string &err) {
         Json j;
@@ -130,30 +135,71 @@ class QdrantStore : public VectorStore {
         return true;
     }
 
+    // One list of points from a reply -> hits.
+    static bool read_hits(const Json &list, std::vector<SearchHit> &hits) {
+        if (!list.is_array()) return false;
+        for (const Json &p : list.a) {
+            if (!p["id"].is_number() || !p["score"].is_number()) continue;
+            const Json &job = p["payload"]["job_id"];
+            hits.push_back({(uint64_t)p["id"].n, job.is_string() ? job.s : "", (float)p["score"].n});
+        }
+        return true;
+    }
+
     bool search(const std::vector<float> &query, int k, std::vector<SearchHit> &hits, std::string &err) override {
         hits.clear();
         Json j;
         int status = 0;
         const Json *list = nullptr;
+        std::string tail = ",\"limit\":" + std::to_string(k) + ",\"with_payload\":true}";
         if (use_query_api) {
-            std::string body = "{\"query\":" + json_floats(query) + ",\"limit\":" + std::to_string(k) + ",\"with_payload\":true}";
-            if (!call("POST", "/collections/" + collection + "/points/query", body, j, status, err)) return false;
+            n_search++;
+            if (!call("POST", "/collections/" + collection + "/points/query", "{\"query\":" + json_floats(query) + tail, j, status, err)) return false;
             if (status == 404 || status == 405) use_query_api = false;      // an older server
             else if (status != 200) { err = why(j, status); return false; }
             else list = &j["result"]["points"];
         }
         if (!use_query_api) {
-            std::string body = "{\"vector\":" + json_floats(query) + ",\"limit\":" + std::to_string(k) + ",\"with_payload\":true}";
-            if (!call("POST", "/collections/" + collection + "/points/search", body, j, status, err)) return false;
+            n_search++;
+            if (!call("POST", "/collections/" + collection + "/points/search", "{\"vector\":" + json_floats(query) + tail, j, status, err)) return false;
             if (status != 200) { err = why(j, status); return false; }
             list = &j["result"];
         }
-        if (!list || !list->is_array()) { err = "unexpected reply from Qdrant"; return false; }
-        for (const Json &p : list->a) {
-            if (!p["id"].is_number() || !p["score"].is_number()) continue;
-            const Json &job = p["payload"]["job_id"];
-            hits.push_back({(uint64_t)p["id"].n, job.is_string() ? job.s : "", (float)p["score"].n});
+        if (!list || !read_hits(*list, hits)) { err = "unexpected reply from Qdrant"; return false; }
+        return true;
+    }
+
+    // All the queries in one request. A resume is 20 to 40 lines, so this turns
+    // 20 to 40 HTTP round trips per match into one.
+    bool search_batch(const std::vector<std::vector<float>> &queries, int k, std::vector<std::vector<SearchHit>> &hits,
+                      std::string &err) override {
+        hits.assign(queries.size(), {});
+        if (queries.empty()) return true;
+        auto body = [&](const char *key) {
+            std::string b = "{\"searches\":[";
+            for (size_t i = 0; i < queries.size(); i++)
+                b += std::string(i ? "," : "") + "{\"" + key + "\":" + json_floats(queries[i]) + ",\"limit\":" +
+                     std::to_string(k) + ",\"with_payload\":true}";
+            return b + "]}";
+        };
+        Json j;
+        int status = 0;
+        if (use_query_api) {
+            n_search++;
+            if (!call("POST", "/collections/" + collection + "/points/query/batch", body("query"), j, status, err)) return false;
+            if (status == 404 || status == 405) use_query_api = false;      // an older server
+            else if (status != 200) { err = why(j, status); return false; }
         }
+        if (!use_query_api) {
+            n_search++;
+            if (!call("POST", "/collections/" + collection + "/points/search/batch", body("vector"), j, status, err)) return false;
+            if (status != 200) { err = why(j, status); return false; }
+        }
+        const Json &lists = j["result"];
+        bool ok = lists.is_array() && lists.a.size() == queries.size();
+        for (size_t i = 0; ok && i < queries.size(); i++)          // newer reply: {"points":[...]} per query. Older: the list itself.
+            ok = read_hits(use_query_api ? lists.a[i]["points"] : lists.a[i], hits[i]);
+        if (!ok) { err = "unexpected reply from Qdrant"; return false; }
         return true;
     }
 };
@@ -175,9 +221,22 @@ class FlakyStore : public VectorStore {
     bool search(const std::vector<float> &query, int k, std::vector<SearchHit> &hits, std::string &err) override {
         return inner->search(query, k, hits, err);
     }
+    bool search_batch(const std::vector<std::vector<float>> &queries, int k, std::vector<std::vector<SearchHit>> &hits,
+                      std::string &err) override {
+        return inner->search_batch(queries, k, hits, err);
+    }
+    long search_calls() const override { return inner->search_calls(); }
 };
 
 }  // namespace
+
+bool VectorStore::search_batch(const std::vector<std::vector<float>> &queries, int k,
+                               std::vector<std::vector<SearchHit>> &hits, std::string &err) {
+    hits.assign(queries.size(), {});
+    for (size_t i = 0; i < queries.size(); i++)
+        if (!search(queries[i], k, hits[i], err)) return false;
+    return true;
+}
 
 std::unique_ptr<VectorStore> make_brute_store() { return std::unique_ptr<VectorStore>(new BruteStore()); }
 

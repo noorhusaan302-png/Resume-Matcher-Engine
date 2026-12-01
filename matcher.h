@@ -3,13 +3,18 @@
 // How a match is computed:
 //   1. Cut the resume into lines and each job post into requirement lines.
 //   2. Turn every line into an embedding with the MiniLM encoder (cached).
-//   3. Retrieve: for each resume line, ask the vector store for the nearest
-//      job lines. Jobs that keep showing up become the candidates.
+//   3. Retrieve the candidate jobs, two ways, and merge the two rankings:
+//        - meaning:  for each resume line, ask the vector store for the nearest
+//                    job lines (one batched request). Jobs that keep showing up rank high.
+//        - keywords: BM25 over the words of the resume and of each job (bm25.h),
+//                    which catches exact names like "C#" that embeddings blur.
+//      Merged with Reciprocal Rank Fusion; MatchOptions can pick one side only.
 //   4. Rerank: for each candidate job, score every requirement by
 //        - meaning: its best cosine similarity with any resume line
 //        - skills:  which named skills in it (Python, AWS, ...) the resume has
 //      and average those into the job's fit.
 #pragma once
+#include "bm25.h"
 #include "embed_cache.h"
 #include "encoder.h"
 #include "scorer.h"
@@ -63,12 +68,27 @@ struct JobMatch {
     std::vector<ReqMatch> reqs;            // strongest first
 };
 
+// How the candidate jobs are picked (stage 3 above). Scoring is not affected.
+struct MatchOptions {
+    enum Retrieve { Hybrid, Dense, Keyword };
+    Retrieve retrieve = Hybrid;
+    int candidates = 0;                    // how many jobs go on to scoring. 0 = the usual max(top_k * 3, 30)
+    bool debug = false;                    // also report the candidates in retrieval order (never changes the result)
+    float w_dense = 1, w_keyword = 1;      // weights of the two rankings in the fusion
+};
+const char *retrieve_name(MatchOptions::Retrieve r);
+bool parse_retrieve(const std::string &name, MatchOptions::Retrieve &out);   // "hybrid" | "dense" | "keyword"
+
 struct MatchResult {
     std::vector<JobMatch> jobs;            // best fit first
     int resume_lines = 0, jobs_considered = 0, jobs_total = 0;
     size_t cache_hits = 0, cache_misses = 0;
     double seconds = 0;
-    double t_embed = 0, t_search = 0, t_rerank = 0, t_score = 0;   // where the seconds went; they add up to `seconds`
+    // Where the seconds went; they add up to `seconds`. t_search is the vector store, t_keyword the BM25 index.
+    double t_embed = 0, t_search = 0, t_keyword = 0, t_rerank = 0, t_score = 0;
+    std::string retrieve;                  // how candidates were picked: "hybrid", "dense" or "keyword"
+    int store_calls = 0;                   // searches sent to the vector store for this match
+    std::vector<std::string> candidate_ids;   // job ids in retrieval order, best first (only with MatchOptions::debug)
     std::string store, warning, scoring;   // scoring: "trained" or "hand-tuned"
     bool reranked = false;
     size_t pairs_reranked = 0;
@@ -84,7 +104,11 @@ class Matcher {
     bool remove_job(const std::string &id);
     std::vector<std::shared_ptr<const Job>> jobs();
 
-    MatchResult match(const std::string &resume, int top_k, float threshold);
+    MatchResult match(const std::string &resume, int top_k, float threshold) { return match(resume, top_k, threshold, defaults_); }
+    MatchResult match(const std::string &resume, int top_k, float threshold, const MatchOptions &opt);
+    // What the three-argument match() uses (set from the command line flags).
+    void set_match_defaults(const MatchOptions &o) { defaults_ = o; }
+    const MatchOptions &match_defaults() const { return defaults_; }
 
     // Embed texts, using the cache and several threads. Counts what the cache did.
     std::vector<std::vector<float>> embed_all(const std::vector<std::string> &texts, size_t *hits = nullptr,
@@ -114,6 +138,8 @@ class Matcher {
     VectorStore &store_;
     std::mutex mu_;
     std::vector<std::shared_ptr<const Job>> jobs_;
+    Bm25Index keywords_;                   // one document per job; changed together with jobs_, under mu_
+    MatchOptions defaults_;
     std::string file_;
     BatchEmbedder *batch_ = nullptr;
     const Encoder *rerank_ = nullptr;

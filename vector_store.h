@@ -31,6 +31,14 @@ class VectorStore {
     virtual bool upsert(const std::vector<StoredPoint> &points, std::string &err) = 0;
     virtual bool remove_job(const std::string &job_id, std::string &err) = 0;
     virtual bool search(const std::vector<float> &query, int k, std::vector<SearchHit> &hits, std::string &err) = 0;
+    // Many searches at once: hits[i] answers queries[i]. A store that sits behind a
+    // network (Qdrant) does this in one request instead of one per query. The default
+    // just calls search() in a loop.
+    virtual bool search_batch(const std::vector<std::vector<float>> &queries, int k,
+                              std::vector<std::vector<SearchHit>> &hits, std::string &err);
+    // Searches sent to the store since it was made (for Qdrant: HTTP requests). A caller
+    // takes the difference around its own work to see what that work cost.
+    virtual long search_calls() const = 0;
 };
 
 std::unique_ptr<VectorStore> make_brute_store();

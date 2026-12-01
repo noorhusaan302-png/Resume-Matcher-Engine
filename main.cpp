@@ -10,6 +10,9 @@
 //   ./engine --serve --bulk-tries 4 --bulk-backoff-ms 1000   bulk uploads: tries per item, first wait
 //   ./engine --serve --fail-store 3             test hook: the vector store refuses its next 3 writes
 //   ./engine --match resume.txt                 rank the saved jobs (jobs.json) for a resume
+//   ./engine --serve --retrieve hybrid          how candidate jobs are picked before scoring (also for --match):
+//                                               hybrid (default) = meaning + keywords, dense = meaning only, keyword = BM25 only
+//   ./engine --serve --dense-weight 1 --keyword-weight 1   how much each side counts when hybrid merges them
 //   ./engine --train-scorer data/scorer_train.tsv   train the scoring model, write scorer.txt
 //   add --gpu to the GPT-2 commands in a GPU build
 //
@@ -117,6 +120,7 @@ struct MatchStack {
     static bool use_rerank, no_scorer; // --reranker turns the second stage on; --no-scorer uses the hand-tuned formula
 
     static int fail_store;             // --fail-store N: the store refuses its next N writes (to test retries)
+    static MatchOptions retrieval;     // --retrieve, --dense-weight, --keyword-weight
 
     bool load(const std::string &qdrant_url, const std::string &collection, const std::string &jobs_file, bool use_gpu) {
         if (!enc.load("minilm.bin", "minilm_vocab.txt")) return false;
@@ -141,6 +145,7 @@ struct MatchStack {
         if (fail_store > 0) store = make_flaky_store(std::move(store), refuse);
         matcher.reset(new Matcher(enc, cache, *store));
         matcher->set_batch_embedder(gpu.get());
+        matcher->set_match_defaults(retrieval);
         if (use_rerank) {
             if (!file_exists("reranker.bin")) { printf("no reranker.bin here. Run: python export_reranker.py\n"); return false; }
             if (!reranker.load("reranker.bin", "minilm_vocab.txt") || !reranker.has_head()) return false;
@@ -159,6 +164,7 @@ struct MatchStack {
 
 bool MatchStack::use_rerank = false, MatchStack::no_scorer = false;
 int MatchStack::fail_store = 0;
+MatchOptions MatchStack::retrieval;
 
 static int match_cli(MatchStack &ms, const char *resume_path, int top_k) {
     std::ifstream f(resume_path, std::ios::binary);
@@ -178,8 +184,8 @@ static int match_cli(MatchStack &ms, const char *resume_path, int top_k) {
             printf("\n");
         }
     }
-    printf("\n[%d resume lines, %d jobs, cache %zu hit / %zu miss, %.2f s, %s search]\n", r.resume_lines, r.jobs_total,
-           r.cache_hits, r.cache_misses, r.seconds, r.store.c_str());
+    printf("\n[%d resume lines, %d jobs, cache %zu hit / %zu miss, %.2f s, %s search, %s retrieval]\n", r.resume_lines,
+           r.jobs_total, r.cache_hits, r.cache_misses, r.seconds, r.store.c_str(), r.retrieve.c_str());
     return 0;
 }
 
@@ -292,6 +298,11 @@ int main(int argc, char **argv) {
         else if (a == "--bulk-backoff-ms") so.bulk_backoff_ms = atol(next());
         else if (a == "--fail-store") MatchStack::fail_store = atoi(next());
         else if (a == "--match") match_path = next();
+        else if (a == "--retrieve") {
+            if (!parse_retrieve(next(), MatchStack::retrieval.retrieve)) { printf("--retrieve takes hybrid, dense or keyword\n"); return 1; }
+        }
+        else if (a == "--dense-weight") MatchStack::retrieval.w_dense = (float)atof(next());
+        else if (a == "--keyword-weight") MatchStack::retrieval.w_keyword = (float)atof(next());
         else if (a == "--lm-score") lm_score_path = next();
         else if (a == "--reranker") MatchStack::use_rerank = true;
         else if (a == "--no-scorer") MatchStack::no_scorer = true;
@@ -495,6 +506,7 @@ int main(int argc, char **argv) {
         printf("usage: %s \"prompt\" [-n N] [--temp T] [--topk K] [--seed S] [--no-cache] [--gpu]\n"
                "       %s --bench [--gpu]\n"
                "       %s --serve [--port 8080] [--host 127.0.0.1] [--gpu] [--qdrant http://127.0.0.1:6333]\n"
+               "                [--retrieve hybrid|dense|keyword] [--dense-weight 1] [--keyword-weight 1]\n"
                "       %s --match resume.txt [--top 10]\n", argv[0], argv[0], argv[0], argv[0]);
         rc = 1;
     }

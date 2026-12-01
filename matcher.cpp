@@ -691,6 +691,11 @@ bool Matcher::add_job(const std::string &title, const std::string &company, cons
         std::lock_guard<std::mutex> g(mu_);
         jobs_.erase(std::remove_if(jobs_.begin(), jobs_.end(), [&](const std::shared_ptr<const Job> &j) { return j->id == job.id; }),
                     jobs_.end());
+        // The keyword index reads what scoring reads: the title and the lines that count.
+        std::string doc = job.title;
+        for (const JobChunk &c : job.chunks)
+            if (c.kind != Kind::Boilerplate) doc += "\n" + c.text;
+        keywords_.add(job.id, doc);
         jobs_.push_back(std::make_shared<const Job>(std::move(job)));
         save_file();
     }
@@ -704,6 +709,7 @@ bool Matcher::remove_job(const std::string &id) {
         jobs_.erase(std::remove_if(jobs_.begin(), jobs_.end(), [&](const std::shared_ptr<const Job> &j) { return j->id == id; }),
                     jobs_.end());
         if (jobs_.size() == before) return false;
+        keywords_.remove(id);
         save_file();
     }
     std::string err;
@@ -762,10 +768,23 @@ int Matcher::load_file(std::string &err) {
 
 // ---------------------------------------------------------------- matching
 
-MatchResult Matcher::match(const std::string &resume, int top_k, float threshold) {
+const char *retrieve_name(MatchOptions::Retrieve r) {
+    return r == MatchOptions::Dense ? "dense" : r == MatchOptions::Keyword ? "keyword" : "hybrid";
+}
+
+bool parse_retrieve(const std::string &name, MatchOptions::Retrieve &out) {
+    if (name == "hybrid") out = MatchOptions::Hybrid;
+    else if (name == "dense") out = MatchOptions::Dense;
+    else if (name == "keyword") out = MatchOptions::Keyword;
+    else return false;
+    return true;
+}
+
+MatchResult Matcher::match(const std::string &resume, int top_k, float threshold, const MatchOptions &opt) {
     MatchResult res;
     double t0 = now_s();
     res.store = store_.name();
+    res.retrieve = retrieve_name(opt.retrieve);
 
     std::vector<TextChunk> lines = split_resume(resume);
     std::vector<std::string> texts;
@@ -782,29 +801,76 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     res.jobs_total = (int)all.size();
     if (texts.empty()) { res.warning = "could not find any lines in the resume"; res.seconds = now_s() - t0; return res; }
 
-    // Stage 1, retrieve: let the vector store vote for candidate jobs.
-    size_t cap = (size_t)std::max(top_k * 3, 30);
+    // Stage 1, retrieve: rank the jobs by meaning, by keywords, or by both, and keep the top `cap`.
+    // With few jobs there is nothing to cut, so the ranking is only worked out if somebody asked to see it.
+    size_t cap = opt.candidates > 0 ? (size_t)opt.candidates : (size_t)std::max(top_k * 3, 30);
     std::vector<std::shared_ptr<const Job>> cand = all;
-    if (all.size() > cap) {
-        std::map<std::string, float> votes;
-        bool ok = true;
-        for (const std::vector<float> &v : rvecs) {
-            std::vector<SearchHit> hits;
-            std::string err;
-            if (!store_.search(v, 24, hits, err)) { ok = false; res.warning = "vector store search failed (" + err + "), scored every job instead"; break; }
-            for (const SearchHit &h : hits) votes[h.job_id] += std::max(h.score, 0.0f);
+    if (all.size() > cap || opt.debug || opt.candidates > 0) {
+        // Meaning: every resume line votes for the jobs whose lines are nearest to it.
+        std::vector<std::shared_ptr<const Job>> by_votes;
+        size_t n_voted = 0;                                    // jobs that got any vote stand first in by_votes
+        bool dense_ok = false;
+        std::string store_err;
+        if (opt.retrieve != MatchOptions::Keyword) {
+            std::map<std::string, float> votes;
+            std::vector<std::vector<SearchHit>> hits;
+            long calls_before = store_.search_calls();
+            dense_ok = store_.search_batch(rvecs, 24, hits, store_err);      // one round trip for the whole resume
+            res.store_calls = (int)(store_.search_calls() - calls_before);
+            if (dense_ok) {
+                for (const std::vector<SearchHit> &hs : hits)
+                    for (const SearchHit &h : hs) votes[h.job_id] += std::max(h.score, 0.0f);
+                by_votes = all;
+                std::sort(by_votes.begin(), by_votes.end(), [&](const std::shared_ptr<const Job> &a, const std::shared_ptr<const Job> &b) {
+                    float va = votes.count(a->id) ? votes[a->id] : 0, vb = votes.count(b->id) ? votes[b->id] : 0;
+                    return va > vb;
+                });
+                while (n_voted < by_votes.size() && votes.count(by_votes[n_voted]->id) && votes[by_votes[n_voted]->id] > 0) n_voted++;
+            }
         }
-        if (ok) {
-            std::sort(cand.begin(), cand.end(), [&](const std::shared_ptr<const Job> &a, const std::shared_ptr<const Job> &b) {
-                float va = votes.count(a->id) ? votes[a->id] : 0, vb = votes.count(b->id) ? votes[b->id] : 0;
-                return va > vb;
-            });
-            cand.resize(cap);
+        // Keywords: BM25 over the resume's words, without the candidate's own name.
+        std::vector<std::pair<std::string, float>> by_words;
+        if (opt.retrieve != MatchOptions::Dense) {
+            double t_kw0 = now_s();
+            by_words = keywords_.search(keyword_query(resume), (int)all.size());
+            res.t_keyword = now_s() - t_kw0;
+        }
+
+        // The chosen ranking, as job ids.
+        std::vector<std::string> ranked;
+        bool have_ranking = true;
+        if (opt.retrieve == MatchOptions::Dense) {
+            if (dense_ok) for (const auto &j : by_votes) ranked.push_back(j->id);     // jobs without votes stay at the end, as before
+            else { have_ranking = false; res.warning = "vector store search failed (" + store_err + "), scored every job instead"; }
+        } else if (opt.retrieve == MatchOptions::Keyword || !dense_ok) {
+            for (const auto &w : by_words) ranked.push_back(w.first);
+            if (opt.retrieve == MatchOptions::Hybrid) {
+                res.retrieve = retrieve_name(MatchOptions::Keyword);
+                res.warning = "vector store search failed (" + store_err + "), picked candidates by keywords only";
+            }
+        } else {
+            std::vector<std::string> dense, words;
+            for (size_t i = 0; i < n_voted; i++) dense.push_back(by_votes[i]->id);
+            for (const auto &w : by_words) words.push_back(w.first);
+            for (const auto &f : rrf_fuse(dense, words, opt.w_dense, opt.w_keyword)) ranked.push_back(f.first);
+        }
+        if (have_ranking) {
+            if (ranked.size() > cap) ranked.resize(cap);
+            if (opt.debug) res.candidate_ids = ranked;
+            if (all.size() > cap || opt.candidates > 0) {      // otherwise every job is scored anyway
+                std::unordered_map<std::string, std::shared_ptr<const Job>> by_id;
+                for (const auto &j : all) by_id[j->id] = j;
+                cand.clear();
+                for (const std::string &id : ranked) {
+                    auto it = by_id.find(id);
+                    if (it != by_id.end()) cand.push_back(it->second);   // a job removed a moment ago is simply skipped
+                }
+            }
         }
     }
     res.jobs_considered = (int)cand.size();
     double t_searched = now_s();
-    res.t_search = t_searched - t_embedded;                    // the vector store picking candidate jobs
+    res.t_search = t_searched - t_embedded - res.t_keyword;    // the vector store picking candidate jobs
 
     // Stage 2: for every requirement of every candidate, the three closest resume lines.
     struct Top { int idx[3]; float cos[3]; int n = 0; };
@@ -935,6 +1001,6 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     std::stable_sort(res.jobs.begin(), res.jobs.end(), [](const JobMatch &a, const JobMatch &b) { return a.fit > b.fit; });
     if ((int)res.jobs.size() > top_k) res.jobs.resize(top_k);
     res.seconds = now_s() - t0;
-    res.t_score = res.seconds - res.t_embed - res.t_search - res.t_rerank;   // comparing lines, the scorer, sorting
+    res.t_score = res.seconds - res.t_embed - res.t_search - res.t_keyword - res.t_rerank;   // comparing lines, the scorer, sorting
     return res;
 }

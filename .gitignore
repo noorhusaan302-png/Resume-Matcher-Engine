@@ -6,9 +6,10 @@ venv/
 __pycache__/
 tokfiles/
 minilm_vocab.txt
-jobs.json
-jobs.json.tmp
+/jobs.json
+/jobs.json.tmp
 embed_cache.bin
 bulk/
 tests/test_bulk
 tests/test_work_queue
+tests/test_retrieval
