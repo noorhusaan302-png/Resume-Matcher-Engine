@@ -803,6 +803,9 @@ Three steps, all in the page (`demo.html`). The PDF never goes to the server, on
 **Why fractions of the page and not pixels?**
 The page is shown at whatever width the screen has. A box stored as "12% from the left, 40% from the top" still sits on the right words at any size. Pixels would be wrong as soon as the window is resized.
 
+**What happens to the PDF when the page is reloaded?**
+It is still there. The page already remembers the resume text between visits (`localStorage`). The PDF it came from is remembered too, in the browser's own database (IndexedDB, which can hold files; `localStorage` only holds short text). On load, if the box still holds exactly the text that came out of that PDF, the PDF is read again and the marks can go on it. "remove resume" forgets both. Nothing is sent to the server.
+
 **When are the lines shown as text and not on the PDF?**
 When the resume was pasted, a Word file or an image. When the text in the box was edited after the PDF was dropped, because then the PDF no longer is what was matched. When the PDF is a scan (its text came from OCR, so there are no boxes) or has more than 6 pages. The viewer and the panel are the same; only the left side changes.
 

@@ -555,6 +555,8 @@ $("resume").addEventListener("input", () => { showClear(); try { localStorage.se
 $("rclear").addEventListener("click", () => {          // wipe the box, the saved copy, and the old results
   $("resume").value = "";
   try { localStorage.removeItem("resume"); } catch (e) {}
+  resumePdf = null;
+  pdfKeep(null);
   $("merr").textContent = "";
   $("cards").textContent = "";
   $("results").hidden = true;
@@ -603,6 +605,7 @@ async function ocr(image) {                  // a File, Blob or canvas
 // that share a height on one line, left to right, and add spaces across gaps.
 async function pdfText(buf, info) {
   const lib = await loadPdfjs();
+  if (info) info.bytes = buf.slice(0);       // our own copy: the PDF reader may take the buffer it is given
   const doc = await lib.getDocument({ data: buf }).promise;
   if (doc.numPages > 30) throw new Error("that PDF has " + doc.numPages + " pages, the limit is 30");
   const out = [], where = [];                // where: one entry per text line, with its box on the page
@@ -800,7 +803,39 @@ function attachFile(panel, box, button, picker, errId, limit, after) {
 let resumePdf = null;
 attachFile("rpanel", "resume", "rfile", "rpick", "merr", 30000, (file, info, t) => {
   resumePdf = info.pdf ? Object.assign(info.pdf, { text: t, name: file.name }) : null;
+  if (resumePdf && info.bytes) pdfKeep({ name: file.name, text: t, bytes: info.bytes });
+  else pdfKeep(null);
 });
+
+// The resume text is remembered between visits (above), so the PDF it came from is remembered too.
+// Otherwise, after a reload, the box would still hold the text but the marks could not be put on the PDF.
+// It is kept in this browser only (IndexedDB), never sent anywhere.
+function pdfShelf(mode) {
+  return new Promise((ok, fail) => {
+    const open = indexedDB.open("resume-matcher", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("kv");
+    open.onsuccess = () => ok(open.result.transaction("kv", mode).objectStore("kv"));
+    open.onerror = () => fail(open.error);
+  });
+}
+async function pdfKeep(rec) {                 // rec = { name, text, bytes }, or null to forget it
+  try { const shelf = await pdfShelf("readwrite"); if (rec) shelf.put(rec, "resumePdf"); else shelf.delete("resumePdf"); } catch (e) {}
+}
+async function pdfKept() {
+  try {
+    const shelf = await pdfShelf("readonly");
+    return await new Promise(ok => { const g = shelf.get("resumePdf"); g.onsuccess = () => ok(g.result || null); g.onerror = () => ok(null); });
+  } catch (e) { return null; }
+}
+(async () => {                                // on load: bring the PDF back if the box still holds its text
+  const rec = await pdfKept();
+  if (!rec || !rec.bytes || rec.text !== $("resume").value) return;
+  try {
+    const info = {};
+    await pdfText(rec.bytes.slice(0), info);
+    if (info.pdf && !resumePdf && rec.text === $("resume").value) resumePdf = Object.assign(info.pdf, { text: rec.text, name: rec.name });
+  } catch (e) {}
+})();
 attachFile("jpanel", "jobtext", "jfile", "jpick", "jerr", 60000, file => {
   if (!$("jtitle").value.trim()) $("jtitle").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 120);
 });
@@ -1096,6 +1131,7 @@ function openViewer(job, lines, pdf, opener) {
       list.append(li);
     });
     v.sheets.append(list);
+    v.sheets.append(el("p", "vnote", "To see the marks on the resume itself, press \"remove resume\" and add the PDF file instead of pasting its text."));
   }
 
   v.root.classList.add("on");
