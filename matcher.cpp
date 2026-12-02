@@ -790,6 +790,7 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     std::vector<std::string> texts;
     for (const TextChunk &c : lines) texts.push_back(c.text);
     res.resume_lines = (int)texts.size();
+    res.lines = texts;
     std::vector<std::vector<float>> rvecs = embed_all(texts, &res.cache_hits, &res.cache_misses);
     double t_embedded = now_s();
     res.t_embed = t_embedded - t0;                             // cutting the resume into lines + the model
@@ -962,7 +963,7 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
                 rm.feat.ce = top_ce;
             }
             rm.semantic = stretch(best_s);
-            if (best >= 0) rm.resume_line = texts[best];
+            if (best >= 0) { rm.resume_line = texts[best]; rm.resume_line_index = best; }
             bool use_skills = !c.skills.empty() && !is_degree_line(c.text);
             if (use_skills)
                 for (const std::string &s : c.skills) {

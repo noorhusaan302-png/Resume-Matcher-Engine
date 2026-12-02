@@ -54,6 +54,7 @@ struct Job {
 
 struct ReqMatch {
     std::string requirement, kind, resume_line;
+    int resume_line_index = -1;            // which resume line that is (index into MatchResult::lines), -1 = none
     float semantic = 0, score = 0;
     Features feat;                         // the raw measurements the score was computed from
     std::vector<std::string> skills_have, skills_missing;
@@ -82,6 +83,7 @@ bool parse_retrieve(const std::string &name, MatchOptions::Retrieve &out);   // 
 struct MatchResult {
     std::vector<JobMatch> jobs;            // best fit first
     int resume_lines = 0, jobs_considered = 0, jobs_total = 0;
+    std::vector<std::string> lines;        // the resume as the matcher cut it, in order (the page highlights these)
     size_t cache_hits = 0, cache_misses = 0;
     double seconds = 0;
     // Where the seconds went; they add up to `seconds`. t_search is the vector store, t_keyword the BM25 index.

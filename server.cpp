@@ -662,6 +662,7 @@ void handle_match(Server &sv, int fd, const std::string &body) {
             o += "{\"text\":" + json_string(q.requirement) + ",\"kind\":" + json_string(q.kind) + ",\"score\":" +
                  json_number(q.score, 4) + ",\"meaning\":" + json_number(q.semantic, 4) + ",\"matched\":" +
                  (q.matched ? "true" : "false") + ",\"resume_line\":" + json_string(q.resume_line) +
+                 ",\"resume_line_index\":" + std::to_string(q.resume_line_index) +
                  ",\"skills_have\":" + json_list(q.skills_have) + ",\"skills_missing\":" + json_list(q.skills_missing) +
                  ",\"features\":{\"cos\":" + json_number(q.feat.cos, 4) + ",\"cos3\":" + json_number(q.feat.cos3, 4) +
                  ",\"skill\":" + json_number(q.feat.skill, 4) + ",\"has_skills\":" + json_number(q.feat.has_skills, 1) +
@@ -669,7 +670,7 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         }
         o += "]}";
     }
-    o += "],\"resume_lines\":" + std::to_string(r.resume_lines) + ",\"jobs_total\":" + std::to_string(r.jobs_total) +
+    o += "],\"resume_lines\":" + std::to_string(r.resume_lines) + ",\"resume_text_lines\":" + json_list(r.lines) + ",\"jobs_total\":" + std::to_string(r.jobs_total) +
          ",\"jobs_scored\":" + std::to_string(r.jobs_considered) + ",\"threshold\":" + json_number(threshold, 3) +
          ",\"cache\":{\"hits\":" + std::to_string(r.cache_hits) + ",\"misses\":" + std::to_string(r.cache_misses) +
          "},\"seconds\":" + json_number(r.seconds, 4) + ",\"timing_ms\":{\"embed\":" + json_number(r.t_embed * 1000, 4) +

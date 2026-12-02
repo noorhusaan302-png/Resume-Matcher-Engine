@@ -25,7 +25,7 @@ make engine
 
 1. Drop a resume on the left box. PDF, Word, a screenshot, or pasted text all work.
 2. Add a job post on the right: title, company, and the whole description.
-3. Press **Match**. Open "line by line" on any job to see each requirement and the resume line that answers it.
+3. Press **Match**. On any job, press **View highlights**. Your resume opens full screen with the lines that answered the job marked in yellow. If the resume was a PDF, the marks are drawn on the PDF pages themselves. Click a mark and the panel on the right lists the requirements it answered. Esc closes it. "Missing keywords" lists what the job names and the resume does not. Open "line by line" to see every requirement with its score.
 
 Python is only used to download the model and to run the checks. The program itself is C++.
 

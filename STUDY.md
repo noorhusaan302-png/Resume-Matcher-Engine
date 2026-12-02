@@ -777,6 +777,47 @@ For resumes: a table of resume, best job and fit %, and each row opens to show i
 **What was not verified?**
 PDF files in bulk (only .txt and .json were run), the "server unreachable" message, and the 8 MB message.
 
+## View highlights (the yellow marks on the resume)
+
+**What does it show?**
+Every job card has a "View highlights" button. It opens a full-screen viewer over the page. On the left is the resume. A line is marked yellow when it was the closest resume line to at least one requirement that scored over the bar. A lighter yellow means the best of those scored under 75%. On the right is a panel: the missing keywords, then "why this line is highlighted" (click a mark and it lists the requirements that line answered, each with its score), then a list of all highlighted lines, best first. Esc or the Close button closes it.
+
+**Why a full-screen viewer and not inside the card?**
+A resume page is big. Inside every card it would make the job list very long and the resume too small to read. A button keeps the cards short, and the resume gets the whole screen when someone asks for it.
+
+**Why an overlay and not a new browser tab?**
+A new tab is a separate page. It would not have the PDF or the match, so both would have to be passed over somehow, and browsers may block the popup. An overlay is the same page: it already has everything, and closing it puts you back where you were in the list.
+
+**Where does the data come from?**
+Nothing new is computed. The matcher already finds, for every requirement, the resume line closest to it (`resume_line`). Two small things were added to the answer of `POST /v1/match`: `resume_text_lines`, the resume as the matcher cut it, and `resume_line_index` on every requirement, which says which of those lines it landed on. The page groups the matched requirements by that index (`marksOf` in `demo.html`) and marks those lines (`openViewer`).
+
+**Why send an index and not search for the text?**
+The matcher cuts and cleans the resume before it compares anything, so its lines are not always character-for-character what was pasted. Searching the pasted text for each line could miss, or hit the wrong place when two lines are the same. An index into the matcher's own list cannot be wrong.
+
+**How do the marks get onto the PDF?**
+Three steps, all in the page (`demo.html`). The PDF never goes to the server, only its text does.
+1. When the PDF is read, each line of text is kept together with its box on the page: which page, and left, top, width and height as fractions of the page (`pdfText`). pdf.js gives the position of every piece of text, so the box of a line is the span of its pieces.
+2. After a match, each of the matcher's lines is found again among the PDF's lines (`rowsOfLines`). The matcher strips bullets and joins wrapped lines, so the two are compared on letters and digits only. One matcher line can cover two or three PDF lines.
+3. Each page is drawn once as a picture and reused for every job. A see-through yellow box is laid over every matching line. Like a transparency sheet over a printed page.
+
+**Why fractions of the page and not pixels?**
+The page is shown at whatever width the screen has. A box stored as "12% from the left, 40% from the top" still sits on the right words at any size. Pixels would be wrong as soon as the window is resized.
+
+**When are the lines shown as text and not on the PDF?**
+When the resume was pasted, a Word file or an image. When the text in the box was edited after the PDF was dropped, because then the PDF no longer is what was matched. When the PDF is a scan (its text came from OCR, so there are no boxes) or has more than 6 pages. The viewer and the panel are the same; only the left side changes.
+
+**What are "missing keywords"?**
+Named skills (from the list of about 220) that the job asks for and the resume never mentions. They come from `skills_missing`, which was already there. They tell a person what to add to the resume, if they really have that skill.
+
+**Is this RAG?**
+The first half of it. RAG means: retrieve the relevant text, then have a language model write an answer from it. This page does the retrieve half and shows the evidence itself, with no model writing anything. The optional `--llm` step is the second half: it reads the retrieved lines and writes a sentence.
+
+**How is it tested?**
+`test_server.py` checks that the list has as many lines as `resume_lines` says, and that every requirement's index points at exactly the line it names. The viewer itself was checked by hand in a real browser, not by a test that runs on every push.
+
+**What was not verified?**
+The viewer was checked in a browser with stand-in random weights, on one real PDF resume and on pasted text, in dark and light mode and at phone width. So the page works, but those particular matches meant nothing. Run it once with the real MiniLM weights and look at whether the marked lines make sense. Not tried: a two-column PDF, a rotated page, a PDF with more than one page.
+
 ## Resume parsing
 
 **How does the resume parser work?**
@@ -836,12 +877,13 @@ It listens on 127.0.0.1 only, so only your own computer can open it. `--port` ch
 **What does a result card show?**
 - **Rank and fit %**: the jobs sorted best first. Under the % it says "X of Y lines matched", how many of the job's requirement lines the resume covers.
 - **"in the resume"** tags: named skills from the job that the resume has.
-- **"not in the resume"** tags: named skills from the job that the resume is missing.
+- **"missing keywords"** tags: named skills from the job that the resume is missing.
+- **"View highlights"** button: opens the resume full screen with the lines that answered this job marked in yellow. A PDF resume is shown as its own pages with the marks on top. Pasted text is shown line by line. Click a mark and the panel on the right lists the requirements it answered. Esc closes it.
 - **"second opinion N%"**: only if `--llm` is on. The language model's own score and a one-line reason.
 - **"line by line"**: open it to see every requirement with its score and the resume line that answered it, or "nothing in the resume comes close".
 
 **What should I try when showing it to someone?**
-Use your own resume and one job that fits and one that does not, so the ranking is obvious. Open "line by line" on the top job and point at a match where the words differ but the meaning is the same (that is MiniLM). Then show a "not in the resume" tag and say what you would learn next.
+Use your own resume and one job that fits and one that does not, so the ranking is obvious. Open "line by line" on the top job and point at a match where the words differ but the meaning is the same (that is MiniLM). Then show a "missing keywords" tag and say what you would learn next.
 
 **How do I check it is healthy without the page?**
 `curl localhost:8080/health`. Then `python test_server.py http://127.0.0.1:8080` runs every route.

@@ -142,6 +142,12 @@ else:
          and set(mine["skills_missing"]) == {"Docker", "Kubernetes"} \
          and all(r["resume_line"] for r in mine["requirements"])
     check("POST /v1/match scores the job and finds the skills it has and lacks", ok, (code, text[:400]))
+    # The page highlights resume lines: every requirement must point at the line it names.
+    lines = m.get("resume_text_lines", [])
+    ok = (code == 200 and len(lines) == m["resume_lines"] and mine is not None
+          and all(0 <= r["resume_line_index"] < len(lines) and lines[r["resume_line_index"]] == r["resume_line"]
+                  for r in mine["requirements"]))
+    check("POST /v1/match returns the resume lines and which one each requirement landed on", ok, (code, text[:400]))
     fits = [j["fit"] for j in m.get("jobs", [])]
     check("matches come back best first", fits == sorted(fits, reverse=True))
 

@@ -10,10 +10,10 @@
 <style>
 /* Same look as the portfolio: quiet dark page, one statement headline, terminal panels, one periwinkle accent. */
 :root{
---bg:#0b0d13;--panel:#11141d;--ink:#e7eaf3;--muted:#8a91a6;--faint:#5b6277;--rule:#1e2330;--accent:#8ea6ff;--accent-soft:rgba(142,166,255,.12);--bad:#ff9d8a;
+--bg:#0b0d13;--panel:#11141d;--ink:#e7eaf3;--muted:#8a91a6;--faint:#5b6277;--rule:#1e2330;--accent:#8ea6ff;--accent-soft:rgba(142,166,255,.12);--bad:#ff9d8a;--hl:rgba(255,214,10,.22);--hl-strong:rgba(255,214,10,.42);--hl-edge:#ffd60a;--gold:#b59a48;--gold-soft:rgba(181,154,72,.12);
 --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f6f7fa;--panel:#ffffff;--ink:#0d1017;--muted:#555d72;--faint:#8891a6;--rule:#dfe3ec;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;color-scheme:light}}
-:root[data-theme="light"]{--bg:#f6f7fa;--panel:#ffffff;--ink:#0d1017;--muted:#555d72;--faint:#8891a6;--rule:#dfe3ec;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;color-scheme:light}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f6f7fa;--panel:#ffffff;--ink:#0d1017;--muted:#555d72;--faint:#8891a6;--rule:#dfe3ec;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--gold-soft:rgba(125,100,24,.1);color-scheme:light}}
+:root[data-theme="light"]{--bg:#f6f7fa;--panel:#ffffff;--ink:#0d1017;--muted:#555d72;--faint:#8891a6;--rule:#dfe3ec;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--gold-soft:rgba(125,100,24,.1);color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 var(--body);padding-block:0 80px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
 background-image:radial-gradient(900px 500px at 85% -5%,var(--accent-soft),transparent 70%);background-repeat:no-repeat}
@@ -199,8 +199,51 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .tags{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:14px 20px 0;font-family:var(--mono);font-size:.72rem}
 .tags .lab{color:var(--faint);letter-spacing:.14em;text-transform:uppercase;font-size:.66rem;margin-right:4px}
 .tag{border-radius:999px;padding:3px 10px;background:var(--accent-soft);color:var(--accent)}
-.tag.miss{background:none;border:1px dashed var(--rule);color:var(--muted)}
+.tag.miss{background:none;border:1px dashed var(--bad);color:var(--bad)}
+.tags.gap .lab{color:var(--bad)}
+.acts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px 20px 0}
+.hlbtn{background:var(--bg);color:var(--gold);border:1.5px solid var(--gold);border-radius:10px;padding:8px 12px 8px 11px;font-family:var(--mono);font-weight:600;font-size:.69rem;letter-spacing:.08em;text-transform:uppercase;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background .2s,box-shadow .2s}
+.hlbtn::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold);opacity:.6;transition:opacity .2s}
+.hlbtn:hover:not(:disabled),.hlbtn:focus-visible{background:var(--gold-soft);box-shadow:0 0 0 3px var(--gold-soft);outline:none}
+.hlbtn:hover:not(:disabled)::before{opacity:1}
+.hlbtn:disabled{opacity:.4;cursor:default}
+.viewer{position:fixed;inset:0;z-index:1000;background:var(--bg);display:none;grid-template-rows:auto minmax(0,1fr)}
+.viewer.on{display:grid}
+.vbar{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--rule)}
+.vbar .vname{font-weight:600;font-size:.9rem;white-space:nowrap}
+.vbar .vjob{color:var(--muted);font-size:.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbar .vx{background:none;border:1px solid var(--rule);color:var(--ink);border-radius:6px;padding:5px 12px;font-family:var(--mono);font-size:.74rem;cursor:pointer;white-space:nowrap}
+.vbar .vx:hover,.vbar .vx:focus-visible{border-color:var(--accent);outline:none}
+.vbody{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+.vsheets{overflow:auto;padding:22px 16px;display:grid;gap:16px;align-content:start;justify-items:center}
+.pdfpage{position:relative;width:100%;max-width:860px;background:#fff;line-height:0;box-shadow:0 4px 24px rgba(0,0,0,.35)}
+.pdfpage img{display:block;width:100%;height:auto}
+.pdfpage .hl{position:absolute;background:rgba(255,221,51,.5);mix-blend-mode:multiply;border-radius:2px;cursor:pointer;transition:background .15s}
+.pdfpage .hl.weak{background:rgba(255,236,130,.5)}
+.pdfpage .hl.on,.pdfpage .hl:focus-visible{background:rgba(255,165,0,.8);outline:none}
+.textsheet{width:100%;max-width:860px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:22px 26px;list-style:none;margin:0;font-size:.9rem;line-height:1.65}
+.textsheet li{padding:3px 0;color:var(--faint);overflow-wrap:anywhere}
+.textsheet li.hit{color:var(--ink)}
+.textsheet mark{background:var(--hl-strong);color:inherit;border-radius:3px;padding:1px 3px;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.textsheet mark.weak{background:var(--hl)}
+.textsheet mark.on,.textsheet mark:focus-visible{outline:2px solid var(--hl-edge);outline-offset:1px}
+.vside{background:var(--panel);border-left:1px solid var(--rule);overflow:auto;padding:18px 18px 28px}
+.vside h3{font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 10px;font-weight:500}
+.vside h3.gap{color:var(--bad)}
+.vside .vsec{margin-bottom:22px}
+.vside .tags{padding:0}
+.vside .vpick{font-size:.82rem;color:var(--muted);margin:0}
+.vside .vq{border-left:2px solid var(--hl-edge);padding-left:10px;font-size:.84rem;line-height:1.5;margin:0 0 10px;overflow-wrap:anywhere}
+.vwhy,.vall{list-style:none;margin:0;padding:0}
+.vwhy li{display:grid;grid-template-columns:44px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--rule);font-size:.84rem;line-height:1.5}
+.vwhy b,.vall b{font-family:var(--mono);font-size:.76rem;color:var(--gold);font-weight:500;font-variant-numeric:tabular-nums;padding-top:1px}
+.vall li{padding:0}
+.vall button{display:grid;grid-template-columns:38px 1fr;gap:6px;width:100%;text-align:left;background:none;border:0;color:var(--muted);font:inherit;font-size:.78rem;line-height:1.45;padding:7px 8px;border-radius:6px;cursor:pointer}
+.vall button:hover,.vall button:focus-visible,.vall button.on{background:var(--accent-soft);color:var(--ink);outline:none}
+.vnote{font-family:var(--mono);font-size:.7rem;color:var(--faint);margin:0;line-height:1.6}
+@media (max-width:760px){.vbody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.vside{border-left:0;border-top:1px solid var(--rule);max-height:42vh}.vbar .vjob{display:none}.vbar{justify-content:space-between}}
 .card details{padding:14px 20px 18px}
+.card details+details{padding-top:0}
 .card summary{font-family:var(--mono);font-size:.76rem;color:var(--muted);cursor:pointer;list-style:none;display:inline-block;border-bottom:1px solid var(--rule);padding-bottom:2px;transition:color .2s,border-color .2s}
 .card summary::-webkit-details-marker{display:none}
 .card summary:hover{color:var(--ink);border-color:var(--accent)}
@@ -550,13 +593,14 @@ async function ocr(image) {                  // a File, Blob or canvas
 
 // A PDF stores loose pieces of text with x,y positions, not lines. Put pieces
 // that share a height on one line, left to right, and add spaces across gaps.
-async function pdfText(buf) {
+async function pdfText(buf, info) {
   const lib = await loadPdfjs();
   const doc = await lib.getDocument({ data: buf }).promise;
   if (doc.numPages > 30) throw new Error("that PDF has " + doc.numPages + " pages, the limit is 30");
-  const out = [];
+  const out = [], where = [];                // where: one entry per text line, with its box on the page
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n);
+    const vp = page.getViewport({ scale: 1 });
     const items = (await page.getTextContent()).items.filter(it => it.str && it.str.trim());
     const rows = [];
     for (const it of items) {
@@ -574,10 +618,17 @@ async function pdfText(buf) {
         line += p.str;
         last = p;
       }
-      out.push(line.replace(/\s+/g, " ").trim());
+      line = line.replace(/\s+/g, " ").trim();
+      out.push(line);
+      // The box as fractions of the page, so it still fits when the page is drawn at any size.
+      const x0 = r.parts[0].x, x1 = Math.max(...r.parts.map(p => p.end)), h = Math.max(...r.parts.map(p => p.h));
+      const a = vp.convertToViewportPoint(x0, r.y + h * 0.86), b = vp.convertToViewportPoint(x1, r.y - h * 0.26);
+      where.push({ page: n, text: line, l: Math.min(a[0], b[0]) / vp.width, t: Math.min(a[1], b[1]) / vp.height,
+                   w: Math.abs(b[0] - a[0]) / vp.width, h: Math.abs(b[1] - a[1]) / vp.height });
     }
     out.push("");
   }
+  if (info && where.length) info.pdf = { doc, rows: where, pages: {} };
   let text = out.join("\n").trim();
   if (!text) {                               // a scan: every page is a picture. Draw each page and read it.
     if (doc.numPages > 5) throw new Error("that PDF is a scan with " + doc.numPages + " pages, the limit for scans is 5");
@@ -641,13 +692,13 @@ async function docxText(buf) {
   throw new Error("that Word file has no document text");
 }
 
-async function fileText(file) {
+async function fileText(file, info) {
   if (file.size > 10 * 1024 * 1024) throw new Error("that file is over 10 MB");
   const name = file.name.toLowerCase();
   const buf = await file.arrayBuffer();
   const head = new Uint8Array(buf.slice(0, 4));
   if (name.endsWith(".pdf") || (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46)) {
-    const t = await pdfText(buf);
+    const t = await pdfText(buf, info);
     if (!t) throw new Error("could not find any text in that PDF");
     return t;
   }
@@ -686,11 +737,12 @@ function attachFile(panel, box, button, picker, errId, limit, after) {
     $(button).classList.add("busy");
     $(button).disabled = true;
     try {
-      let t = (await fileText(file)).replace(/\r\n?/g, "\n");
+      const info = {};
+      let t = (await fileText(file, info)).replace(/\r\n?/g, "\n");
       if (t.length > limit) { t = t.slice(0, limit); $(errId).textContent = "that file was long, kept the first " + limit + " characters"; }
       $(box).value = t;
       $(box).dispatchEvent(new Event("input"));
-      if (after) after(file);
+      if (after) after(file, info, t);
       label.textContent = "added " + (file.name.length > 24 ? file.name.slice(0, 22) + "…" : file.name);
       setTimeout(() => { label.textContent = old; }, 2500);
     } catch (e) { $(errId).textContent = e.message || "could not read that file"; label.textContent = old; }
@@ -735,7 +787,12 @@ function attachFile(panel, box, button, picker, errId, limit, after) {
   window.addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
   window.addEventListener("drop", e => { if (hasFiles(e)) e.preventDefault(); depth = 0; mark(false); });
 })();
-attachFile("rpanel", "resume", "rfile", "rpick", "merr", 30000);
+// The last PDF dropped on the resume box is kept, so the matches can be marked on the PDF itself.
+// It only counts while the box still holds exactly the text that came out of it.
+let resumePdf = null;
+attachFile("rpanel", "resume", "rfile", "rpick", "merr", 30000, (file, info, t) => {
+  resumePdf = info.pdf ? Object.assign(info.pdf, { text: t, name: file.name }) : null;
+});
 attachFile("jpanel", "jobtext", "jfile", "jpick", "jerr", 60000, file => {
   if (!$("jtitle").value.trim()) $("jtitle").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 120);
 });
@@ -816,7 +873,220 @@ function tags(label, names, cls) {
   return row;
 }
 
-function card(job, i) {
+// The matcher's lines are pieces of the pasted text (bullets stripped, wrapped lines joined).
+// Find each one again in the PDF's lines by comparing letters and digits only.
+function rowsOfLines(lines, rows) {
+  const norm = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  let hay = "";
+  const owner = [];                           // owner[k] = which PDF line character k came from
+  rows.forEach((r, i) => { const t = norm(r.text); hay += t; for (let k = 0; k < t.length; k++) owner.push(i); });
+  let from = 0;
+  return lines.map(line => {
+    const t = norm(line);
+    if (!t) return [];
+    let at = hay.indexOf(t, from);
+    if (at < 0) at = hay.indexOf(t);
+    if (at < 0) return [];
+    from = at + t.length;
+    const set = new Set();
+    for (let k = at; k < at + t.length; k++) set.add(owner[k]);
+    return [...set];
+  });
+}
+
+function pdfPageImage(pdf, n) {               // each page is drawn once and reused by every card
+  if (!pdf.pages[n]) pdf.pages[n] = (async () => {
+    const page = await pdf.doc.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: Math.min(3, 1700 / base.width) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+    return canvas.toDataURL("image/png");
+  })();
+  return pdf.pages[n];
+}
+
+// The highlighted resume: a full-screen view over the page. The resume is on the left (the PDF
+// pages if it came from a PDF, else its lines), with the lines that answered this job marked in
+// yellow. The panel on the right says why: click a mark and it lists the requirements it answered.
+const PDF_VIEW_PAGES = 6;
+const plural = (k, one, many) => k + " " + (k === 1 ? one : many);
+
+// resume line index -> the matched requirements that landed on it, best first
+function marksOf(job) {
+  const by = new Map();
+  for (const r of job.requirements) {
+    if (!r.matched || !(r.resume_line_index >= 0)) continue;
+    if (!by.has(r.resume_line_index)) by.set(r.resume_line_index, []);
+    by.get(r.resume_line_index).push(r);
+  }
+  for (const reqs of by.values()) reqs.sort((a, b) => b.score - a.score);
+  return by;
+}
+
+let viewer = null;
+function viewerParts() {
+  if (viewer) return viewer;
+  const root = el("div", "viewer");
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-modal", "true");
+  root.setAttribute("aria-label", "Highlighted resume");
+  const bar = el("div", "vbar"), name = el("span", "vname"), job = el("span", "vjob"), x = el("button", "vx", "Close (Esc)");
+  x.type = "button";
+  bar.append(name, job, x);
+  const body = el("div", "vbody"), sheets = el("div", "vsheets"), side = el("aside", "vside");
+  body.append(sheets, side);
+  root.append(bar, body);
+  document.body.append(root);
+  viewer = { root, name, job, x, sheets, side, opener: null, run: 0 };
+  x.addEventListener("click", closeViewer);
+  root.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); closeViewer(); return; }
+    if (e.key !== "Tab") return;                            // keep Tab inside the viewer while it is open
+    const stops = [...root.querySelectorAll("button, [tabindex='0']")].filter(n => !n.disabled && n.offsetParent !== null);
+    if (!stops.length) return;
+    const first = stops[0], last = stops[stops.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  return viewer;
+}
+function closeViewer() {
+  if (!viewer || !viewer.root.classList.contains("on")) return;
+  viewer.root.classList.remove("on");
+  viewer.run++;                                             // stops a page that is still being drawn
+  document.documentElement.style.overflow = "";
+  if (viewer.opener && document.contains(viewer.opener)) viewer.opener.focus();
+}
+
+function openViewer(job, lines, pdf, opener) {
+  const v = viewerParts(), run = ++v.run;
+  const by = marksOf(job);
+  // On a PDF a mark needs a place on the page. If the lines cannot be found there, show them as text.
+  let place = null;
+  if (pdf && pdf.doc.numPages <= PDF_VIEW_PAGES) {
+    place = pdf.lineRows || (pdf.lineRows = rowsOfLines(lines, pdf.rows));
+    if (![...by.keys()].some(idx => (place[idx] || []).length)) place = null;
+  }
+  v.opener = opener;
+  v.name.textContent = place ? (pdf.name || "Resume.pdf") : "Resume";
+  v.job.textContent = "matched against " + job.title + (job.company ? ", " + job.company : "") + " - " + Math.round(job.fit * 100) + "%";
+  v.sheets.textContent = "";
+  v.side.textContent = "";
+
+  // ---- the panel on the right
+  if (job.skills_missing.length) {
+    const sec = el("div", "vsec"), h = el("h3", "gap", "Missing keywords"), row = el("div", "tags");
+    for (const s of job.skills_missing) row.append(el("span", "tag miss", s));
+    sec.append(h, row);
+    v.side.append(sec);
+  }
+  const whySec = el("div", "vsec"), detail = el("div");
+  detail.setAttribute("aria-live", "polite");
+  whySec.append(el("h3", "", "Why this line is highlighted"), detail);
+  const allSec = el("div", "vsec"), all = el("ul", "vall");
+  allSec.append(el("h3", "", "All highlighted lines"), all);
+  v.side.append(whySec, allSec);
+  v.side.append(el("p", "vnote", "A line is highlighted when it is the closest line in the resume to at least one requirement that scored over the bar. A lighter yellow means its best score is under 75%."));
+
+  let chosen = -1;
+  const rest = () => { detail.textContent = ""; detail.append(el("p", "vpick", by.size ? "Click a yellow line on the resume." : "No line of the resume cleared the bar for this job.")); };
+  const pick = (idx, scroll) => {
+    chosen = chosen === idx ? -1 : idx;
+    for (const m of v.sheets.querySelectorAll("[data-line]")) m.classList.toggle("on", +m.dataset.line === chosen);
+    for (const b of all.querySelectorAll("button")) b.classList.toggle("on", +b.dataset.line === chosen);
+    if (chosen < 0) { rest(); return; }
+    detail.textContent = "";
+    detail.append(el("p", "vq", lines[chosen]));
+    const list = el("ul", "vwhy");
+    for (const r of by.get(chosen)) {
+      const li = el("li");
+      li.append(el("b", "", Math.round(r.score * 100) + "%"), el("span", "", "The job asks: " + r.text));
+      list.append(li);
+    }
+    detail.append(list);
+    if (scroll) { const m = v.sheets.querySelector('[data-line="' + chosen + '"]'); if (m) m.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  };
+  rest();
+  const order = [...by.keys()].sort((a, b) => by.get(b)[0].score - by.get(a)[0].score);
+  for (const idx of order) {
+    const li = el("li"), b = el("button");
+    b.type = "button";
+    b.dataset.line = idx;
+    const t = lines[idx];
+    b.append(el("b", "", Math.round(by.get(idx)[0].score * 100) + "%"), el("span", "", t.length > 80 ? t.slice(0, 78) + "…" : t));
+    b.addEventListener("click", () => pick(idx, true));
+    li.append(b);
+    all.append(li);
+  }
+  if (!order.length) all.append(el("li", "vpick", "None."));
+
+  // one stop for the keyboard per marked line
+  const stop = (m, idx) => {
+    const reqs = by.get(idx);
+    m.tabIndex = 0;
+    m.setAttribute("role", "button");
+    m.setAttribute("aria-label", lines[idx] + ". Answers " + plural(reqs.length, "requirement", "requirements") + ".");
+    m.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(idx); } });
+  };
+
+  // ---- the resume on the left
+  if (place) {
+    (async () => {
+      try {
+        for (let p = 1; p <= pdf.doc.numPages; p++) {
+          const src = await pdfPageImage(pdf, p);
+          if (v.run !== run) return;                         // closed, or another job opened, while drawing
+          const sheet = el("div", "pdfpage"), img = el("img");
+          img.alt = "Page " + p + " of " + (pdf.name || "the resume");
+          img.src = src;
+          sheet.append(img);
+          for (const [idx, reqs] of by) {
+            let first = true;
+            for (const ri of place[idx] || []) {
+              const row = pdf.rows[ri];
+              if (row.page !== p) continue;
+              const m = el("div", "hl" + (reqs[0].score >= 0.75 ? "" : " weak"));
+              m.style.left = (row.l * 100 - 0.4) + "%"; m.style.top = row.t * 100 + "%";
+              m.style.width = (row.w * 100 + 0.8) + "%"; m.style.height = row.h * 100 + "%";
+              m.dataset.line = idx;
+              m.title = "answers " + plural(reqs.length, "requirement", "requirements") + " - click to see";
+              if (first) { stop(m, idx); first = false; }
+              m.addEventListener("click", () => pick(idx));
+              sheet.append(m);
+            }
+          }
+          v.sheets.append(sheet);
+        }
+      } catch (e) {
+        if (v.run === run) { v.sheets.textContent = ""; v.sheets.append(el("p", "vnote", "Could not draw the PDF here. The list on the right still shows every highlighted line.")); }
+      }
+    })();
+  } else {
+    const list = el("ul", "textsheet");
+    lines.forEach((text, idx) => {
+      const li = el("li"), reqs = by.get(idx);
+      if (!reqs) { li.textContent = text; list.append(li); return; }
+      li.className = "hit";
+      const m = el("mark", reqs[0].score >= 0.75 ? "" : "weak", text);
+      m.dataset.line = idx;
+      m.title = "answers " + plural(reqs.length, "requirement", "requirements") + " - click to see";
+      stop(m, idx);
+      m.addEventListener("click", () => pick(idx));
+      li.append(m);
+      list.append(li);
+    });
+    v.sheets.append(list);
+  }
+
+  v.root.classList.add("on");
+  document.documentElement.style.overflow = "hidden";       // the page behind does not scroll
+  v.sheets.scrollTop = 0;
+  v.x.focus();
+}
+
+function card(job, i, lines, pdf) {
   const c = el("article", "card");
   c.style.animationDelay = Math.min(i, 8) * 60 + "ms";
   const top = el("div", "top");
@@ -837,11 +1107,25 @@ function card(job, i) {
   requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = Math.round(job.fit * 100) + "%"; }));
   c.append(top, meter);
   if (job.skills_have.length) c.append(tags("in the resume", job.skills_have));
-  if (job.skills_missing.length) c.append(tags("not in the resume", job.skills_missing, "miss"));
+  if (job.skills_missing.length) {
+    const gap = tags("missing keywords", job.skills_missing, "miss");
+    gap.classList.add("gap");
+    gap.title = "This job names these and the resume does not. Add the ones you really have.";
+    c.append(gap);
+  }
   if (job.llm && job.llm.reason) {
     const op = el("div", "llm");
     op.append(el("span", "kind", "second opinion " + job.llm.score + "%"), el("span", "", job.llm.reason));
     c.append(op);
+  }
+
+  if (lines && lines.length) {
+    const acts = el("div", "acts"), view = el("button", "hlbtn", "View highlights");
+    view.type = "button";
+    view.setAttribute("aria-haspopup", "dialog");
+    view.addEventListener("click", () => openViewer(job, lines, pdf, view));
+    acts.append(view);
+    c.append(acts);
   }
 
   const d = el("details"), list = el("ul", "reqs");
@@ -883,7 +1167,9 @@ async function match() {
         (r.llm_jobs ? " · second opinion on the top " + r.llm_jobs + " from " + r.llm_model : "") +
         (r.warning ? " · " + r.warning : "");
     }
-    r.jobs.forEach((j, i) => cards.append(card(j, i)));
+    const pdf = resumePdf && resumePdf.text === resume ? resumePdf : null;   // only if the box still holds that PDF's text
+    if (pdf) pdf.lineRows = null;
+    r.jobs.forEach((j, i) => cards.append(card(j, i, r.resume_text_lines, pdf)));
     if (r.jobs.length) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { $("merr").textContent = e.message || "something broke"; }
   go.disabled = false;
