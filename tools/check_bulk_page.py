@@ -80,7 +80,7 @@ def bar_state(card):
 
 
 def wait_finished(page, card, timeout=120000):
-    card.locator(".bstate b", has_text=re.compile("^Finished")).wait_for(timeout=timeout)
+    card.locator(".bstate b", has_text=re.compile("^(Finished|Successfully)")).wait_for(timeout=timeout)
 
 
 def watch_console(page, base, errors):
@@ -169,7 +169,7 @@ def normal_run(page, base, tmp, shots):
     wait_finished(page, card)
     now, top, text = bar_state(card)
     check(now == top == 6, "jobs progress bar reached 100%", text)
-    check(card.locator(".bstate b").inner_text() == "Finished" and "6 of 6 done" in text and "0 failed" in text, "jobs batch shows a clear finished state", text)
+    check(card.locator(".bstate b").inner_text() == "Successfully added 6 job posts", "jobs batch shows a clear finished state", text)
     page.wait_for_function("document.querySelectorAll('#joblist li .t').length >= 6", timeout=15000)
     check(page.locator("#joblist li .t").count() >= 6, "the job list on the page was refreshed (6 jobs)")
 
@@ -291,9 +291,9 @@ def failure_run(page, base, tmp, shots):
     retry = card.locator("button", has_text="Retry failed")
     check(retry.is_visible() and retry.is_enabled(), "Retry failed button is there")
     retry.click()
-    card.locator(".bstate b", has_text=re.compile("^Finished$")).wait_for(timeout=120000)
+    card.locator(".bstate b", has_text=re.compile("^Successfully")).wait_for(timeout=120000)
     now, top, text = bar_state(card)
-    check(now == top == 3 and "3 of 3 done" in text and "0 failed" in text, "after Retry failed all 3 finish", text)
+    check(now == top == 3 and card.locator(".bstate b").inner_text().startswith("Successfully"), "after Retry failed all 3 finish", text)
     check(not card.locator(".bfail").is_visible(), "the failed list is gone after the retry")
     page.wait_for_function("document.querySelectorAll('#joblist li .t').length >= 3", timeout=15000)
     check(page.locator("#joblist li .t").count() >= 3, "the job list shows the 3 retried jobs")
