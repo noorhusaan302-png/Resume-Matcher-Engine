@@ -45,7 +45,7 @@ For each job, a fit score, the skills you have and lack, and every requirement w
 
 ```text
 Software Engineering Intern                               63% fit
-Acme Avionics                              11 of 19 lines matched
+Acme Avionics                        11 of 19 requirements met
 
 IN THE RESUME       Python  C++  Rust  Linux  Git  networking
 NOT IN THE RESUME   signal processing  simulation  observability
