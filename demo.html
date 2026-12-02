@@ -1017,7 +1017,8 @@ function openViewer(job, lines, pdf, opener) {
   let place = null;
   if (pdf && pdf.doc.numPages <= PDF_VIEW_PAGES) {
     place = pdf.lineRows || (pdf.lineRows = rowsOfLines(lines, pdf.rows));
-    if (![...by.keys()].some(idx => (place[idx] || []).length)) place = null;
+    // Nothing to mark is fine: the plain PDF is shown. Only give up on the PDF when there are marks and none can be placed.
+    if (by.size && ![...by.keys()].some(idx => (place[idx] || []).length)) place = null;
   }
   v.opener = opener;
   v.name.textContent = place ? (pdf.name || "Resume.pdf") : "Resume";
@@ -1131,7 +1132,7 @@ function openViewer(job, lines, pdf, opener) {
       list.append(li);
     });
     v.sheets.append(list);
-    v.sheets.append(el("p", "vnote", "To see the marks on the resume itself, press \"remove resume\" and add the PDF file instead of pasting its text."));
+    if (!pdf) v.sheets.append(el("p", "vnote", "To see the marks on the resume itself, press \"remove resume\" and add the PDF file instead of pasting its text."));
   }
 
   v.root.classList.add("on");
