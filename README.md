@@ -8,6 +8,10 @@
   <img src="docs/badge-qdrant.svg" alt="Qdrant: optional" />
 </p>
 
+<p align="center">
+  <img src="docs/screenshot.jpg" alt="The matcher page: a resume and four job posts added as PDFs, with the match settings below" width="820" />
+</p>
+
 ## Try it in a few minutes
 
 Paste a resume and some job posts. It ranks the jobs by fit and shows, line by line, what the resume covers and what it is missing. Runs on a laptop, no GPU needed.
