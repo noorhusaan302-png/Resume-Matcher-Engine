@@ -23,8 +23,8 @@ make engine
 ./engine --serve            # then open http://127.0.0.1:8080
 ```
 
-1. Drop a resume on the left box. PDF, Word, a screenshot, or pasted text all work.
-2. Add a job post on the right: title, company, and the whole description.
+1. Drop a resume on the left box. PDF, Word, a screenshot, or pasted text all work. Each one you add shows as a small page icon; the one with the blue outline is the one that gets matched. A PDF is shown as the PDF itself.
+2. Add job posts on the right: drop the files (each becomes a job, named after its file), or press "add as text" to type a title, company and description.
 3. Press **Match**. On any job, press **View highlights**. Your resume opens full screen with the lines that answered the job marked in yellow. If the resume was a PDF, the marks are drawn on the PDF pages themselves. Click a mark and the panel on the right lists the requirements it answered. Esc closes it. "Missing keywords" lists what the job names and the resume does not. Open "line by line" to see every requirement with its score.
 
 Python is only used to download the model and to run the checks. The program itself is C++.

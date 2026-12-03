@@ -207,6 +207,40 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .tag{border-radius:999px;padding:3px 10px;background:var(--accent-soft);color:var(--accent)}
 .tag.miss{background:none;border:1px dashed var(--bad);color:var(--bad)}
 .tags.gap .lab{color:var(--bad)}
+.term .bar .right{display:flex;align-items:center;gap:14px}
+.docs{padding:16px 16px 4px}
+.in[hidden],.docprev[hidden],.doctext[hidden],.docs[hidden],#jform[hidden]{display:none}
+#jdocs:not([hidden])~.joblist{display:none}
+.files{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.file{width:84px;background:none;border:0;padding:0;cursor:pointer;color:var(--muted);font-family:var(--mono);font-size:.66rem;text-align:center}
+.file .thumb{display:block;width:84px;height:109px;border-radius:6px;border:2px solid var(--rule);background:#fff center top/cover no-repeat;margin-bottom:6px;transition:border-color .15s,transform .15s,box-shadow .15s}
+.file .thumb.text{background:var(--bg) repeating-linear-gradient(180deg,transparent 0 9px,var(--rule) 9px 11px);background-clip:content-box;padding:14px 12px}
+.file:hover .thumb,.file:focus-visible .thumb{transform:translateY(-2px);border-color:var(--muted)}
+.file:focus-visible{outline:none}
+.file.on{color:var(--ink)}
+.file.on .thumb{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.file .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file.add .thumb{background:none;border-style:dashed;display:grid;place-items:center;color:var(--faint);font-size:1.6rem;line-height:1;font-family:var(--body)}
+.docprev{position:relative;display:block;width:100%;padding:0;border:1px solid var(--rule);border-radius:8px;overflow:hidden;max-height:420px;background:#fff;cursor:zoom-in;line-height:0}
+.docprev img{display:block;width:100%;height:auto}
+.docprev .fade{position:absolute;left:0;right:0;bottom:0;height:84px;background:linear-gradient(transparent,rgba(11,13,19,.9));display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;font-family:var(--mono);font-size:.72rem;line-height:1.2;color:#e7eaf3;pointer-events:none}
+.docprev:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.doctext{border:1px solid var(--rule);border-radius:8px;padding:14px 16px;max-height:260px;overflow:auto;font-family:var(--mono);font-size:.76rem;line-height:1.6;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.docmeta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:12px 0;font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+.docmeta b{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.docmeta .sp{flex:1}
+#mgo{background:var(--accent);color:var(--bg);border:0;border-radius:999px;padding:13px 36px;font-family:var(--body);font-weight:600;font-size:.97rem;box-shadow:0 6px 22px var(--accent-soft)}
+#mgo:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+#mgo.fire::after{border-radius:999px}
+.mnote{color:var(--faint);font-size:.74rem}
+.viewer.plain .vbody{grid-template-columns:minmax(0,1fr)}
+.viewer.plain .vside{display:none}
+.matchbar{margin-top:28px}
+.matchbar>*{margin-top:0}
+.matchbar>*:first-child,.matchbar .readas[hidden]+.knob1{border-top:0}
+.matchbar .readas{padding:16px 20px}
+.matchbar .knob1{padding:18px 20px}
+.matchbar .actions{padding:18px 20px}
 .acts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px 20px 0}
 .hlbtn{background:var(--bg);color:var(--gold);border:1.5px solid var(--gold);border-radius:10px;padding:8px 12px 8px 11px;font-family:var(--mono);font-weight:600;font-size:.69rem;letter-spacing:.08em;text-transform:uppercase;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background .2s,box-shadow .2s}
 .hlbtn::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold);opacity:.6;transition:opacity .2s}
@@ -356,21 +390,26 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 <div class="bench" id="mbench">
   <div class="term" id="rpanel">
     <div class="dropover" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><b>Drop it here</b><span>PDF, Word, image or text</span></div>
-    <div class="bar"><i></i><i></i><i></i>resume<span class="right"><button class="copy attach" id="rfile" type="button"><svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>add a file</span></button><input id="rpick" type="file" accept=".pdf,.docx,.txt,.md,.text,.png,.jpg,.jpeg,.webp,.gif,.bmp,application/pdf,text/plain,image/*" hidden></span></div>
-    <div class="in"><span class="p" aria-hidden="true">$</span>
-      <textarea id="resume" maxlength="30000" spellcheck="false" aria-label="Resume text" placeholder="Paste the resume here, or drop a file on this box: PDF, Word, a screenshot or photo, or text."></textarea></div>
-    <details class="readas" id="readas" hidden><summary id="readsum"></summary><dl id="readlist"></dl></details>
-    <div class="knob1"><label for="thr">Counts as a match at <output id="thrv"></output></label><input id="thr" type="range" min="0.2" max="0.8" step="0.01" value="0.5"></div>
-    <div class="actions">
-      <button class="btn" id="mgo" type="button">Match</button>
-      <button class="ghost" id="rclear" type="button" hidden>remove resume</button>
-      <span class="msg" id="merr" role="alert"></span>
+    <div class="bar"><i></i><i></i><i></i>resume<span class="right"><button class="copy" id="rmode" type="button" hidden>show as text</button><button class="copy attach" id="rfile" type="button"><svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>add a file</span></button><input id="rpick" type="file" multiple accept=".pdf,.docx,.txt,.md,.text,.png,.jpg,.jpeg,.webp,.gif,.bmp,application/pdf,text/plain,image/*" hidden></span></div>
+    <div class="docs" id="rdocs" hidden>
+      <div class="files" id="rfiles" aria-label="Resumes"></div>
+      <button class="docprev" id="rprev" type="button" hidden><img alt=""><span class="fade">click to see the whole resume</span></button>
+      <div class="docmeta"><b id="rname"></b><span id="rinfo"></span><span class="sp"></span><span>Selected for matching</span><button class="ghost" id="rclear" type="button" hidden>remove</button></div>
     </div>
+    <div class="in" id="rtext"><span class="p" aria-hidden="true">$</span>
+      <textarea id="resume" maxlength="30000" spellcheck="false" aria-label="Resume text" placeholder="Paste the resume here, or drop a file on this box: PDF, Word, a screenshot or photo, or text."></textarea></div>
   </div>
 
   <div class="term" id="jpanel">
     <div class="dropover" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><b>Drop it here</b><span>PDF, Word, image or text</span></div>
-    <div class="bar"><i></i><i></i><i></i>jobs<span id="jobcount" style="letter-spacing:.04em;text-transform:none"></span><span class="right"><button class="copy attach" id="jfile" type="button"><svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>add a file</span></button><input id="jpick" type="file" accept=".pdf,.docx,.txt,.md,.text,.png,.jpg,.jpeg,.webp,.gif,.bmp,application/pdf,text/plain,image/*" hidden></span></div>
+    <div class="bar"><i></i><i></i><i></i>jobs<span id="jobcount" style="letter-spacing:.04em;text-transform:none"></span><span class="right"><button class="copy" id="jmode" type="button" hidden>add as text</button><button class="copy attach" id="jfile" type="button"><svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>add a file</span></button><input id="jpick" type="file" multiple accept=".pdf,.docx,.txt,.md,.text,.png,.jpg,.jpeg,.webp,.gif,.bmp,application/pdf,text/plain,image/*" hidden></span></div>
+    <div class="docs" id="jdocs" hidden>
+      <div class="files" id="jfiles" aria-label="Saved jobs"></div>
+      <button class="docprev" id="jprev" type="button" hidden><img alt=""><span class="fade">click to see the whole job post</span></button>
+      <div class="doctext" id="jnote" hidden></div>
+      <div class="docmeta"><b id="jname"></b><span id="jinfo"></span><span class="sp"></span><span id="jsel"></span><button class="ghost" id="jdel" type="button">remove</button></div>
+    </div>
+    <div id="jform">
     <div class="pair"><input class="field" id="jtitle" maxlength="300" placeholder="Job title" aria-label="Job title"><input class="field" id="jco" maxlength="300" placeholder="Company" aria-label="Company"></div>
     <input class="field" id="jurl" maxlength="1000" placeholder="Link (optional)" aria-label="Link to the job post" inputmode="url">
     <textarea id="jobtext" maxlength="60000" spellcheck="false" aria-label="Job description" placeholder="Paste the whole job description, or drop a file here. A screenshot of the post works too."></textarea>
@@ -378,7 +417,18 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
       <button class="btn" id="jadd" type="button">Add job</button>
       <span class="msg" id="jerr" role="alert"></span>
     </div>
+    </div>
     <ul class="joblist" id="joblist"><li class="empty">No jobs saved yet.</li></ul>
+  </div>
+</div>
+
+<div class="term matchbar" id="mpanel">
+  <details class="readas" id="readas" hidden><summary id="readsum"></summary><dl id="readlist"></dl></details>
+  <div class="knob1"><label for="thr">Counts as a match at <output id="thrv"></output></label><input id="thr" type="range" min="0.2" max="0.8" step="0.01" value="0.5"></div>
+  <div class="actions">
+    <button class="btn" id="mgo" type="button">Match</button>
+    <span class="mnote" id="mnote"></span>
+    <span class="msg" id="merr" role="alert"></span>
   </div>
 </div>
 
@@ -553,16 +603,13 @@ try { $("resume").value = localStorage.getItem("resume") || ""; } catch (e) {}
 const showClear = () => { $("rclear").hidden = !$("resume").value.trim(); };
 $("resume").addEventListener("input", () => { showClear(); try { localStorage.setItem("resume", $("resume").value); } catch (e) {} });
 $("rclear").addEventListener("click", () => {          // wipe the box, the saved copy, and the old results
-  $("resume").value = "";
-  try { localStorage.removeItem("resume"); } catch (e) {}
-  resumePdf = null;
-  pdfKeep(null);
+  removeResume();                                       // the chosen one; the next one, if any, takes its place
+  if (!$("resume").value) { try { localStorage.removeItem("resume"); } catch (e) {} }
   $("merr").textContent = "";
   $("cards").textContent = "";
   $("results").hidden = true;
   $("readas").hidden = true;
   showClear();
-  $("resume").focus();
 });
 showClear();
 
@@ -738,7 +785,7 @@ function kindOf(type) {
 function hasFiles(e) { return e.dataTransfer && [...e.dataTransfer.types].includes("Files"); }
 
 // one "add a file" button per panel, and the whole panel takes a dropped file
-function attachFile(panel, box, button, picker, errId, limit, after) {
+function attachFile(panel, box, button, picker, errId, limit, after, direct) {
   const label = $(button).querySelector("span"), p = $(panel);
   const take = async file => {
     if (!file) return;
@@ -751,9 +798,12 @@ function attachFile(panel, box, button, picker, errId, limit, after) {
       const info = {};
       let t = (await fileText(file, info)).replace(/\r\n?/g, "\n");
       if (t.length > limit) { t = t.slice(0, limit); $(errId).textContent = "that file was long, kept the first " + limit + " characters"; }
-      $(box).value = t;
-      $(box).dispatchEvent(new Event("input"));
-      if (after) after(file, info, t);
+      if (direct) await direct(file, t, info);             // the panel keeps the file itself (see "documents" below)
+      else {
+        $(box).value = t;
+        $(box).dispatchEvent(new Event("input"));
+        if (after) after(file, info, t);
+      }
       label.textContent = "added " + (file.name.length > 24 ? file.name.slice(0, 22) + "…" : file.name);
       setTimeout(() => { label.textContent = old; }, 2500);
     } catch (e) { $(errId).textContent = e.message || "could not read that file"; label.textContent = old; }
@@ -762,7 +812,8 @@ function attachFile(panel, box, button, picker, errId, limit, after) {
     $(picker).value = "";
   };
   $(button).addEventListener("click", () => $(picker).click());
-  $(picker).addEventListener("change", () => take($(picker).files[0]));
+  const takeAll = async files => { for (const f of files) await take(f); };     // one after the other, in the order picked
+  $(picker).addEventListener("change", () => takeAll([...$(picker).files]));
 
   let depth = 0;                             // dragenter/leave fire for every child, so count them
   const over = p.querySelector(".dropover b"), sub = p.querySelector(".dropover span");
@@ -785,7 +836,7 @@ function attachFile(panel, box, button, picker, errId, limit, after) {
     depth = 0;
     const bad = p.classList.contains("bad");
     p.classList.remove("over", "bad");
-    if (!bad) take(e.dataTransfer.files[0]);
+    if (!bad) takeAll([...e.dataTransfer.files]);
   });
 }
 // While a file is being dragged anywhere over the page, both panels show they take files.
@@ -798,19 +849,12 @@ function attachFile(panel, box, button, picker, errId, limit, after) {
   window.addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
   window.addEventListener("drop", e => { if (hasFiles(e)) e.preventDefault(); depth = 0; mark(false); });
 })();
-// The last PDF dropped on the resume box is kept, so the matches can be marked on the PDF itself.
-// It only counts while the box still holds exactly the text that came out of it.
-let resumePdf = null;
-attachFile("rpanel", "resume", "rfile", "rpick", "merr", 30000, (file, info, t) => {
-  resumePdf = info.pdf ? Object.assign(info.pdf, { text: t, name: file.name }) : null;
-  if (resumePdf && info.bytes) pdfKeep({ name: file.name, text: t, bytes: info.bytes });
-  else pdfKeep(null);
-});
-
-// The resume text is remembered between visits (above), so the PDF it came from is remembered too.
-// Otherwise, after a reload, the box would still hold the text but the marks could not be put on the PDF.
-// It is kept in this browser only (IndexedDB), never sent anywhere.
-function pdfShelf(mode) {
+// ---------------------------------------------------------------- documents (resumes and job posts as files)
+// Both panels show what was added as small page icons. A PDF is shown as the PDF itself, never
+// retyped: the icon is its first page, the preview under the icons is that page, and a click opens
+// the whole thing. Everything here is kept in this browser only (IndexedDB), never sent anywhere.
+// The server still only ever gets text.
+function shelf(mode) {
   return new Promise((ok, fail) => {
     const open = indexedDB.open("resume-matcher", 1);
     open.onupgradeneeded = () => open.result.createObjectStore("kv");
@@ -818,27 +862,232 @@ function pdfShelf(mode) {
     open.onerror = () => fail(open.error);
   });
 }
-async function pdfKeep(rec) {                 // rec = { name, text, bytes }, or null to forget it
-  try { const shelf = await pdfShelf("readwrite"); if (rec) shelf.put(rec, "resumePdf"); else shelf.delete("resumePdf"); } catch (e) {}
-}
-async function pdfKept() {
+async function kvGet(key) {
   try {
-    const shelf = await pdfShelf("readonly");
-    return await new Promise(ok => { const g = shelf.get("resumePdf"); g.onsuccess = () => ok(g.result || null); g.onerror = () => ok(null); });
+    const sh = await shelf("readonly");
+    return await new Promise(ok => { const g = sh.get(key); g.onsuccess = () => ok(g.result === undefined ? null : g.result); g.onerror = () => ok(null); });
   } catch (e) { return null; }
 }
-(async () => {                                // on load: bring the PDF back if the box still holds its text
-  const rec = await pdfKept();
-  if (!rec || !rec.bytes || rec.text !== $("resume").value) return;
+async function kvSet(key, value) {
+  try { const sh = await shelf("readwrite"); if (value === null) sh.delete(key); else sh.put(value, key); } catch (e) {}
+}
+
+// A PDF read into what the page needs: its pdf.js document and where every line sits (see pdfText).
+const parsedPdfs = new Map();                 // bytes -> promise of that
+function parsePdf(bytes) {
+  if (!parsedPdfs.has(bytes)) parsedPdfs.set(bytes, (async () => { const info = {}; await pdfText(bytes.slice(0), info); return info.pdf || null; })().catch(() => null));
+  return parsedPdfs.get(bytes);
+}
+async function pdfThumb(pdf) {                // first page, small, for the icon
   try {
-    const info = {};
-    await pdfText(rec.bytes.slice(0), info);
-    if (info.pdf && !resumePdf && rec.text === $("resume").value) resumePdf = Object.assign(info.pdf, { text: rec.text, name: rec.name });
-  } catch (e) {}
-})();
-attachFile("jpanel", "jobtext", "jfile", "jpick", "jerr", 60000, file => {
-  if (!$("jtitle").value.trim()) $("jtitle").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 120);
+    const page = await pdf.doc.getPage(1), base = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 220 / base.width });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+    return canvas.toDataURL("image/jpeg", 0.82);
+  } catch (e) { return ""; }
+}
+function fileTile(label, thumb, on, title) {
+  const b = el("button", "file" + (on ? " on" : ""));
+  b.type = "button";
+  b.title = title;
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  const t = el("span", "thumb" + (thumb ? "" : " text"));
+  if (thumb) t.style.backgroundImage = "url(" + thumb + ")";
+  b.append(t, el("span", "nm", label));
+  return b;
+}
+function addTile(label, picker) {
+  const b = el("button", "file add");
+  b.type = "button";
+  b.append(el("span", "thumb", "+"), el("span", "nm", label));
+  b.addEventListener("click", () => $(picker).click());
+  return b;
+}
+// The whole document, full screen: the same viewer the highlights use, without the side panel.
+async function openDoc(name, bytes, text, opener) {
+  const v = viewerParts(), run = ++v.run;
+  v.opener = opener;
+  v.root.classList.add("plain");
+  v.name.textContent = name;
+  v.job.textContent = "";
+  v.tag.textContent = "";
+  v.sheets.textContent = "";
+  v.side.textContent = "";
+  v.root.classList.add("on");
+  document.documentElement.style.overflow = "hidden";
+  v.sheets.scrollTop = 0;
+  v.x.focus();
+  const pdf = bytes ? await parsePdf(bytes) : null;
+  if (v.run !== run) return;
+  if (!pdf) { const pre = el("div", "textsheet", text || "Nothing to show."); pre.style.whiteSpace = "pre-wrap"; v.sheets.append(pre); return; }
+  for (let p = 1; p <= Math.min(pdf.doc.numPages, 30); p++) {
+    const src = await pdfPageImage(pdf, p);
+    if (v.run !== run) return;
+    const sheet = el("div", "pdfpage"), img = el("img");
+    img.alt = "Page " + p + " of " + name;
+    img.src = src;
+    sheet.append(img);
+    v.sheets.append(sheet);
+  }
+}
+
+// ---- resumes. The text box stays the thing that gets matched; choosing a resume fills it.
+// `resumePdf` is the chosen resume's PDF, and only counts while the box still holds its text.
+let resumePdf = null;
+const R = { list: [], sel: null, asText: false, setting: false };     // list items: { id, name, text, bytes, thumb }
+const MAX_RESUMES = 20;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const chosen = () => R.list.find(r => r.id === R.sel) || null;
+function saveResumes() { kvSet("resumes", R.list); kvSet("resumeSel", R.sel); }
+function setBox(text) {                       // fill the text box without it counting as typing
+  R.setting = true;
+  $("resume").value = text;
+  $("resume").dispatchEvent(new Event("input"));
+  R.setting = false;
+}
+async function chooseResume(id) {
+  R.sel = id;
+  R.asText = false;
+  const r = chosen();
+  resumePdf = null;
+  setBox(r ? r.text : "");
+  drawResumes();
+  kvSet("resumeSel", R.sel);
+  if (r && r.bytes) {
+    const pdf = await parsePdf(r.bytes);
+    if (pdf && R.sel === id) { resumePdf = Object.assign(pdf, { text: r.text, name: r.name }); drawResumes(); }
+  }
+}
+async function addResume(file, text, info) {
+  const r = { id: newId(), name: file.name, text, bytes: info.pdf && info.bytes ? info.bytes : null, thumb: "" };
+  if (r.bytes) { parsedPdfs.set(r.bytes, Promise.resolve(info.pdf)); r.thumb = await pdfThumb(info.pdf); }
+  R.list.push(r);
+  if (R.list.length > MAX_RESUMES) R.list.shift();
+  saveResumes();
+  await chooseResume(r.id);
+}
+function removeResume() {
+  const i = R.list.findIndex(r => r.id === R.sel);
+  if (i >= 0) R.list.splice(i, 1);
+  const next = R.list[Math.min(i, R.list.length - 1)] || null;
+  saveResumes();
+  chooseResume(next ? next.id : null);
+}
+function drawResumes() {
+  const r = chosen(), box = $("rfiles");
+  const pdfView = !!(r && r.bytes) && !R.asText;
+  $("rdocs").hidden = !R.list.length;
+  $("rtext").hidden = pdfView;
+  $("rmode").hidden = !(r && r.bytes);
+  $("rmode").textContent = R.asText ? "show the PDF" : "show as text";
+  box.textContent = "";
+  for (const x of R.list) {
+    const b = fileTile(x.name, x.thumb, x.id === R.sel, "Click to use this resume. Double-click to see all of it.");
+    b.addEventListener("click", () => { if (x.id !== R.sel) chooseResume(x.id); });
+    b.addEventListener("dblclick", () => openDoc(x.name, x.bytes, x.text, b));
+    box.append(b);
+  }
+  box.append(addTile("add a resume", "rpick"));
+  $("rname").textContent = r ? r.name : "";
+  $("rinfo").textContent = !r ? "" : r.bytes ? (resumePdf && resumePdf.name === r.name ? count(resumePdf.doc.numPages, "page", "pages") : "PDF") : "text";
+  const prev = $("rprev");
+  prev.hidden = !pdfView;
+  if (pdfView && resumePdf && resumePdf.text === r.text) pdfPageImage(resumePdf, 1).then(src => { if (R.sel === r.id) prev.querySelector("img").src = src; }, () => {});
+  else if (pdfView && r.thumb) prev.querySelector("img").src = r.thumb;       // until the full page is ready
+}
+$("rprev").addEventListener("click", () => { const r = chosen(); if (r) openDoc(r.name, r.bytes, r.text, $("rprev")); });
+$("rmode").addEventListener("click", () => { R.asText = !R.asText; drawResumes(); if (R.asText) $("resume").focus(); });
+// Typing in the box. A typed-in resume is a resume too, so it gets its own icon. Typing over a PDF
+// does not change the PDF: it makes a text copy, because the PDF would no longer be what is matched.
+$("resume").addEventListener("input", () => {
+  if (R.setting) return;
+  const text = $("resume").value, r = chosen();
+  if (r && !r.bytes) {
+    if (text.trim()) r.text = text;
+    else { R.list.splice(R.list.indexOf(r), 1); R.sel = null; }
+  } else if (text.trim()) {
+    const copy = { id: newId(), name: r ? r.name.replace(/\.[^.]+$/, "") + " (edited)" : "Pasted resume", text, bytes: null, thumb: "" };
+    R.list.push(copy);
+    R.sel = copy.id;
+    R.asText = false;
+    resumePdf = null;
+  } else return;
+  clearTimeout(R.saveTimer);
+  R.saveTimer = setTimeout(saveResumes, 400);
+  drawResumes();
 });
+attachFile("rpanel", "resume", "rfile", "rpick", "merr", 30000, null, addResume);
+(async () => {                                // on load: bring back what was added before
+  const list = await kvGet("resumes"), sel = await kvGet("resumeSel");
+  if (Array.isArray(list)) R.list = list.filter(r => r && r.id && typeof r.text === "string");
+  if (!R.list.length) {                       // from before resumes were kept as a list
+    const old = await kvGet("resumePdf"), text = $("resume").value;
+    if (old && old.bytes && old.text === text) R.list.push({ id: newId(), name: old.name || "Resume.pdf", text, bytes: old.bytes, thumb: "" });
+    else if (text.trim()) R.list.push({ id: newId(), name: "Pasted resume", text, bytes: null, thumb: "" });
+    kvSet("resumePdf", null);
+  }
+  if (!R.list.length) { drawResumes(); return; }
+  for (const r of R.list) if (r.bytes && !r.thumb) { const pdf = await parsePdf(r.bytes); if (pdf) r.thumb = await pdfThumb(pdf); }
+  saveResumes();
+  await chooseResume(R.list.some(r => r.id === sel) ? sel : R.list[0].id);
+})();
+
+// ---- job posts. The server keeps the jobs (as text). This browser keeps the file each one came from.
+const J = { docs: {}, sel: null, jobs: [], form: false };              // docs: job id -> { name, text, bytes, thumb }
+async function addJobFile(file, text, info) {
+  const title = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 120) || "Job post";
+  const job = await api("/v1/jobs", "POST", { title, company: "", url: "", text });
+  const d = { name: file.name, text, bytes: info.pdf && info.bytes ? info.bytes : null, thumb: "" };
+  if (d.bytes) { parsedPdfs.set(d.bytes, Promise.resolve(info.pdf)); d.thumb = await pdfThumb(info.pdf); }
+  J.docs[job.id] = d;
+  J.sel = job.id;
+  kvSet("jobDocs", J.docs);
+  await loadJobs();
+}
+function drawJobs() {
+  const jobs = J.jobs, box = $("jfiles");
+  if (!jobs.some(j => j.id === J.sel)) J.sel = jobs.length ? jobs[0].id : null;
+  const j = jobs.find(x => x.id === J.sel) || null, d = j ? J.docs[j.id] : null;
+  $("jdocs").hidden = !jobs.length;
+  $("jform").hidden = !!jobs.length && !J.form;
+  $("jmode").hidden = !jobs.length;
+  $("jmode").textContent = J.form ? "hide the form" : "add as text";
+  $("mnote").textContent = jobs.length ? "against " + count(jobs.length, "saved job", "saved jobs") : "";
+  box.textContent = "";
+  for (const x of jobs) {
+    const xd = J.docs[x.id];
+    const b = fileTile(xd ? xd.name : x.title, xd ? xd.thumb : "", x.id === J.sel, "Click to look at this job post. Double-click to see all of it.");
+    b.addEventListener("click", () => { J.sel = x.id; drawJobs(); });
+    b.addEventListener("dblclick", () => openDoc(xd ? xd.name : x.title, xd && xd.bytes, xd ? xd.text : "", b));
+    box.append(b);
+  }
+  box.append(addTile("add a job", "jpick"));
+  if (!j) return;
+  $("jname").textContent = d ? d.name : j.title;
+  $("jinfo").textContent = (d && d.name !== j.title ? j.title + " · " : "") + (j.company ? j.company + " · " : "") + count(j.requirements, "line", "lines");
+  $("jsel").textContent = jobs.length + " of " + jobs.length + " included";
+  const prev = $("jprev"), note = $("jnote");
+  prev.hidden = !(d && d.bytes);
+  note.hidden = !!(d && d.bytes);
+  if (d && d.bytes) {
+    if (d.thumb) prev.querySelector("img").src = d.thumb;
+    parsePdf(d.bytes).then(pdf => pdf && pdfPageImage(pdf, 1)).then(src => { if (src && J.sel === j.id) prev.querySelector("img").src = src; }, () => {});
+  } else note.textContent = d && d.text ? d.text : "This job was added as text somewhere else, so only its title is kept here. Its " + count(j.requirements, "line is", "lines are") + " still matched.";
+}
+$("jprev").addEventListener("click", () => { const d = J.docs[J.sel]; if (d) openDoc(d.name, d.bytes, d.text, $("jprev")); });
+$("jmode").addEventListener("click", () => { J.form = !J.form; drawJobs(); if (J.form) $("jtitle").focus(); });
+$("jdel").addEventListener("click", async () => {
+  const id = J.sel;
+  if (!id) return;
+  $("jdel").disabled = true;
+  try { await api("/v1/jobs/" + encodeURIComponent(id), "DELETE"); delete J.docs[id]; kvSet("jobDocs", J.docs); } catch (e) { $("jerr").textContent = e.message; }
+  $("jdel").disabled = false;
+  loadJobs();
+});
+attachFile("jpanel", "jobtext", "jfile", "jpick", "jerr", 60000, null, addJobFile);
+const jobDocsReady = kvGet("jobDocs").then(d => { if (d && typeof d === "object") J.docs = d; });
 
 // Ask the server what it could read out of the resume: name, school, projects, jobs, skills.
 let readTimer = null;
@@ -874,6 +1123,10 @@ $("resume").addEventListener("input", () => { clearTimeout(readTimer); readTimer
 async function loadJobs() {
   let jobs = [];
   try { jobs = (await api("/v1/jobs", "GET")).data; } catch (e) { $("jerr").textContent = e.message; return; }
+  await jobDocsReady;
+  J.jobs = jobs;
+  for (const id of Object.keys(J.docs)) if (!jobs.some(j => j.id === id)) delete J.docs[id];    // files of jobs that are gone
+  drawJobs();
   const list = $("joblist");
   list.textContent = "";
   $("jobcount").textContent = jobs.length ? jobs.length + " saved" : "";
@@ -902,7 +1155,11 @@ $("jadd").addEventListener("click", async () => {
   if (!body.text.trim()) { $("jerr").textContent = "paste the job description"; return; }
   $("jadd").disabled = true;
   try {
-    await api("/v1/jobs", "POST", body);
+    const job = await api("/v1/jobs", "POST", body);
+    J.docs[job.id] = { name: body.title, text: body.text, bytes: null, thumb: "" };      // typed in: kept as text
+    J.sel = job.id;
+    J.form = false;
+    kvSet("jobDocs", J.docs);
     for (const id of ["jtitle", "jco", "jurl", "jobtext"]) $(id).value = "";
     await loadJobs();
   } catch (e) { $("jerr").textContent = e.message; }
@@ -1021,6 +1278,7 @@ function openViewer(job, lines, pdf, opener) {
     if (by.size && ![...by.keys()].some(idx => (place[idx] || []).length)) place = null;
   }
   v.opener = opener;
+  v.root.classList.remove("plain");
   v.name.textContent = place ? (pdf.name || "Resume.pdf") : "Resume";
   v.job.textContent = "matched against " + job.title + (job.company ? ", " + job.company : "") + " · ";
   v.job.append(el("span", "vpct", Math.round(job.fit * 100) + "%"));

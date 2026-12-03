@@ -804,7 +804,7 @@ Three steps, all in the page (`demo.html`). The PDF never goes to the server, on
 The page is shown at whatever width the screen has. A box stored as "12% from the left, 40% from the top" still sits on the right words at any size. Pixels would be wrong as soon as the window is resized.
 
 **What happens to the PDF when the page is reloaded?**
-It is still there. The page already remembers the resume text between visits (`localStorage`). The PDF it came from is remembered too, in the browser's own database (IndexedDB, which can hold files; `localStorage` only holds short text). On load, if the box still holds exactly the text that came out of that PDF, the PDF is read again and the marks can go on it. "remove resume" forgets both. Nothing is sent to the server.
+It is still there. The files are kept in the browser's own database (IndexedDB, which can hold files; `localStorage` only holds short text). "remove resume" forgets the chosen one. Nothing is sent to the server.
 
 **When are the lines shown as text and not on the PDF?**
 When the resume was pasted, a Word file or an image. When the text in the box was edited after the PDF was dropped, because then the PDF no longer is what was matched. When the PDF is a scan (its text came from OCR, so there are no boxes) or has more than 6 pages. The viewer and the panel are the same; only the left side changes.
@@ -820,6 +820,29 @@ The first half of it. RAG means: retrieve the relevant text, then have a languag
 
 **What was not verified?**
 The viewer was checked in a browser with stand-in random weights, on one real PDF resume and on pasted text, in dark and light mode and at phone width. So the page works, but those particular matches meant nothing. Run it once with the real MiniLM weights and look at whether the marked lines make sense. Not tried: a two-column PDF, a rotated page, a PDF with more than one page.
+
+## Resumes and job posts as files (the page icons)
+
+**What does the page show?**
+Each resume that was added is a small page icon in the resume panel, and each saved job is one in the jobs panel. A PDF's icon is a picture of its first page. Under the icons is a preview of the chosen one, and a click on it opens the whole document full screen. Something typed or pasted gets a plain "lines of text" icon.
+
+**Which resume is matched?**
+The chosen one, the icon with the blue outline ("Selected for matching"). All saved jobs are always matched ("3 of 3 included"); choosing a job icon only changes which one is previewed.
+
+**Where are the files kept?**
+In the browser, in IndexedDB: a list of resumes `{name, text, the PDF's bytes, a small picture}` and, for jobs, the same thing per job id. The server is unchanged. It still only receives text, and it still owns the list of jobs. So a job added from another browser shows here with a text icon, because this browser never saw its file.
+
+**How does this fit with the text box?**
+The text box is still what gets matched (`POST /v1/match` sends its text). Choosing a resume icon fills the box with that resume's text and remembers its PDF for the highlights. "show as text" shows the box. Typing over a PDF's text does not change the PDF: it makes a text copy with its own icon, because the PDF would no longer be what is matched.
+
+**How are job files added?**
+Dropping files on the jobs panel adds each one as a job straight away (`POST /v1/jobs`), named after its file, like the bulk upload does. "add as text" opens the form with title, company, link and description.
+
+**Why keep a small picture and not draw the PDF every time?**
+Drawing a PDF means loading the PDF reader and rendering a page. The icons should appear at once on load, so each file's first page is drawn once, when it is added, and saved as a small JPEG next to it.
+
+**What was not verified?**
+Checked by hand in a real browser, not by a test that runs on every push: adding two resumes and three jobs as PDFs, choosing, matching, highlights, typing over a PDF, reload, removing, a typed-in job, and phone width. Not tried: Word files and images as icons beyond falling back to the text icon, very large PDFs, and the browser's storage being full.
 
 ## Resume parsing
 
