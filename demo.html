@@ -424,7 +424,7 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 
 <div class="term matchbar" id="mpanel">
   <details class="readas" id="readas" hidden><summary id="readsum"></summary><dl id="readlist"></dl></details>
-  <div class="knob1"><label for="thr">Counts as a match at <output id="thrv"></output></label><input id="thr" type="range" min="0.2" max="0.8" step="0.01" value="0.5"></div>
+  <div class="knob1"><label for="thr">Counts as a match at <output id="thrv"></output></label><input id="thr" type="range" min="0.2" max="1" step="0.01" value="0.5"></div>
   <div class="actions">
     <button class="btn" id="mgo" type="button">Match</button>
     <span class="mnote" id="mnote"></span>
@@ -1213,12 +1213,26 @@ function pdfPageImage(pdf, n) {               // each page is drawn once and reu
 const PDF_VIEW_PAGES = 6;
 const plural = (k, one, many) => k + " " + (k === 1 ? one : many);
 
-// A word for the score, so nobody has to judge a bare number. 75% and up is strong,
-// 50 to 74% is partial, under 50% is weak. The same cut-offs everywhere on the page.
-function verdict(fit) {
-  const v = fit >= 0.75 ? ["strong", "Strong match"] : fit >= 0.5 ? ["part", "Partial match"] : ["weak", "Weak match"];
-  return el("span", "verdict " + v[0], v[1]);
+// A word for the score, so nobody has to judge a bare number. The words follow the slider
+// ("counts as a match at"): at or over it is strong, up to 15 points under it is partial,
+// further under is weak. Moving the slider relabels what is on the page at once.
+const NEAR = 0.15;
+function verdictOf(fit) {
+  const bar = +$("thr").value, f = Math.round(fit * 100) / 100;          // compare what is shown: 70% at a 70% bar is a match
+  return f >= bar ? ["strong", "Strong match"] : f >= bar - NEAR ? ["part", "Partial match"] : ["weak", "Weak match"];
 }
+function verdict(fit) {
+  const v = verdictOf(fit), e = el("span", "verdict " + v[0], v[1]);
+  e.dataset.fit = fit;
+  return e;
+}
+$("thr").addEventListener("input", () => {
+  for (const e of document.querySelectorAll(".verdict[data-fit]")) {
+    const v = verdictOf(+e.dataset.fit);
+    e.className = "verdict " + v[0];
+    e.textContent = v[1];
+  }
+});
 
 // resume line index -> the matched requirements that landed on it, best first
 function marksOf(job) {

@@ -901,7 +901,7 @@ It listens on 127.0.0.1 only, so only your own computer can open it. `--port` ch
 3. Press **Match**.
 
 **What does a result card show?**
-- **Rank and fit %**: the jobs sorted best first. Under the % it says "X of Y requirements met", how many of the job's requirement lines the resume covers, and a label: Strong match (75% and up, green), Partial match (50 to 74%, yellow) or Weak match (under 50%, red).
+- **Rank and fit %**: the jobs sorted best first. Under the % it says "X of Y requirements met", how many of the job's requirement lines the resume covers, and a label that follows the "counts as a match at" slider: Strong match (the score is at or over the slider, green), Partial match (up to 15 points under it, yellow) or Weak match (further under, red). Moving the slider relabels the cards at once.
 - **"in the resume"** tags: named skills from the job that the resume has.
 - **"missing keywords"** tags: named skills from the job that the resume is missing.
 - **"View highlights"** button: opens the resume full screen with the lines that answered this job marked in yellow. A PDF resume is shown as its own pages with the marks on top. Pasted text is shown line by line. Click a mark and the panel on the right lists the requirements it answered. Esc closes it.
