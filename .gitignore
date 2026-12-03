@@ -13,4 +13,3 @@ bulk/
 tests/test_bulk
 tests/test_work_queue
 tests/test_retrieval
-scratch/
