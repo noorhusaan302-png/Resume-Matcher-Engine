@@ -18,7 +18,7 @@ cd Resume-Matcher-Engine
 python3 -m venv venv && source venv/bin/activate
 pip install torch transformers numpy regex
 
-python export_minilm.py     # downloads the model once (90 MB)
+python scripts/export_minilm.py     # downloads the model once (90 MB)
 make engine
 ./engine --serve            # then open http://127.0.0.1:8080
 ```
@@ -320,7 +320,7 @@ Needs an NVIDIA GPU and the CUDA toolkit.
 make engine_cuda
 ./engine_cuda --serve --gpu
 ./engine_cuda --bench-embed --gpu                   # CPU against GPU
-python verify_minilm.py --bin ./engine_cuda --gpu   # checks, on the GPU
+python scripts/verify_minilm.py --bin ./engine_cuda --gpu   # checks, on the GPU
 ```
 
 No GPU? `make engine_emu` builds the same kernels as plain CPU loops, so their logic can still be tested. It is slow and is not a benchmark.
@@ -435,10 +435,10 @@ What it costs, on the T4: about 0.9 s for one job and 2.7 s for the top three. T
 The engine's first model. It has its own tab on the page.
 
 ```bash
-python export.py            # downloads GPT-2 once (500 MB)
+python scripts/export.py            # downloads GPT-2 once (500 MB)
 ./engine "The meaning of life is" -n 60 --temp 0.8 --topk 40
 ./engine --bench            # tokens/sec, with and without the KV cache
-python verify.py            # compares against PyTorch
+python scripts/verify.py            # compares against PyTorch
 ```
 
 ---
@@ -501,59 +501,67 @@ It prints the loss as it falls and the comparison table above. Logistic regressi
 ## Project Structure
 
 ```text
-├── matcher.*          # Splits resumes and job posts, skills list, scoring
-├── bm25.*             # Keyword search (BM25 index) and the rank merge
-├── scorer.*           # Logistic regression: predict, and train
-├── scorer.txt         # The trained weights
-├── resume.*           # Resume text to fields
-├── encoder.*          # MiniLM and the reranker on the CPU
-├── wordpiece.*        # MiniLM's tokenizer (matches Hugging Face)
-├── gpu_encoder.cu     # MiniLM's CUDA kernels: many texts in one batch
-├── model.*            # GPT-2 weight loader and CPU engine
-├── tokenizer.*        # GPT-2's tokenizer (byte-pair encoding)
-├── gpu.cu             # GPT-2's CUDA kernels and KV cache
-├── gpu_common.h       # Kernel launch macro and error checks
-├── cuda_shim.h        # Fake CUDA, for machines with no GPU
-├── ops.h              # Shared math: matmul, layernorm, GELU
-├── embed_cache.h      # LRU cache of embeddings, saved to disk
-├── vector_store.*     # Built-in search and the Qdrant client
-├── llm.*              # The optional language-model step (talks to Ollama)
-├── http_client.*      # One HTTP request over a raw socket (Qdrant, Ollama)
-├── bulk.*             # Bulk uploads: journal, retries, failed list
-├── work_queue.h       # The waiting line the bulk workers take work from
-├── server.*           # HTTP server on raw sockets
-├── json.*             # Small JSON reader and writer
-├── main.cpp           # Command line and benchmarks
-├── demo.html          # The page
-├── export*.py         # Download weights into flat binary files
-├── verify*.py         # Check every model against PyTorch
-├── test_server.py     # Checks a running server
-├── test_bulk_server.py  # Bulk uploads against a real server, with kill -9
-├── test_llm_server.py   # The language-model step against a stand-in server
-├── tools/             # Benchmarks, the recall bench, the bulk page check,
-│                      # the language-model evaluation, the stand-in server
-├── tests/             # Bulk and retrieval logic checked without a model
-├── .github/workflows/ # Runs the build and the tests on every push
-├── bench/             # 120 made-up job posts and 48 resumes (recall bench)
-├── data/              # The labelled lines the scorer was trained on
-├── docs/              # Badge images for this page
-└── STUDY.md           # How it all works, as questions and answers
+src/
+├── main.cpp               # Command line and benchmarks
+├── engine/                # The inference engine, written from scratch
+│   ├── model.*            # GPT-2 weight loader and CPU engine
+│   ├── tokenizer.*        # GPT-2's tokenizer (byte-pair encoding)
+│   ├── encoder.*          # MiniLM and the reranker on the CPU
+│   ├── wordpiece.*        # MiniLM's tokenizer (matches Hugging Face)
+│   ├── unicode_tables.h   # Tables the tokenizer needs (generated)
+│   ├── ops.h              # Shared math: matmul, layernorm, GELU
+│   └── generate.h         # Text generation loop
+├── gpu/                   # The CUDA kernels
+│   ├── gpu.cu             # GPT-2's kernels and KV cache
+│   ├── gpu_encoder.cu     # MiniLM's kernels: many texts in one batch
+│   ├── gpu_common.h       # Kernel launch macro and error checks
+│   └── cuda_shim.h        # Fake CUDA, for machines with no GPU
+├── matching/              # Finding and scoring the jobs that fit
+│   ├── matcher.*          # Splits resumes and job posts, runs the whole match
+│   ├── bm25.*             # Keyword search (BM25 index) and the rank merge (RRF)
+│   ├── vector_store.*     # Built-in search and the Qdrant client
+│   ├── scorer.*           # Logistic regression: predict, and train
+│   ├── resume.*           # Resume text to fields
+│   └── embed_cache.h      # LRU cache of embeddings, saved to disk
+└── server/                # The HTTP side
+    ├── server.*           # HTTP server on raw sockets
+    ├── bulk.*             # Bulk uploads: journal, retries, failed list
+    ├── work_queue.h       # The waiting line the bulk workers take work from
+    ├── llm.*              # The optional language-model step (talks to Ollama)
+    ├── http_client.*      # One HTTP request over a raw socket (Qdrant, Ollama)
+    └── json.*             # Small JSON reader and writer
+
+scripts/                   # export*.py: weights into flat binary files
+                           # verify*.py: check every model against PyTorch
+tests/                     # C++ tests with no model (bulk, retrieval), and
+                           # Python tests against a running server
+tools/                     # Benchmarks, the recall bench, the bulk page check,
+                           # the language-model evaluation, the stand-in server
+bench/                     # 120 made-up job posts and 48 resumes (recall bench)
+data/                      # The labelled lines the scorer was trained on
+docs/                      # Badge images for this page
+.github/workflows/         # Runs the build and the tests on every push
+demo.html                  # The page
+scorer.txt                 # The trained weights
+STUDY.md                   # How it all works, as questions and answers
 ```
+
+**Where to start reading.** A match runs top to bottom through `src/matching/matcher.cpp`, in `Matcher::match`. The meaning side: `src/engine/encoder.cpp` turns each line into a MiniLM embedding (`src/gpu/gpu_encoder.cu` on a GPU), and `src/matching/vector_store.cpp` searches them in one batched request. The keyword side is `src/matching/bm25.cpp`, which also merges the two rankings (`rrf_fuse`). Then `src/matching/scorer.cpp` scores the shortlist.
 
 ---
 
 ## Testing
 
 ```bash
-python verify_minilm.py     # tokenizer and embeddings against PyTorch
-python verify.py            # GPT-2 against PyTorch
-python verify_reranker.py   # reranker (after: python export_reranker.py)
+python scripts/verify_minilm.py     # tokenizer and embeddings against PyTorch
+python scripts/verify.py            # GPT-2 against PyTorch
+python scripts/verify_reranker.py   # reranker (after: python scripts/export_reranker.py)
 ./engine --serve &
-python test_server.py       # every route, good input and bad
+python tests/test_server.py       # every route, good input and bad
 make test_bulk              # bulk logic: retries, failed list, restart
 make test_retrieval         # keyword search and the rank merge (no model)
-python test_bulk_server.py  # bulk on a real server: refused writes, kill -9
-python test_llm_server.py   # language-model step: model down, slow, or nonsense
+python tests/test_bulk_server.py  # bulk on a real server: refused writes, kill -9
+python tests/test_llm_server.py   # language-model step: model down, slow, or nonsense
 ```
 
 ```text

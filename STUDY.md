@@ -889,7 +889,7 @@ The first run took about 4 minutes and passed.
 **How do I start it?**
 ```bash
 source venv/bin/activate      # the Python environment from the README
-python export_minilm.py       # only the first time: downloads MiniLM, writes minilm.bin
+python scripts/export_minilm.py       # only the first time: downloads MiniLM, writes minilm.bin
 make engine
 ./engine --serve              # then open http://127.0.0.1:8080
 ```
@@ -912,9 +912,9 @@ It listens on 127.0.0.1 only, so only your own computer can open it. `--port` ch
 Use your own resume and one job that fits and one that does not, so the ranking is obvious. Open "line by line" on the top job and point at a match where the words differ but the meaning is the same (that is MiniLM). Then show a "missing keywords" tag and say what you would learn next.
 
 **How do I check it is healthy without the page?**
-`curl localhost:8080/health`. Then `python test_server.py http://127.0.0.1:8080` runs every route.
+`curl localhost:8080/health`. Then `python tests/test_server.py http://127.0.0.1:8080` runs every route.
 
 **What usually goes wrong?**
-- The server prints "resume matcher: not loaded (no minilm.bin)" at startup: run `python export_minilm.py` first.
+- The server prints "resume matcher: not loaded (no minilm.bin)" at startup: run `python scripts/export_minilm.py` first.
 - Port already in use: another server is still running. Stop it, or use `--port 8081`.
 - Every fit looks the same: the weights are wrong (for example a random test export). Re-run the export.

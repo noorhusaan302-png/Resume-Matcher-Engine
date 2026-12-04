@@ -1,7 +1,7 @@
 *.bin
-engine
-engine_emu
-engine_cuda
+/engine
+/engine_emu
+/engine_cuda
 venv/
 __pycache__/
 tokfiles/
