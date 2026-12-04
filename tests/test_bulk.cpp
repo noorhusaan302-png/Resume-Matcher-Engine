@@ -4,8 +4,8 @@
 //   round again, repeats run once, and a restart picks up where it stopped.
 //
 //   make test_bulk
-#include "../bulk.h"
-#include "../json.h"
+#include "bulk.h"
+#include "json.h"
 #include <atomic>
 #include <chrono>
 #include <cstdio>
