@@ -1,55 +1,49 @@
 """
-export_minilm.py - turn all-MiniLM-L6-v2 (a sentence embedding model) into a flat
-binary file the C++ encoder can read, plus its vocabulary.
+export_reranker.py - turn a cross-encoder reranker into a flat binary file for the C++ engine.
 
-    python export_minilm.py              # real model (downloads ~90 MB from Hugging Face once)
-    python export_minilm.py --random     # random weights, no download (only for testing the math)
+    python scripts/export_reranker.py              # real model (downloads ~90 MB from Hugging Face once)
+    python scripts/export_reranker.py --random     # random weights, no download (only for testing the math)
 
-Writes:
-    minilm.bin          header (8 ints) + every weight as raw float32, in a fixed order
-    minilm_vocab.txt    the 30522 WordPiece tokens, one per line (line number = id)
+The model (cross-encoder/ms-marco-MiniLM-L-6-v2) has the same body as MiniLM, plus a
+small head that turns the [CLS] token into one relevance score. It shares MiniLM's
+vocabulary, so minilm_vocab.txt is reused.
+
+Writes reranker.bin: the same layout as minilm.bin, then the head (pooler + classifier).
 """
-import argparse, shutil, struct
+import argparse, struct
 import numpy as np
 import torch
-from transformers import BertConfig, BertModel
+from transformers import BertConfig, BertForSequenceClassification
 
-REPO = "sentence-transformers/all-MiniLM-L6-v2"
+REPO = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 
 def load_model(random=False):
     if random:
-        torch.manual_seed(0)
+        torch.manual_seed(1)
         cfg = BertConfig(vocab_size=30522, hidden_size=384, num_hidden_layers=6, num_attention_heads=12,
                          intermediate_size=1536, max_position_embeddings=512, type_vocab_size=2,
-                         hidden_act="gelu", layer_norm_eps=1e-12)
-        m = BertModel(cfg, add_pooling_layer=False)
-        with torch.no_grad():                    # noise on everything, so biases and norms are not 0s and 1s
+                         hidden_act="gelu", layer_norm_eps=1e-12, num_labels=1)
+        m = BertForSequenceClassification(cfg)
+        with torch.no_grad():
             for p in m.parameters():
                 p.add_(0.02 * torch.randn_like(p))
     else:
-        m = BertModel.from_pretrained(REPO, add_pooling_layer=False)
+        m = BertForSequenceClassification.from_pretrained(REPO)
     return m.eval()
 
 
-def vocab_file(vocab=None):
-    if vocab:
-        return vocab
-    from huggingface_hub import hf_hub_download
-    return hf_hub_download(REPO, "vocab.txt")
-
-
-def export(m, out="minilm.bin"):
+def export(m, out="reranker.bin"):
     sd, c = m.state_dict(), m.config
-    assert c.hidden_act == "gelu" and abs(c.layer_norm_eps - 1e-12) < 1e-15, "encoder.cpp assumes exact GELU, eps 1e-12"
+    assert c.hidden_act == "gelu" and abs(c.layer_norm_eps - 1e-12) < 1e-15 and c.num_labels == 1
     t = lambda name: sd[name].detach().float().numpy()
     lin = lambda name: t(name).T             # torch stores Linear as [out, in]; the C++ code wants [in, out]
 
-    parts = [t("embeddings.word_embeddings.weight"), t("embeddings.position_embeddings.weight"),
-             t("embeddings.token_type_embeddings.weight"),
-             t("embeddings.LayerNorm.weight"), t("embeddings.LayerNorm.bias")]
+    parts = [t("bert.embeddings.word_embeddings.weight"), t("bert.embeddings.position_embeddings.weight"),
+             t("bert.embeddings.token_type_embeddings.weight"),
+             t("bert.embeddings.LayerNorm.weight"), t("bert.embeddings.LayerNorm.bias")]
     for i in range(c.num_hidden_layers):
-        p = f"encoder.layer.{i}."
+        p = f"bert.encoder.layer.{i}."
         a = p + "attention.self."
         parts += [np.concatenate([lin(a + "query.weight"), lin(a + "key.weight"), lin(a + "value.weight")], axis=1),
                   np.concatenate([t(a + "query.bias"), t(a + "key.bias"), t(a + "value.bias")]),
@@ -58,9 +52,12 @@ def export(m, out="minilm.bin"):
                   lin(p + "intermediate.dense.weight"), t(p + "intermediate.dense.bias"),
                   lin(p + "output.dense.weight"), t(p + "output.dense.bias"),
                   t(p + "output.LayerNorm.weight"), t(p + "output.LayerNorm.bias")]
+    # the head: pooler (dense + tanh on [CLS]), then one linear layer to a single score
+    parts += [lin("bert.pooler.dense.weight"), t("bert.pooler.dense.bias"),
+              t("classifier.weight").reshape(-1), t("classifier.bias")]
     total = 0
     with open(out, "wb") as f:
-        f.write(struct.pack("8i", 23456, c.num_hidden_layers, c.num_attention_heads, c.hidden_size,
+        f.write(struct.pack("8i", 23457, c.num_hidden_layers, c.num_attention_heads, c.hidden_size,
                             c.intermediate_size, c.vocab_size, c.max_position_embeddings, c.type_vocab_size))
         for a in parts:
             a = np.ascontiguousarray(a, dtype=np.float32)
@@ -72,8 +69,5 @@ def export(m, out="minilm.bin"):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--random", action="store_true", help="random weights (testing only)")
-    ap.add_argument("--vocab", help="use this vocab.txt instead of downloading it")
     args = ap.parse_args()
     export(load_model(args.random))
-    shutil.copyfile(vocab_file(args.vocab), "minilm_vocab.txt")
-    print("wrote minilm_vocab.txt")

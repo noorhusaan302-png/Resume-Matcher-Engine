@@ -40,9 +40,9 @@ jobs:
       - name: Build the engine
         run: make engine
       - name: Download MiniLM and write minilm.bin
-        run: python export_minilm.py
+        run: python scripts/export_minilm.py
       - name: The engine against PyTorch (tokenizer and embeddings)
-        run: python verify_minilm.py
+        run: python scripts/verify_minilm.py
       - name: Every route of the server
         run: |
           ./engine --serve --port 8092 --jobs /tmp/ci_jobs.json \
@@ -52,11 +52,11 @@ jobs:
             curl -s localhost:8092/health > /dev/null && break
             sleep 1
           done
-          python test_server.py http://127.0.0.1:8092
+          python tests/test_server.py http://127.0.0.1:8092
           kill $SERVER
       - name: Bulk uploads on a real server (refused writes, kill -9)
-        run: python test_bulk_server.py
+        run: python tests/test_bulk_server.py
       - name: The language-model step with a stand-in model
-        run: python test_llm_server.py
+        run: python tests/test_llm_server.py
       - name: Recall bench (prints the table)
         run: python tools/bench_recall.py

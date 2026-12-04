@@ -6,7 +6,7 @@ BERT's tokenizer decides things like "is this character punctuation?" and
 unicodedata. C++ has no such table built in, so this script dumps exactly the
 answers Python gives into a header file. Run it again only to update Unicode.
 
-    python tools/gen_unicode_tables.py > unicode_tables.h
+    python tools/gen_unicode_tables.py > src/engine/unicode_tables.h
 """
 import sys
 import unicodedata as ud

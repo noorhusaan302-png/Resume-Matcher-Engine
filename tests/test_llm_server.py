@@ -2,7 +2,7 @@
 test_llm_server.py - check the language-model step without a language model.
 
     make engine
-    python test_llm_server.py
+    python tests/test_llm_server.py
 
 Starts ./engine and tools/fake_ollama.py (a stand-in that answers like an Ollama
 server), and checks: only the top few jobs are sent to the model, an answer is
@@ -62,7 +62,7 @@ def start(*extra, expect_exit=False):
                 return ""
         except OSError:
             time.sleep(0.1)
-    raise SystemExit("the server did not start (is minilm.bin here? run: python export_minilm.py)")
+    raise SystemExit("the server did not start (is minilm.bin here? run: python scripts/export_minilm.py)")
 
 
 def stop():

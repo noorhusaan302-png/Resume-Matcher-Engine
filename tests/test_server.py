@@ -2,7 +2,7 @@
 test_server.py - check a running server.
 
     ./engine --serve &            # start it first
-    python test_server.py       # or: python test_server.py http://host:port
+    python tests/test_server.py       # or: python tests/test_server.py http://host:port
 
 Uses only the standard library.
 """

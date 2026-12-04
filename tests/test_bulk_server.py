@@ -2,9 +2,9 @@
 test_bulk_server.py - check bulk uploads against a real server.
 
     make engine
-    python test_bulk_server.py        # starts ./engine itself, on a spare port
-    QDRANT=http://127.0.0.1:6333 python test_bulk_server.py     # the same, with job vectors in Qdrant
-    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python test_bulk_server.py   # the GPU build
+    python tests/test_bulk_server.py        # starts ./engine itself, on a spare port
+    QDRANT=http://127.0.0.1:6333 python tests/test_bulk_server.py     # the same, with job vectors in Qdrant
+    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python tests/test_bulk_server.py   # the GPU build
 
 It adds 40 job posts in one request, matches 6 resumes in one request, makes the
 vector store refuse writes to watch the retries, fills the failed list and sends
@@ -36,7 +36,7 @@ def start(*extra):
                 return
         except OSError:
             time.sleep(0.1)
-    raise SystemExit("the server did not start (is minilm.bin here? run: python export_minilm.py)")
+    raise SystemExit("the server did not start (is minilm.bin here? run: python scripts/export_minilm.py)")
 
 
 def stop(hard=False):

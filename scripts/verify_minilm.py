@@ -1,8 +1,8 @@
 """
 verify_minilm.py - check the C++ MiniLM (tokenizer + embeddings) against Hugging Face / PyTorch.
 
-    python verify_minilm.py               # real all-MiniLM-L6-v2 (after: python export_minilm.py)
-    python verify_minilm.py --random      # if you exported with --random
+    python scripts/verify_minilm.py               # real all-MiniLM-L6-v2 (after: python scripts/export_minilm.py)
+    python scripts/verify_minilm.py --random      # if you exported with --random
 
 Two checks:
   1. tokenizer:  same WordPiece ids as Hugging Face's BertTokenizer (slow and fast versions)

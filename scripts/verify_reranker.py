@@ -1,8 +1,8 @@
 """
 verify_reranker.py - check the C++ reranker against PyTorch.
 
-    python verify_reranker.py               # real model (after: python export_reranker.py)
-    python verify_reranker.py --random      # if you exported with --random
+    python scripts/verify_reranker.py               # real model (after: python scripts/export_reranker.py)
+    python scripts/verify_reranker.py --random      # if you exported with --random
 
 For each (requirement, resume line) pair, the C++ score must equal PyTorch's.
 """

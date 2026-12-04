@@ -1,10 +1,10 @@
 """
 verify.py - check the C++ engine against PyTorch / the official GPT-2 tokenizer.
 
-    python verify.py                      # CPU engine, real GPT-2 weights
-    python verify.py --bin ./engine_emu --gpu      # the CUDA kernels, emulated on the CPU
-    python verify.py --bin ./engine_cuda --gpu     # the CUDA kernels on a real GPU
-    python verify.py --random             # if you exported with --random
+    python scripts/verify.py                      # CPU engine, real GPT-2 weights
+    python scripts/verify.py --bin ./engine_emu --gpu      # the CUDA kernels, emulated on the CPU
+    python scripts/verify.py --bin ./engine_cuda --gpu     # the CUDA kernels on a real GPU
+    python scripts/verify.py --random             # if you exported with --random
 
 Three checks:
   1. tokenizer: same token ids as OpenAI's reference tokenizer

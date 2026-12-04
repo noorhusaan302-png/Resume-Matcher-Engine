@@ -1,5 +1,5 @@
 // Checks the waiting line: every piece of work runs exactly once, on more than one thread.
-#include "../work_queue.h"
+#include "work_queue.h"
 #include <atomic>
 #include <chrono>
 #include <cstdio>

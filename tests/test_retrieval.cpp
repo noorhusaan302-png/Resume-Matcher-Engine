@@ -5,8 +5,8 @@
 //   hand-computed numbers, and search_batch giving what a loop of search() gives.
 //
 //   make test_retrieval
-#include "../bm25.h"
-#include "../vector_store.h"
+#include "bm25.h"
+#include "vector_store.h"
 #include <cmath>
 #include <cstdio>
 #include <string>

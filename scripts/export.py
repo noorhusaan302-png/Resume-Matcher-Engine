@@ -1,8 +1,8 @@
 """
 export.py - turn GPT-2 small into two simple binary files the C++ engine can read.
 
-    python export.py            # real GPT-2 (downloads ~500 MB from Hugging Face once)
-    python export.py --random   # random weights, no model download (only for testing the math)
+    python scripts/export.py            # real GPT-2 (downloads ~500 MB from Hugging Face once)
+    python scripts/export.py --random   # random weights, no model download (only for testing the math)
 
 Writes:
     gpt2_124M.bin   header (6 ints) + every weight as raw float32, in a fixed order
