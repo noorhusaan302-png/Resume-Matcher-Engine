@@ -458,7 +458,7 @@ python tools/fetch_jobs.py --load data/live_jobs.json --push http://127.0.0.1:80
 
 Two things that run changed. The script crashed after about 600 roles when one site cut an answer off half way; that is now a retry, and one bad site can no longer end a run. And the loader gave up on the 2-core CPU after its 30-minute wait; it now waits as long as a first load needs and says how far it is. Both have tests.
 
-REFUSED_NOTE_GOES_HERE
+Seven of the 1,410 jobs were refused by the engine on that run: their descriptions held nothing it would score (only lines it takes for boilerplate). The loader now sends such a job once more with its title as the text, so it is still listed, marked title-only. The CPU and GPU builds also returned the same jobs in the same top-10 order for all 12 resumes compared.
 
 ---
 
@@ -500,7 +500,7 @@ What it costs, on the T4: about 0.9 s for one job and 2.7 s for the top three. T
 
 **Retrieval-augmented: the model reads only what the matcher found (`--llm-rag`)**
 
-By default the model is handed the whole resume. With `--llm-rag` it is handed the matcher's own retrieval instead: each requirement of the job, and under it the one resume line the matcher picked for that requirement (or a note that nothing was found). This is retrieval-augmented generation (RAG): a search step picks the evidence, and the language model writes its answer from that evidence only.
+By default the model is handed the whole resume. With `--llm-rag` it is handed the matcher's own retrieval instead: each requirement of the job, and under it the resume line the matcher took as the answer to that requirement. A requirement the matcher did not count as met says "nothing found". This is retrieval-augmented generation (RAG): a search step picks the evidence, and the language model writes its answer from that evidence only.
 
 ```bash
 ./engine --serve --llm http://127.0.0.1:11434 --llm-rag
@@ -519,7 +519,23 @@ The model then also has to say which lines its answer rests on, and which requir
 
 The engine checks those against what it sent. A line number the model was not shown is dropped, so it cannot cite something it did not read, and a requirement number that does not exist is dropped too. The page shows the cited lines under the model's sentence.
 
-What this has and has not been tested with: the request, the checks on the reply, the page, and the failure cases are tested against the stand-in server (`tests/test_llm_server.py`). It has **not yet been measured against a real model**, so there is no accuracy or speed number for it here, and it is off unless asked for. One known trade-off: the model sees one line per requirement, so a requirement that is only met by two lines together can look unmet.
+**Measured with real models** (`tools/bench_rag.py`, Tesla T4, Ollama). 16 made-up resumes from `bench/`, half of them "hard" (the same fit in other words). Each is judged against six jobs: two of its own track and four from two other software fields. The AUC is the chance that the model scores a job of the right track above a job of the wrong field. The matcher's own fit on the same pairs is 0.993.
+
+| Model | The model reads | AUC | Plain resumes | Hard resumes | Seconds per job | Failed |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| qwen2.5:7b | whole resume | 0.994 | 1.000 | 0.979 | 1.51 | 0 of 96 |
+| qwen2.5:7b | retrieved lines (`--llm-rag`) | 0.977 | 0.999 | 0.958 | 2.81 | 0 of 96 |
+| llama3.2:3b | whole resume | 0.940 | 1.000 | 0.812 | 1.10 | 0 of 96 |
+| llama3.2:3b | retrieved lines (`--llm-rag`) | 0.878 | 0.941 | 0.814 | 1.41 | 0 of 96 |
+
+What that says, plainly:
+
+- **Retrieved lines did not beat the whole resume.** A little worse with the larger model, clearly worse with the small one. The whole resume stays the default.
+- **It was not faster either.** The prompt is shorter, but the answer is longer (the cited lines and the list of gaps), and writing the answer is what takes the time.
+- **What it buys is an answer that can be checked.** Every `--llm-rag` answer names the lines it rests on, and each of those is a line the matcher counted as an answer. The larger model cited about one line per job.
+- **The first version was much worse, and measuring is what found it.** It showed the model the closest resume line for every requirement, met or not. The closest line to an unmet requirement is still some line, and it made wrong jobs look half right: the larger model gave wrong-field jobs 30 out of 100 on average and its AUC was 0.859 (0.755 on hard resumes); the small model's was 0.733. Showing a line only where the matcher counted the requirement as met brought the wrong-field average down to 5 and the AUC up to 0.977.
+
+Read these carefully. 16 resumes and 96 pairs per row is small, the labels come from the bench's families and not from a person, and "wrong field" jobs are an easy negative. Seconds per job moved between runs on the same machine (the first run of a model includes loading it), so treat that column as rough. One known limit of the mode stays: the model sees one line per requirement, so a requirement met only by two lines together can look unmet.
 
 ---
 
@@ -668,9 +684,9 @@ python tests/test_fetch_push.py   # the fetcher loading a real server, and remov
 ALL PASSED
 ```
 
-`make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 31. All pass.
+`make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 34. All pass.
 
-The live list has three more. `test_fetch_jobs.py` runs 146 checks with no network: both list formats (the JSON file and the README tables, HTML rows and markdown rows), closed and malformed entries, the merge, every hiring system's link and answer, redirects, the cache, and what happens when a site is down, slow or answers rubbish. Its files in `tests/fixtures/` use the lists' real layout with made-up companies. `test_live_server.py` runs 74 on a real server: the fields are stored, survive a restart, wrong types are refused, and each filter alone and together, including that a hidden job never becomes a candidate. `test_fetch_push.py` runs 15 with the fetcher and the server together.
+The live list has three more. `test_fetch_jobs.py` runs 147 checks with no network: both list formats (the JSON file and the README tables, HTML rows and markdown rows), closed and malformed entries, the merge, every hiring system's link and answer, redirects, the cache, and what happens when a site is down, slow or answers rubbish. Its files in `tests/fixtures/` use the lists' real layout with made-up companies. `test_live_server.py` runs 74 on a real server: the fields are stored, survive a restart, wrong types are refused, and each filter alone and together, including that a hidden job never becomes a candidate. `test_fetch_push.py` runs 17 with the fetcher and the server together.
 
 The bulk area of the page has its own check, `tools/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file. `tools/check_live_page.py` does the same for the live list: the filters, the tags on a card, Apply, and the applied marks (36 checks, including a second visitor and a phone-sized window).
 

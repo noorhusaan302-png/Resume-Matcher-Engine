@@ -45,6 +45,13 @@ Retrieval and the recall bench (details in the sections further down):
 | Qdrant requests per match | 24 before, 1 now |
 | Keyword step on 400 posts (2-core CPU) | 1.8 ms |
 | Checks in `make test_retrieval` | 49 |
+| Live list on a real run (6 Dec 2026) | 1,410 jobs from the last 30 days, 74% with a fetched description |
+| Loading those 1,410 jobs: T4 / 2-core CPU | 120 s / over 30 min the first time |
+| One match against the live list (T4) | about 180 ms |
+| CPU build against GPU build, same scores | 600 compared, largest difference 0.0001 |
+| RAG, qwen2.5:7b AUC: whole resume / retrieved lines | 0.994 / 0.977 (first version: 0.859) |
+| RAG, llama3.2:3b AUC: whole resume / retrieved lines | 0.940 / 0.878 (first version: 0.733) |
+| Checks: `test_fetch_jobs` / `test_live_server` / `test_fetch_push` | 147 / 74 / 17 |
 
 "Dense" means the meaning search. The bench numbers are from a Colab CPU run and are about quality. The Qdrant numbers are from a 2-core CPU machine, not the T4.
 
@@ -693,11 +700,11 @@ The resume is text from outside, and it ends up inside the prompt. Someone could
 The same resume against the same job gives the same answer, so asking twice only costs time. The second time takes 0 ms.
 
 **How is it tested without a model?**
-`tools/fake_ollama.py` is a small server that answers like Ollama and can be told to fail once, answer nonsense, or be slow. `test_llm_server.py` runs the engine against it and checks every case (31 checks).
+`tools/fake_ollama.py` is a small server that answers like Ollama and can be told to fail once, answer nonsense, or be slow. `test_llm_server.py` runs the engine against it and checks every case (34 checks).
 
 **What is RAG, and where is it here?**
 RAG is retrieval-augmented generation. Two steps: a search step retrieves the pieces of text that matter, then a language model writes its answer using those pieces. The point is that the model answers from evidence you picked, not from everything, and not from memory.
-The matcher already does the retrieval: for every requirement it finds the closest resume line. With `--llm-rag` the model is shown exactly those pairs (requirement, then the retrieved line with its line number) and not the whole resume. See `build_rag_prompt` in `llm.cpp`.
+The matcher already does the retrieval: for every requirement it finds the closest resume line and decides whether that line answers it. With `--llm-rag` the model is shown exactly those pairs (requirement, then the line that answers it with its line number, or "nothing found") and not the whole resume. See `build_rag_prompt` in `llm.cpp`.
 
 **What does the model send back in that mode?**
 Four things: the sentence, the score, `cites` (the line numbers its answer rests on, at most three) and `gaps` (the numbers of the requirements no line meets).
@@ -712,7 +719,23 @@ The engine keeps the list of lines it sent. `parse_rag_reply` drops any cited nu
 Gain: a shorter prompt (lines instead of a whole resume), an answer tied to evidence, and less room for text elsewhere in the resume to steer the model. Lose: the model only sees one line per requirement. If a requirement is met by two lines together, or the matcher retrieved the wrong line, the model cannot recover it. The quality of the answer is capped by the quality of the retrieval. That is true of every RAG system.
 
 **Is it better than giving the whole resume?**
-Not known yet. It is tested for correctness against the stand-in server, but not measured against a real model. Say that plainly if asked. The honest next step is to run `tools/eval_llm.py` both ways on the labelled lines and compare.
+No, and that was measured (`tools/bench_rag.py`, real models on a T4). On 96 resume and job pairs, how well the model's score tells a job of the right track from a job of the wrong field (AUC): qwen2.5:7b got 0.994 reading the whole resume and 0.977 reading retrieved lines; llama3.2:3b got 0.940 and 0.878. The matcher alone is 0.993. So retrieved lines cost a little accuracy with the larger model and more with the small one. It is off by default.
+
+**Was it at least faster?**
+No. The prompt is shorter, but a language model spends most of its time writing, not reading, and in this mode it writes more: the cited lines and the list of gaps. 2.8 s against 1.5 s per job for the larger model.
+
+**Then what is it for?**
+An answer you can check. Each answer names the resume lines it rests on, and the engine only lets it name lines the matcher itself counted as answers. For a tool that tells a person why they fit a job, "trust me" and "see line 7" are different products.
+
+**The first version scored 0.859. What was wrong?**
+The evidence. For every requirement I showed the model the closest resume line, whether the matcher counted it as met or not. But "closest" always exists: for a nursing job against a backend resume, the closest line is still some line about software. Shown ten such lines, the model reasoned that the resume half fits. Wrong-field jobs got 30 out of 100 on average, and on resumes written in unusual words the AUC fell to 0.755.
+The fix was one line of logic: a resume line is evidence only where the matcher took it as an answer (score at or over the threshold). Otherwise the prompt says "nothing found". Wrong-field jobs dropped to 5 out of 100 and the AUC rose to 0.977.
+
+**What is the lesson to say out loud?**
+In RAG the retrieval step must be allowed to return nothing. A search that always returns its best guess turns "no evidence" into "weak evidence", and a language model is very good at building a story out of weak evidence. Also: I would not have known any of this from the tests. They all passed. Only the measurement showed the feature was worse than the thing it was meant to improve.
+
+**How was it measured without labelled real resumes?**
+With the recall bench data, which is in the repo: 48 made-up resumes and 120 made-up job posts in 12 families. For each of 16 resumes, six jobs are loaded: two of its own track (should score high) and four from two other software fields (should score low). The model scores all six, once per mode. AUC is the share of (right job, wrong job) pairs where the right job got the higher score. The limits: it is small, the labels come from the families and not from a person, and other-field jobs are easy negatives.
 
 ## Bulk uploads
 
@@ -936,7 +959,7 @@ A match returns at most 50 jobs. If 30 of them were already applied to, the page
 Two ways. On a real server, `--every 6h` makes the script loop. Without one, a GitHub Actions workflow (`fetch-jobs.yml`) runs it on a schedule (`cron: "17 */6 * * *"`), keeps the description cache between runs with `actions/cache`, and force-pushes the result to a branch that holds a single commit, so the repository does not grow by a few megabytes four times a day.
 
 **How is a script that talks to nine websites tested with no network?**
-The network is one small class with one method, `get(url)`. Every function that needs the network takes it as an argument, so the test hands in a fake that answers from a table. The parsing functions take text and return data, so they are tested with saved files that copy the lists' real layout with made-up companies. That is 146 checks in `test_fetch_jobs.py`, and it found real bugs before the first real run: a `locations` field that was a string got split into letters, and a tag inside a description ended the page's data block early in my own test page.
+The network is one small class with one method, `get(url)`. Every function that needs the network takes it as an argument, so the test hands in a fake that answers from a table. The parsing functions take text and return data, so they are tested with saved files that copy the lists' real layout with made-up companies. That is 147 checks in `test_fetch_jobs.py`, and it found real bugs before the first real run: a `locations` field that was a string got split into letters, and a tag inside a description ended the page's data block early in my own test page.
 
 **What is still weak?**
 The flags are the lists' word, not checked against the posting. The kind of role is a keyword guess when the list gives no category. A title-only score compares a resume with one line and means little. And the whole thing depends on other people's lists staying up and keeping their format.
