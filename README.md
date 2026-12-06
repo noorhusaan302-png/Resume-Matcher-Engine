@@ -654,8 +654,7 @@ bench/                     # bench_*.py: speed, recall and RAG measurements
                            # eval_llm.py: the language model against labelled lines
                            # jobs.json, resumes.json: 120 made-up posts, 48 resumes
 data/                      # The labelled lines the scorer was trained on
-docs/                      # STUDY.md: how it all works, as questions and answers
-                           # Badge images for this page
+docs/                      # Badge images for this page
 .github/workflows/         # tests.yml: the build and the tests on every push
                            # fetch-jobs.yml: re-reads the internship lists every 6 hours
 Makefile                   # make engine, engine_cuda, engine_emu, and the C++ tests
