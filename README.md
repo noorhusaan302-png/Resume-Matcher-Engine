@@ -440,6 +440,19 @@ A description is fetched once and kept in `data/live_cache/`, so the next run on
 | Hide U.S. citizen only roles | `"hide_citizen_only": true` |
 | Hide roles with no description | `"hide_title_only": true` |
 | Hide roles I marked applied | `"exclude": ["job id", ...]` |
+| Location: United States, Canada, remote | `"location": "us"` (`us`, `canada`, `remote`) |
+| I am a freshman, sophomore, junior, senior, grad student | `"level": "sophomore"` |
+| I graduate (a month) | `"graduating": 202812` |
+| Company: startups and small, mid-size, large | `"company_size": "startup"` (`startup`, `mid`, `big`) |
+
+**Where those last four come from.** `tools/job_facts.py` reads them from each post when the list is built or loaded; nothing is looked up anywhere.
+
+- **Location** is the list's own location text. A role with several places counts for each of their countries. A role with no place is hidden when this filter is on.
+- **Class year** is what the post names: "sophomores, juniors and seniors", "junior standing", "sophomore or higher". "Rising juniors" are counted as this year's sophomores, because the filter asks what you are now. "Senior engineers" and "Junior Developer" are job ranks and are not counted. A post that only names a master's or PhD is for grad students. A post that names no year is shown to everyone.
+- **Graduation** is the window the post states after words like "graduating" or "graduation date": "between December 2027 and May 2028", "May 2028 or later", "by June 2028", "in 2028". A post that states none is shown to everyone.
+- **Company size is an estimate**, and the page says so. In order: a built-in list of well-known large employers; what the post says about the company (a headcount, "Fortune 500", a stock ticker, "Series B"); and last the hiring system behind the link, because small companies and large ones buy different ones. It will be wrong for some companies.
+
+On the real list of 6 December 2026 (1,401 roles): 1,256 had a place in the United States, 106 in Canada, 64 were remote; 451 named class years or a degree level; 161 stated a graduation window; the size estimate came out as 961 large, 249 mid-size, 182 startups or small and 9 unknown.
 
 The answer says how many jobs the filters hid (`jobs_hidden`) and how many were under the minimum (`below_min_fit`).
 
@@ -652,7 +665,7 @@ src/
     ├── http_client.*      # One HTTP request over a raw socket (Qdrant, Ollama)
     └── json.*             # Small JSON reader and writer
 
-tools/                     # fetch_jobs.py: reads the internship lists and loads the engine
+tools/                     # fetch_jobs.py: reads the internship lists and loads the engine; job_facts.py: what a post says about place, class year, graduation, company size
 scripts/                   # export*.py: weights into flat binary files
                            # verify*.py: check every model against PyTorch
                            # gen_unicode_tables.py: writes the tokenizer's tables

@@ -262,6 +262,7 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .filters label output{float:right;color:var(--ink);letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
 .filters select{display:block;width:100%;margin-top:8px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font:inherit;font-size:.82rem;letter-spacing:0;text-transform:none}
 .filters input[type=range]{display:block;width:100%;margin-top:14px}
+.filters .wide{grid-column:1/-1}
 .checks{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:.84rem;color:var(--muted)}
 .checks label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
 .checks input{accent-color:var(--accent);width:15px;height:15px;margin:0}
@@ -480,7 +481,11 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
     <div class="filters">
       <label>Posted within<select id="fwithin"><option value="">any time</option><option value="48">last 48 hours</option><option value="168">last 7 days</option><option value="720">last 30 days</option></select></label>
       <label>Kind of role<select id="fcat"><option value="">all</option><option value="software">software</option><option value="ai">data, AI and ML</option><option value="hardware">hardware</option><option value="quant">quant</option><option value="product">product</option></select></label>
-      <label for="fmin">Minimum match <output id="fminv"></output><input id="fmin" type="range" min="0" max="0.95" step="0.05" value="0"></label>
+      <label>Location<select id="floc"><option value="">anywhere</option><option value="us">United States</option><option value="canada">Canada</option><option value="remote">remote</option></select></label>
+      <label title="An estimate, from the company's name, what the post says about the company and the hiring system it uses.">Company<select id="fsize"><option value="">any size</option><option value="startup">startups and small</option><option value="mid">mid-size</option><option value="big">large</option></select></label>
+      <label title="Hides roles that name class years and leave yours out. A role that names none stays.">I am a<select id="flevel"><option value="">any year</option><option value="freshman">freshman</option><option value="sophomore">sophomore</option><option value="junior">junior</option><option value="senior">senior</option><option value="grad">grad student</option></select></label>
+      <label title="Hides roles whose stated graduation dates leave yours out. A role that states none stays.">I graduate<select id="fgrad"><option value="">any time</option></select></label>
+      <label for="fmin" class="wide">Minimum match <output id="fminv"></output><input id="fmin" type="range" min="0" max="0.95" step="0.05" value="0"></label>
     </div>
     <div class="checks">
       <label><input id="fspons" type="checkbox"> Hide roles that do not sponsor</label>
@@ -1538,6 +1543,10 @@ function liveFilters() {
   if (+$("fmin").value > 0) f.min_fit = +$("fmin").value;
   if ($("fspons").checked) f.hide_no_sponsorship = true;
   if ($("fcit").checked) f.hide_citizen_only = true;
+  if ($("floc").value) f.location = $("floc").value;
+  if ($("fsize").value) f.company_size = $("fsize").value;
+  if ($("flevel").value) f.level = $("flevel").value;
+  if ($("fgrad").value) f.graduating = +$("fgrad").value;
   if ($("fdesc").checked) f.hide_title_only = true;
   if ($("fapplied").checked) {
     const ids = Object.keys(appliedMap()).filter(id => /^[0-9a-f]{1,32}$/.test(id)).slice(0, MAX_APPLIED);
@@ -1550,19 +1559,32 @@ const FILTER_KEY = "live-filters";
 function saveFilters() {
   try {
     localStorage.setItem(FILTER_KEY, JSON.stringify({ within: $("fwithin").value, cat: $("fcat").value, min: $("fmin").value,
+      loc: $("floc").value, size: $("fsize").value, level: $("flevel").value, grad: $("fgrad").value,
       spons: $("fspons").checked, cit: $("fcit").checked, desc: $("fdesc").checked, applied: $("fapplied").checked }));
   } catch (e) {}
 }
+// "I graduate": the months people graduate in, for the classes an internship list is about.
+(function gradOptions() {
+  const y0 = new Date().getFullYear();
+  for (let y = y0; y <= y0 + 5; y++)
+    for (const [m, name] of [[5, "May"], [8, "August"], [12, "December"]]) {
+      const o = el("option", "", name + " " + y);
+      o.value = String(y * 100 + m);
+      $("fgrad").append(o);
+    }
+})();
 (function restoreFilters() {
   let f = null;
   try { f = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch (e) {}
   if (f && typeof f === "object") {
     if (["", "48", "168", "720"].includes(f.within)) $("fwithin").value = f.within;
     if (["", "software", "ai", "hardware", "quant", "product"].includes(f.cat)) $("fcat").value = f.cat;
+    for (const [id, v] of [["floc", f.loc], ["fsize", f.size], ["flevel", f.level], ["fgrad", f.grad]])
+      if (typeof v === "string" && [...$(id).options].some(o => o.value === v)) $(id).value = v;       // only a choice the list still has
     if (+f.min >= 0 && +f.min <= 0.95) { $("fmin").value = f.min; $("fmin").dispatchEvent(new Event("input")); }
     $("fspons").checked = f.spons === true; $("fcit").checked = f.cit === true; $("fdesc").checked = f.desc === true; $("fapplied").checked = f.applied === true;
   }
-  for (const id of ["fwithin", "fcat", "fmin", "fspons", "fcit", "fdesc", "fapplied"]) $(id).addEventListener("change", saveFilters);
+  for (const id of ["fwithin", "fcat", "floc", "fsize", "flevel", "fgrad", "fmin", "fspons", "fcit", "fdesc", "fapplied"]) $(id).addEventListener("change", saveFilters);
 })();
 
 // The line under a listed job's company, and its tags.
@@ -1575,6 +1597,26 @@ function listedParts(job) {
   if (job.title_only) {
     const t = el("span", "tag plain", "description not available");
     t.title = "The job description could not be fetched, so this score is from the title alone. Open the post to read the real requirements.";
+    row.append(t);
+  }
+  // What the post itself says about who it is for, and an estimate of the company's size.
+  if (job.levels) {
+    const names = { freshman: "freshmen", sophomore: "sophomores", junior: "juniors", senior: "seniors", grad: "grad students" };
+    const all = job.levels.split(",");
+    const t = el("span", "tag plain", all.length >= 4 && !all.includes("grad") ? "undergraduates" : "for " + all.map(l => names[l] || l).join(", "));
+    t.title = "The class years the post names. \"Rising juniors\" are counted as this year's sophomores.";
+    row.append(t);
+  }
+  if (job.grad_from || job.grad_to) {
+    const mon = v => ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][v % 100] + " " + Math.floor(v / 100);
+    const a = job.grad_from, b = job.grad_to;
+    const t = el("span", "tag plain", "graduating " + (a && b ? (a === b ? mon(a) : mon(a) + " to " + mon(b)) : a ? mon(a) + " or later" : "by " + mon(b)));
+    t.title = "The graduation dates the post says it accepts.";
+    row.append(t);
+  }
+  if (job.size) {
+    const t = el("span", "tag plain", { startup: "startup or small company", mid: "mid-size company", big: "large company" }[job.size]);
+    t.title = "An estimate, from the company's name, what the post says about the company and the hiring system it uses.";
     row.append(t);
   }
   if (job.source) row.append(el("span", "tag plain", "from " + job.source.replace(", ", " and ")));
@@ -1733,7 +1775,8 @@ async function match() {
 }
 $("mgo").addEventListener("click", match);
 $("narrowclear").addEventListener("click", () => {
-  $("fwithin").value = ""; $("fcat").value = ""; $("fmin").value = 0; $("fmin").dispatchEvent(new Event("input"));
+  for (const id of ["fwithin", "fcat", "floc", "fsize", "flevel", "fgrad"]) $(id).value = "";
+  $("fmin").value = 0; $("fmin").dispatchEvent(new Event("input"));
   $("fspons").checked = $("fcit").checked = $("fdesc").checked = $("fapplied").checked = false;
   saveFilters();
   match();

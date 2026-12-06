@@ -27,6 +27,9 @@ Requests to one site are spaced --delay seconds apart. Only Python's standard li
 import argparse, hashlib, html, http.client, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from html.parser import HTMLParser
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import job_facts                                 # what a post says about place, class year, graduation and company size
+
 SOURCES = {
     "SimplifyJobs": {
         "listings": "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json",
@@ -725,6 +728,7 @@ def build(records, http, cache, now, days=30, categories=None, limit=0, descript
         jobs.append(job)
     for j in jobs:
         del j["_locs"], j["_srcs"]
+        j.update(job_facts.facts(j))                           # after same posts were joined: the places are complete now
     stats["jobs"] = len(jobs)
     stats["jobs_title_only"] = sum(1 for j in jobs if j["title_only"])   # jobs, after same posts were joined (title_only counts records)
     return jobs, stats
@@ -755,6 +759,7 @@ def push(base, jobs, now, log=print, chunk=100, wait=6 * 3600):
     if code != 200:
         raise RuntimeError("the engine at %s answered %s to GET /v1/jobs" % (base, code))
     result = {"added": 0, "failed": 0, "duplicates": 0, "removed": 0, "reasons": [], "retried_title_only": 0}
+    job_facts.add_facts(jobs)                                  # a list built before these fields existed gets them here
 
     def upload(batch_jobs):
         """Sends the jobs in batches and waits. -> the jobs the engine refused, each with the reason."""
@@ -907,7 +912,10 @@ def engine_has(base, at, n_jobs):
     have = st.get("job_list") if code == 200 and isinstance(st, dict) else None
     if not isinstance(have, dict):
         return False
-    return have.get("updated") == int(at) and n_jobs > 0 and have.get("jobs", 0) >= 0.9 * n_jobs
+    # "facts": the engine's jobs carry the place, class-year and size fields of this version. Without that the
+    # same list is loaded once more, so the filters built on them work.
+    return (have.get("updated") == int(at) and n_jobs > 0 and have.get("jobs", 0) >= 0.9 * n_jobs
+            and have.get("facts", 0) >= job_facts.FACTS)
 
 
 def pid_alive(pid):
