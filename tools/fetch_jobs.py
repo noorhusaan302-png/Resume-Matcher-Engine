@@ -663,6 +663,7 @@ def build(records, http, cache, now, days=30, categories=None, limit=0, descript
     for j in jobs:
         del j["_locs"], j["_srcs"]
     stats["jobs"] = len(jobs)
+    stats["jobs_title_only"] = sum(1 for j in jobs if j["title_only"])   # jobs, after same posts were joined (title_only counts records)
     return jobs, stats
 
 
@@ -822,7 +823,7 @@ def main(argv=None):
             write_file(args.out, jobs, stats, now)
             print("  %d roles after merging the lists (%d were on both)" % (stats["merged"], stats["shared_by_both"]))
             print("  %d jobs written to %s: %d with a description %s, %d with the title only; %d fetched now, %d from the cache"
-                  % (stats["jobs"], args.out, stats["jobs"] - stats["title_only"], json.dumps(stats["how"]), stats["title_only"],
+                  % (stats["jobs"], args.out, stats["jobs"] - stats["jobs_title_only"], json.dumps(stats["how"]), stats["jobs_title_only"],
                      stats["fetched"], stats["from_cache"]))
             if args.push:
                 r = push(args.push, jobs, now)

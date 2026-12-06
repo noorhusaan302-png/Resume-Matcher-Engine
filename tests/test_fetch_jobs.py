@@ -402,6 +402,7 @@ try:
     check("build: a role with no known date is kept and carries no 'posted'", "posted" not in w and w["title_only"] is True)
     check("build: the counts add up", st["jobs"] == len(jobs) and st["fetched"] + st["from_cache"] == st["jobs"] + st["same_post"] and
           sum(st["how"].values()) + st["title_only"] == st["jobs"] + st["same_post"], st)
+    check("build: jobs_title_only counts jobs, not records", st["jobs_title_only"] == sum(1 for j in jobs if j["title_only"]) and st["jobs_title_only"] <= st["title_only"])
     check("build: every text is one the engine will accept", all(0 < len(j["text"]) <= 60000 and len(j["title"]) <= 300 and len(j["location"]) <= 300 and
                                                                len(j["source"]) <= 100 and j["url"].startswith("http") for j in jobs))
 
