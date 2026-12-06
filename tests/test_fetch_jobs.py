@@ -301,6 +301,52 @@ def broken_browser(u):
     raise RuntimeError("chromium crashed")
 check("describe: a browser that crashes is a miss, not a crash", fj.describe(PAGE, http, browser=broken_browser)[1:] == ("", ""))
 
+# What a browser brings back is only a description when it reads like the post that was asked for.
+def says(t): return lambda u: t
+check("describe: a bot check shown to the browser is not taken for a description",
+      fj.describe(PAGE, http, browser=says("Verify you are human. " + LONG))[1:] == ("", ""))
+check("describe: a post that is gone is not taken for a description",
+      fj.describe(PAGE, http, browser=says("This job is no longer available. " + LONG))[1:] == ("", ""))
+check("describe: a page about something else (none of the title's words) is not taken",
+      fj.describe(PAGE, http, browser=says(LONG), title="Zeppelin Navigator Apprentice")[1:] == ("", ""))
+check("looks_like_post: half of the title's longer words are enough, short words do not count",
+      fj.looks_like_post("We need a quantitative researcher for the summer.", "Quantitative Trading Intern") is False and
+      fj.looks_like_post("We need a quantitative trading person.", "Quantitative Trading Intern") is True and
+      fj.looks_like_post("anything at all", "QA / ML") is True)
+
+# The shared browser keeps to its time budget: once it is spent it is not asked again, and says so.
+class Clock:
+    def __init__(self): self.t = 0.0
+    def __call__(self): return self.t
+clock = Clock()
+br = fj.Browser(budget=50, clock=clock)
+opened = []
+def fake_open():                                               # no real Chromium here: a stand-in with the same shape
+    class Req:
+        resource_type = "document"
+    class Page:
+        def route(self, pattern, fn): pass
+        def goto(self, u, **kw): opened.append(u); clock.t += 30
+        def wait_for_load_state(self, *a, **kw): pass
+        def content(self): return "<html></html>"
+        def query_selector(self, sel): return None
+        def inner_text(self, sel): return "Rendered. " + LONG
+    class Ctx:
+        def new_page(self): return Page()
+        def close(self): pass
+    class B:
+        def new_context(self, **kw): return Ctx()
+        def close(self): pass
+    br._b = B()
+br._open = fake_open
+r1 = fj.describe(PAGE, http, browser=br)
+check("Browser: a page is opened and its text comes back", r1[2] == "browser" and opened == [PAGE] and br.calls == 1 and br.spent == 30 and br.active())
+fj.describe(PAGE, http, browser=br)
+check("Browser: time is added up, and with the budget spent it is no longer active", br.spent == 60 and not br.active())
+r3 = fj.describe(PAGE, http, browser=br)
+check("Browser: after that no more pages are opened", r3[1:] == ("", "") and len(opened) == 2 and br.calls == 2)
+br.close()
+
 http = FakeHttp({GH_FEED: (500, ""), GH_URL: (200, '<script type="application/ld+json">%s</script>' % ld_json({"@type": "JobPosting", "description": DESC_HTML}))})
 final, text, how = fj.describe(GH_URL, http)
 check("describe: when the feed is down, the posting's own page is tried", how == "page" and http.asked == [GH_FEED, GH_URL], (how, http.asked))
@@ -362,6 +408,10 @@ try:
     check("cache: the same posting under its other host name is the same entry", c.get(GH_URL.replace("job-boards.", "boards.") + "?utm_source=x", NOW) is not None)
     c.put(PAGE, PAGE, "", "", NOW)
     check("cache: a failure is remembered for a while, then tried again", c.get(PAGE, NOW + D) is not None and c.get(PAGE, NOW + 4 * D) is None)
+    check("cache: a failure from a run without a browser is tried again by a run that has one", c.get(PAGE, NOW + D, True) is None)
+    c.put(PAGE, PAGE, "", "", NOW, True)
+    check("cache: ...but not when the browser already failed on it", c.get(PAGE, NOW + D, True) is not None)
+    check("cache: a description that was found is never fetched again because a browser is there", c.get(GH_URL, NOW, True) is not None)
     for name in os.listdir(c.folder):
         with open(os.path.join(c.folder, name), "w") as f: f.write("{half a file")
     check("cache: a damaged file is a miss, not a crash", c.get(GH_URL, NOW) is None)
