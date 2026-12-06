@@ -14,7 +14,8 @@
 //                             with debug, "dense_weight" and "keyword_weight" set the fusion weights)
 //                             Filters: "posted_within_hours": N, "hide_no_sponsorship": true,
 //                             "hide_citizen_only": true, "hide_title_only": true, "category": "software" or a list,
-//                             "location": "us", "level": "sophomore", "graduating": 202812, "company_size": "startup"
+//                             "location": "us", "level": "sophomore", "graduating": 202812, "company_size": "startup",
+//                             "jobs_from": "own" (only jobs added by hand) or "lists" (only jobs from a job list),
 //                             "exclude": [job ids] (hidden jobs are never candidates), "min_fit": 0..1
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
@@ -766,9 +767,10 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         (key[5] == 'n' ? mo.filter.hide_no_sponsorship : key[5] == 'c' ? mo.filter.hide_citizen_only : mo.filter.hide_title_only) = v.b;
     }
     // "location": "us", "canada" or "remote". "level": the student's year. "company_size": "startup", "mid", "big".
+    // "jobs_from": "own" or "lists", so the page can ask for a person's own jobs apart from the thousand listed ones.
     struct Pick { const char *key; std::string *to; const char *allowed; };
     for (const Pick &p : {Pick{"location", &mo.filter.place, "us,canada,remote"}, Pick{"level", &mo.filter.level, "freshman,sophomore,junior,senior,grad"},
-                          Pick{"company_size", &mo.filter.size, "startup,mid,big"}}) {
+                          Pick{"company_size", &mo.filter.size, "startup,mid,big"}, Pick{"jobs_from", &mo.filter.from, "own,lists"}}) {
         const Json &v = j[p.key];
         if (v.is_null()) continue;
         if (!v.is_string() || v.s.empty() || !words_allowed(v.s, p.allowed, false)) {

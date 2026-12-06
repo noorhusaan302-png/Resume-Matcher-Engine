@@ -83,10 +83,11 @@ struct JobFilter {
     std::string level;                     // a student's year: jobs that name years without this one are hidden
     int graduating = 0;                    // YYYYMM: jobs whose graduation window leaves it out are hidden
     std::string size;                      // "startup", "mid" or "big": only jobs of companies estimated that size
+    std::string from;                      // "own": only jobs somebody added by hand. "lists": only jobs from a job list.
     std::vector<std::string> categories;   // empty = every kind. Otherwise only jobs whose category is in the list.
     std::unordered_set<std::string> exclude;   // job ids to leave out (the page sends the ones a person marked "applied")
     bool any() const { return posted_after > 0 || hide_no_sponsorship || hide_citizen_only || hide_title_only || !categories.empty() || !exclude.empty() ||
-                              !place.empty() || !level.empty() || graduating > 0 || !size.empty(); }
+                              !place.empty() || !level.empty() || graduating > 0 || !size.empty() || !from.empty(); }
     bool allows(const std::string &id, const JobMeta &m) const { return !exclude.count(id) && allows(m); }
     bool allows(const JobMeta &m) const {
         if (!categories.empty() && std::find(categories.begin(), categories.end(), m.category) == categories.end()) return false;
@@ -99,6 +100,7 @@ struct JobFilter {
         if (!level.empty() && !m.levels.empty() && !JobMeta::in_list(m.levels, level)) return false;
         if (graduating > 0 && ((m.grad_from > 0 && graduating < m.grad_from) || (m.grad_to > 0 && graduating > m.grad_to))) return false;
         if (!size.empty() && m.size != size) return false;
+        if (!from.empty() && (from == "own") != m.source.empty()) return false;      // a job with no source was added by hand
         return true;
     }
 };

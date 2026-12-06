@@ -214,6 +214,13 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .tag{border-radius:999px;padding:3px 10px;background:var(--accent-soft);color:var(--accent)}
 .tag.miss{background:none;border:1px dashed var(--bad);color:var(--bad)}
 .tags.gap .lab{color:var(--bad)}
+.notmet{padding:14px 20px 0;font-size:.86rem;color:var(--muted)}
+.notmet .lab{display:block;font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--bad);margin-bottom:6px}
+.notmet ul{margin:0;padding-left:18px}
+.notmet li{margin:3px 0;line-height:1.45}
+.notmet .more{display:block;margin-top:6px;font-family:var(--mono);font-size:.72rem;color:var(--faint)}
+.grouphead{font-family:var(--mono);font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin:26px 0 12px}
+.grouphead:first-child{margin-top:0}
 .term .bar .right{display:flex;align-items:center;gap:14px}
 .docs{padding:16px 16px 4px}
 .in[hidden],.docprev[hidden],.doctext[hidden],.docs[hidden],#jform[hidden]{display:none}
@@ -1656,6 +1663,17 @@ function card(job, i, lines, pdf) {
     gap.title = "This job names these and the resume does not. Add the ones you really have.";
     c.append(gap);
   }
+  // "3 of 8 requirements met" has to say which 5 were not, without a click. The first few in full, the rest by count.
+  const unmet = job.title_only ? [] : job.requirements.filter(q => !q.matched);
+  if (unmet.length) {
+    const box = el("div", "notmet"), list = el("ul"), show = 4;
+    box.append(el("span", "lab", "not met (" + unmet.length + ")"));
+    for (const q of unmet.slice(0, show)) list.append(el("li", "", q.text.length > 170 ? q.text.slice(0, 167).trimEnd() + "…" : q.text));
+    box.append(list);
+    if (unmet.length > show) box.append(el("span", "more", "and " + (unmet.length - show) + " more under \"line by line\""));
+    box.title = "Requirements of this job that no line of the resume answers well enough.";
+    c.append(box);
+  }
   if (job.llm && job.llm.reason) {
     const op = el("div", "llm");
     op.append(el("span", "kind", "second opinion " + job.llm.score + "%"), el("span", "", job.llm.reason));
@@ -1741,7 +1759,13 @@ async function match() {
   $("mbench").classList.add("running");
   try {
     const filters = liveFilters();
-    const r = await api("/v1/match", "POST", Object.assign({ resume, threshold: MATCH_AT, top_k: $("live").hidden ? 25 : 50 }, filters));
+    // Jobs a person added themselves are what they came for. With a job list loaded they would sink among a thousand
+    // listed roles, so they are matched in a request of their own (no list filters apply to them) and shown first.
+    const ownN = J.jobs ? J.jobs.length : 0, split = !$("live").hidden && ownN > 0;
+    const r = await api("/v1/match", "POST", Object.assign({ resume, threshold: MATCH_AT, top_k: $("live").hidden ? 25 : 50 }, filters,
+      split ? { jobs_from: "lists" } : {}));
+    const mine = split ? await api("/v1/match", "POST", { resume, threshold: MATCH_AT, top_k: 50, jobs_from: "own" }) : null;
+    if (split) { r.jobs_hidden = Math.max(0, r.jobs_hidden - ownN); r.listed_total = Math.max(0, r.jobs_total - ownN); }   // the own jobs are not "hidden by your filters"
     const cards = $("cards");
     cards.textContent = "";
     $("results").hidden = false;
@@ -1749,9 +1773,9 @@ async function match() {
     const cutBy = [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by your filters" : "",
       r.below_min_fit ? r.below_min_fit.toLocaleString() + " under your " + Math.round(+$("fmin").value * 100) + "% minimum match" : ""].filter(Boolean);
     $("narrow").hidden = !cutBy.length;
-    $("narrowtext").textContent = cutBy.length ? "Showing " + r.jobs.length + " of " + (r.jobs_total || 0).toLocaleString() + " jobs: " + cutBy.join(", ") + "." : "";
+    $("narrowtext").textContent = cutBy.length ? "Showing " + r.jobs.length + " of " + (split ? r.listed_total : r.jobs_total || 0).toLocaleString() + (split ? " listed jobs: " : " jobs: ") + cutBy.join(", ") + "." : "";
     if (!r.jobs_total) $("meta").textContent = "Add a job post on the right first.";
-    else if (!r.jobs.length && (r.jobs_hidden || r.below_min_fit)) {
+    else if (!r.jobs.length && (r.jobs_hidden || r.below_min_fit) && !(mine && mine.jobs.length)) {
       $("meta").textContent = "Nothing passes your filters: " + [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by them" : "",
         r.below_min_fit ? r.below_min_fit + " under the minimum match" : ""].filter(Boolean).join(", ") + ". Loosen one and match again.";
     } else {
@@ -1767,8 +1791,13 @@ async function match() {
     }
     const pdf = resumePdf && resumePdf.text === resume ? resumePdf : null;   // only if the box still holds that PDF's text
     if (pdf) pdf.lineRows = null;
+    if (mine && mine.jobs.length) {
+      cards.append(el("div", "grouphead", mine.jobs.length === 1 ? "Your job" : "Your " + mine.jobs.length + " jobs"));
+      mine.jobs.forEach((j, i) => { const c = card(j, i, mine.resume_text_lines, pdf); c.classList.add("own"); cards.append(c); });
+      if (r.jobs.length) cards.append(el("div", "grouphead", "From the internship lists"));
+    }
     r.jobs.forEach((j, i) => cards.append(card(j, i, r.resume_text_lines, pdf)));
-    if (r.jobs.length) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (r.jobs.length || (mine && mine.jobs.length)) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { $("merr").textContent = e.message || "something broke"; }
   go.disabled = false;
   $("mbench").classList.remove("running");
