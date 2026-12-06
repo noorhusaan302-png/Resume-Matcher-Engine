@@ -27,7 +27,9 @@ make engine
 2. Add job posts on the right: drop the files (each becomes a job, named after its file), or press "add as text" to type a title, company and description.
 3. Press **Match**. On any job, press **View highlights**. Your resume opens full screen with the lines that answered the job marked in yellow. If the resume was a PDF, the marks are drawn on the PDF pages themselves. Click a mark and the panel on the right lists the requirements it answered. Esc closes it. "Missing keywords" lists what the job names and the resume does not. Open "line by line" to see every requirement with its score.
 
-Python is only used to download the model and to run the checks. The program itself is C++.
+To skip step 2 and match against the internships that are open right now, run `python tools/fetch_jobs.py --push http://127.0.0.1:8080` in a second terminal. It reads the SimplifyJobs and vanshb03 lists and loads them, and filters appear above the Match button. See [Live Internship List](#live-internship-list).
+
+Python is only used to download the model, to fetch the internship lists and to run the checks. The engine itself is C++.
 
 Found something wrong, or a match that makes no sense? [Open an issue](https://github.com/noorhusaan302-png/Resume-Matcher-Engine/issues). Feedback helps a lot.
 
@@ -392,6 +394,54 @@ Not verified: PDF files in bulk (only .txt and .json were run), the "server unre
 
 ---
 
+## Live Internship List
+
+Instead of pasting job posts, the engine can be kept full of the internships that are open right now. A script reads two public lists on GitHub, fetches each role's description, and loads the result. On the page a line appears above the Match button with the count, when the list was last read, and filters.
+
+**Powered by** the lists kept by [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships). This project only reads them. The lists are their work, and the page links to both.
+
+```bash
+./engine --serve &
+python tools/fetch_jobs.py --push http://127.0.0.1:8080              # once
+python tools/fetch_jobs.py --push http://127.0.0.1:8080 --every 6h   # keep it fresh
+```
+
+What one run does:
+
+1. **Reads both lists.** Each list keeps a `listings.json` next to its README. That file is read first, and the README table is the fallback if the file cannot be read. Closed roles, hidden roles and other terms (last summer, fall, winter) are dropped.
+2. **Merges them.** A role that is on both lists is kept once and credited to both. Two records are the same role when they link to the same posting, or when the company and title are the same and they share a city. "NYC" and "New York, NY" count as one city.
+3. **Fetches each description.** The lists only hold a link. Most links point at a hiring system that has its own public feed, and the feed is asked instead of scraping the page: Greenhouse, Lever, Ashby, Workday, Oracle and SmartRecruiters. For any other site the page's `JobPosting` data is read (the block career sites put there for search engines). `--browser` adds a headless browser as a last try. vanshb03's links are short links, so they are followed first.
+4. **Keeps what it could not fetch.** A role with no description is still loaded, scored on its title alone, and marked "description not available" on the page.
+5. **Loads the engine** through the bulk route, then removes the listed jobs this run did not bring, because they left the lists. Jobs you added by hand are never touched. A run that could not read either list, or whose jobs were mostly refused, removes nothing.
+
+A description is fetched once and kept in `data/live_cache/`, so the next run only asks for new roles. Requests to one site are spaced a second apart, and a failed fetch is tried again after three days.
+
+**Filters.** They are sent with the match, and the engine leaves hidden jobs out before it picks candidates, so a hidden job can never take a place from one you can apply to.
+
+| On the page | In `POST /v1/match` |
+| :--- | :--- |
+| Posted within 48 hours, 7 days, 30 days | `"posted_within_hours": 48` |
+| Kind of role | `"category": "software"` (or a list): `software`, `ai`, `hardware`, `quant`, `product`, `other` |
+| Minimum match | `"min_fit": 0.7` |
+| Hide roles that do not sponsor | `"hide_no_sponsorship": true` |
+| Hide U.S. citizen only roles | `"hide_citizen_only": true` |
+| Hide roles I marked applied | `"exclude": ["job id", ...]` |
+
+The answer says how many jobs the filters hid (`jobs_hidden`) and how many were under the minimum (`below_min_fit`).
+
+**Mark applied.** Every listed job has an Apply button and a "Mark applied" button. The marks are kept in the visitor's own browser (`localStorage`), so there is no account and nothing about them is stored on the server. That also means they do not follow you to another browser or device.
+
+**Without a server of your own.** `.github/workflows/fetch-jobs.yml` runs the script every 6 hours on GitHub's machines and puts `data/live_jobs.json` on a branch called `live-jobs` (one commit, replaced each run). Load it with:
+
+```bash
+git fetch origin live-jobs && git show origin/live-jobs:data/live_jobs.json > data/live_jobs.json
+python tools/fetch_jobs.py --load data/live_jobs.json --push http://127.0.0.1:8080
+```
+
+LIVE_NUMBERS_GO_HERE
+
+---
+
 ## A Second Opinion from a Language Model
 
 Off by default. With `--llm`, the best three jobs of each match are also read by a language model running locally in [Ollama](https://ollama.com). It reads the whole resume against the job's requirements and gives a score and one sentence.
@@ -477,7 +527,7 @@ curl http://127.0.0.1:8080/v1/match \
 | Route | What it does |
 | :--- | :--- |
 | `POST /v1/match` | `resume`, `top_k`, `threshold`. Jobs ranked by fit, with every requirement scored. With `--llm`, the top jobs also carry `llm: {score, reason}` (with `--llm-rag` also `cites` and `gaps`); `"llm": false` skips it. Retrieval fields are listed below |
-| `GET /v1/jobs`, `POST /v1/jobs` | List the saved jobs, or add one: `title`, `company`, `url`, `text` |
+| `GET /v1/jobs`, `POST /v1/jobs` | List the saved jobs, or add one: `title`, `company`, `url`, `text`. A job list may add `location`, `source`, `category`, `posted` and `fetched` (unix seconds), `no_sponsorship`, `citizen_only`, `title_only` |
 | `DELETE /v1/jobs/{id}` | Remove a job |
 | `POST /v1/parse` | `resume`. Returns it as fields: name, education, skills, projects, jobs |
 | `POST /v1/bulk/jobs` | `jobs`: a list of job posts. Adds them in the background, returns an id |
@@ -486,14 +536,15 @@ curl http://127.0.0.1:8080/v1/match \
 | `POST /v1/bulk/{id}/retry` | Send the failed items round again |
 | `POST /v1/embeddings` | `input`: a string or a list. Same format as OpenAI's embeddings API |
 | `POST /v1/completions` | `prompt`, `max_tokens`, `temperature`, `top_k`, `stream`. Same format as OpenAI's completions API |
-| `GET /stats`, `GET /health`, `GET /v1/models` | Counters, a liveness check, the loaded models |
+| `GET /stats`, `GET /health`, `GET /v1/models` | Counters (with `job_list`: how many listed jobs, per list, and when it was last read), a liveness check, the loaded models |
 
 Extra fields for `POST /v1/match`:
 
 | Field | What it does |
 | :--- | :--- |
 | `"retrieve"` | `"hybrid"`, `"dense"` or `"keyword"`: how the candidate jobs are picked |
-| `"candidates"` | 1 to 500: how many jobs go on to scoring |
+| `"candidates"` | 1 to 3000: how many jobs go on to scoring |
+| `"posted_within_hours"`, `"category"`, `"hide_no_sponsorship"`, `"hide_citizen_only"`, `"exclude"`, `"min_fit"` | The job-list filters, see [Live Internship List](#live-internship-list) |
 | `"debug": true` | Adds `candidate_ids` to the answer: the job ids in retrieval order |
 | `"dense_weight"`, `"keyword_weight"` | The merge weights for this request. Only read with `"debug": true` |
 
@@ -556,14 +607,17 @@ src/
 
 scripts/                   # export*.py: weights into flat binary files
                            # verify*.py: check every model against PyTorch
-tests/                     # C++ tests with no model (bulk, retrieval), and
-                           # Python tests against a running server
-tools/                     # Benchmarks, the recall bench, the bulk page check,
+tests/                     # C++ tests with no model (bulk, retrieval), Python tests
+                           # against a running server, and the job fetcher's tests
+                           # (fixtures/: the lists' real layout, made-up companies)
+tools/                     # fetch_jobs.py (the live internship list), benchmarks,
+                           # the recall bench, the two page checks,
                            # the language-model evaluation, the stand-in server
 bench/                     # 120 made-up job posts and 48 resumes (recall bench)
 data/                      # The labelled lines the scorer was trained on
 docs/                      # Badge images for this page
-.github/workflows/         # Runs the build and the tests on every push
+.github/workflows/         # tests.yml: the build and the tests on every push
+                           # fetch-jobs.yml: re-reads the internship lists every 6 hours
 demo.html                  # The page
 scorer.txt                 # The trained weights
 STUDY.md                   # How it all works, as questions and answers
@@ -585,6 +639,9 @@ make test_bulk              # bulk logic: retries, failed list, restart
 make test_retrieval         # keyword search and the rank merge (no model)
 python tests/test_bulk_server.py  # bulk on a real server: refused writes, kill -9
 python tests/test_llm_server.py   # language-model step: model down, slow, or nonsense
+python tests/test_fetch_jobs.py   # the job fetcher, with no network and no engine
+python tests/test_live_server.py  # job-list fields and every filter on a real server
+python tests/test_fetch_push.py   # the fetcher loading a real server, and removing old roles
 ```
 
 ```text
@@ -593,9 +650,11 @@ ALL PASSED
 
 `make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 31. All pass.
 
-The bulk area of the page has its own check, `tools/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file.
+The live list has three more. `test_fetch_jobs.py` runs 140 checks with no network: both list formats (the JSON file and the README tables, HTML rows and markdown rows), closed and malformed entries, the merge, every hiring system's link and answer, redirects, the cache, and what happens when a site is down, slow or answers rubbish. Its files in `tests/fixtures/` use the lists' real layout with made-up companies. `test_live_server.py` runs 73 on a real server: the fields are stored, survive a restart, wrong types are refused, and each filter alone and together, including that a hidden job never becomes a candidate. `test_fetch_push.py` runs 15 with the fetcher and the server together.
 
-Every push to GitHub runs these by itself (GitHub Actions, `.github/workflows/tests.yml`): the build with warnings treated as errors, the two `make` tests, then with the real MiniLM weights the PyTorch check, the three server tests and the recall bench.
+The bulk area of the page has its own check, `tools/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file. `tools/check_live_page.py` does the same for the live list: the filters, the tags on a card, Apply, and the applied marks (36 checks, including a second visitor and a phone-sized window).
+
+Every push to GitHub runs these by itself (GitHub Actions, `.github/workflows/tests.yml`): the build with warnings treated as errors, the two `make` tests, the job fetcher's test, then with the real MiniLM weights the PyTorch check, the five server tests and the recall bench.
 
 The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with eight clients adding jobs and matching at the same time. So do both bulk tests and the language-model test.
 
@@ -610,6 +669,10 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 - **Files are read in the browser.** PDFs and images use PDF.js and Tesseract.js from a CDN, and only the text goes to the server. Reading text out of an image can misread letters.
 - **Simple GPU kernels.** One thread per output. Correct and batched, but not tuned.
 - **One user.** There is one saved job list and no login. GPT-2 requests run one at a time.
+- **The live list depends on other people's lists and sites.** If a list changes its file format, the README table is the fallback; if both change, the run stops and leaves the engine as it was. A description can only be fetched where a public feed or `JobPosting` data exists, so some roles are scored on the title alone and say so. The sponsorship and citizenship flags are the lists' own, not checked against the posting. The kind of role is the list's category where it gives one and a keyword guess from the title otherwise.
+- **A title-only score is weak.** It compares the resume with one line. Treat it as "this role exists", open the post, and read it.
+- **The engine holds 3,000 jobs** in memory, and a match returns at most 50. The fetcher keeps roles posted in the last 30 days by default, which was about half of that when this was written.
+- **Applied marks are per browser.** Clearing site data removes them, and they are not shared between devices.
 - **Bulk has limits.** A batch holds up to 500 items and 8 MB, a running batch cannot be cancelled, and the model work still runs one item at a time. On the page, PDF files in bulk, the "server unreachable" message and the 8 MB message were not verified.
 - **The keyword index is in memory.** It lives inside the engine, and Qdrant's sparse vectors are not used. So the keyword side does not scale past one machine. That is fine at this size, since the engine holds every job in memory anyway.
 - **The recall bench is small and made up.** 48 resumes and 120 posts written for the test, labelled by family and not by real hiring. One or two points is noise, and nothing was tuned on it.
