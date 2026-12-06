@@ -1,8 +1,8 @@
 """
 bench_bulk.py - how fast does a bulk upload go?
 
-    python tools/bench_bulk.py                                   # CPU build
-    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python tools/bench_bulk.py   # GPU build
+    python bench/bench_bulk.py                                   # CPU build
+    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python bench/bench_bulk.py   # GPU build
 
 Adds 300 job posts that have never been seen (so nothing comes from the cache),
 20 lines each, in one bulk request, and reports posts and lines per second.

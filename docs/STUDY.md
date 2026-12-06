@@ -375,7 +375,7 @@ Some surnames are job words. A person called "Dana Driver" would match truck-dri
 In the engine's memory, next to the job list. It changes together with it when a job is added, replaced or removed. Qdrant's sparse vectors are not used. Say the limit plainly: the keyword side does not scale past one machine. That is fine here, because the engine holds every job in memory anyway.
 
 **How fast is it?**
-1.8 ms on 400 posts, on a 2-core CPU (`tools/bench_match.py`, the "keywords" column).
+1.8 ms on 400 posts, on a 2-core CPU (`bench/bench_match.py`, the "keywords" column).
 
 ## Merging two rankings (Reciprocal Rank Fusion)
 
@@ -564,7 +564,7 @@ Resume already in the cache, 120 jobs: keyword 5.0 ms, dense 7.5 ms, hybrid 8.1 
 **How do you run it?**
 
 ```bash
-python tools/bench_recall.py --weights "3:1,1:3" --score-all
+python bench/bench_recall.py --weights "3:1,1:3" --score-all
 ```
 
 It needs `minilm.bin`, starts its own engine and uses only the standard library. About a minute the first time on a laptop, seconds after that thanks to the embedding cache. `--qdrant URL` keeps the vectors in Qdrant, `--out file.json` writes every number.
@@ -629,7 +629,7 @@ They answer the question "did you consider X?" with a number instead of a guess.
 On a Tesla T4 machine, a 24-line resume against 400 job posts (8,000 lines): on the CPU about 1 second, of which 968 ms is the model embedding the resume. On the GPU 67 ms: 21 ms embedding, 35 ms search, 11 ms scoring. A resume that was seen before skips the model (its lines are in the cache) and takes 49 ms either way. Those numbers were taken before the keyword search was added. The keyword step was measured later on a 2-core CPU machine: 1.8 ms on the same 400 posts.
 
 **How was it measured?**
-`match()` reads the clock between its stages and reports five numbers that add up to the total: embed, search, keyword, rerank, score. The server returns them as `timing_ms`. `tools/bench_match.py` runs 10 new resumes and takes the middle value, so one slow run does not skew it.
+`match()` reads the clock between its stages and reports five numbers that add up to the total: embed, search, keyword, rerank, score. The server returns them as `timing_ms`. `bench/bench_match.py` runs 10 new resumes and takes the middle value, so one slow run does not skew it.
 
 **What is the bottleneck now?**
 On the CPU, the model. On the GPU, the search: it compares each of the 24 resume lines with all 8,000 job vectors, one line at a time, on the CPU. That is 24 x 8,000 x 384 multiplications. It could run as one matrix multiply on the GPU, or use an index.
@@ -655,7 +655,7 @@ One `POST /points/query/batch` request that carries all the lines. In the code i
 Whenever many small calls go to the same service over a network: database queries, API calls, cache lookups. If the fixed cost per call is bigger than the work, batch them.
 
 **The numbers?**
-Measured with `tools/bench_match.py` and `QDRANT` set. 400 posts (8,000 lines), a 24-line resume, middle value of 10 matches. A 2-core CPU machine with Qdrant on the same machine. Not the T4 machine of the other timing tables.
+Measured with `bench/bench_match.py` and `QDRANT` set. 400 posts (8,000 lines), a 24-line resume, middle value of 10 matches. A 2-core CPU machine with Qdrant on the same machine. Not the T4 machine of the other timing tables.
 
 | Search step, Qdrant | Before | After |
 |---|---|---|
@@ -700,7 +700,7 @@ The resume is text from outside, and it ends up inside the prompt. Someone could
 The same resume against the same job gives the same answer, so asking twice only costs time. The second time takes 0 ms.
 
 **How is it tested without a model?**
-`tools/fake_ollama.py` is a small server that answers like Ollama and can be told to fail once, answer nonsense, or be slow. `test_llm_server.py` runs the engine against it and checks every case (34 checks).
+`tests/fake_ollama.py` is a small server that answers like Ollama and can be told to fail once, answer nonsense, or be slow. `test_llm_server.py` runs the engine against it and checks every case (34 checks).
 
 **What is RAG, and where is it here?**
 RAG is retrieval-augmented generation. Two steps: a search step retrieves the pieces of text that matter, then a language model writes its answer using those pieces. The point is that the model answers from evidence you picked, not from everything, and not from memory.
@@ -719,7 +719,7 @@ The engine keeps the list of lines it sent. `parse_rag_reply` drops any cited nu
 Gain: a shorter prompt (lines instead of a whole resume), an answer tied to evidence, and less room for text elsewhere in the resume to steer the model. Lose: the model only sees one line per requirement. If a requirement is met by two lines together, or the matcher retrieved the wrong line, the model cannot recover it. The quality of the answer is capped by the quality of the retrieval. That is true of every RAG system.
 
 **Is it better than giving the whole resume?**
-No, and that was measured (`tools/bench_rag.py`, real models on a T4). On 96 resume and job pairs, how well the model's score tells a job of the right track from a job of the wrong field (AUC): qwen2.5:7b got 0.994 reading the whole resume and 0.977 reading retrieved lines; llama3.2:3b got 0.940 and 0.878. The matcher alone is 0.993. So retrieved lines cost a little accuracy with the larger model and more with the small one. It is off by default.
+No, and that was measured (`bench/bench_rag.py`, real models on a T4). On 96 resume and job pairs, how well the model's score tells a job of the right track from a job of the wrong field (AUC): qwen2.5:7b got 0.994 reading the whole resume and 0.977 reading retrieved lines; llama3.2:3b got 0.940 and 0.878. The matcher alone is 0.993. So retrieved lines cost a little accuracy with the larger model and more with the small one. It is off by default.
 
 **Was it at least faster?**
 No. The prompt is shorter, but a language model spends most of its time writing, not reading, and in this mode it writes more: the cited lines and the list of gaps. 2.8 s against 1.5 s per job for the larger model.
@@ -814,7 +814,7 @@ For resumes: a table of resume, best job and fit %, and each row opens to show i
 500 items and 8 MB per batch. The page checks both before sending and shows a plain message, so nobody waits for an upload that the server would refuse.
 
 **How is it tested?**
-`tools/check_bulk_page.py` drives the real page in a browser (Python Playwright) against a real server. 27 checks in the normal run. 9 in the failures run (`--failures`), where the server is started with `--fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000` so that items fail and the Retry button has work to do.
+`tests/check_bulk_page.py` drives the real page in a browser (Python Playwright) against a real server. 27 checks in the normal run. 9 in the failures run (`--failures`), where the server is started with `--fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000` so that items fail and the Retry button has work to do.
 
 **What was not verified?**
 PDF files in bulk (only .txt and .json were run), the "server unreachable" message, and the 8 MB message.
@@ -980,7 +980,7 @@ On every push to `main`, on every pull request, and by hand from the Actions tab
    - `test_bulk_server.py`: bulk uploads with refused writes and a `kill -9` in the middle.
    - `test_llm_server.py`: the language-model step against a stand-in model.
    - `test_live_server.py` and `test_fetch_push.py`: the job-list fields, every filter, and the fetcher loading a real server.
-   - `tools/bench_recall.py`: prints the recall table.
+   - `bench/bench_recall.py`: prints the recall table.
 
 **Why does the model job need `needs: build`?**
 It only starts if the build job passed. No point downloading a 90 MB model to test code that does not compile.

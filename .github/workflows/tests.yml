@@ -65,4 +65,4 @@ jobs:
       - name: The job fetcher loading a real server
         run: python tests/test_fetch_push.py
       - name: Recall bench (prints the table)
-        run: python tools/bench_recall.py
+        run: python bench/bench_recall.py

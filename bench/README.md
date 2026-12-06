@@ -1,6 +1,6 @@
 # The recall bench data
 
-Two files, used by `tools/bench_recall.py` to check whether the first cut of a
+Two files, used by `bench/bench_recall.py` to check whether the first cut of a
 match finds the right jobs: `jobs.json` (120 made-up job posts) and
 `resumes.json` (48 made-up resumes).
 
@@ -44,7 +44,7 @@ other track in its family are a partial fit, the other 110 are no fit.
 ## Run it
 
 ```bash
-python tools/bench_recall.py --weights "3:1,1:3" --score-all
+python bench/bench_recall.py --weights "3:1,1:3" --score-all
 ```
 
 Needs `minilm.bin`; starts its own engine; standard library only. `--qdrant URL`

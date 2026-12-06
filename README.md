@@ -160,7 +160,7 @@ GPT-2's KV cache makes generation 24.8x faster than recomputing the context each
 
 **Where the time of one match goes**
 
-One resume of 24 lines against 400 saved job posts (8,000 lines), on the same Tesla T4 machine. Middle value of 10 matches, from `tools/bench_match.py`.
+One resume of 24 lines against 400 saved job posts (8,000 lines), on the same Tesla T4 machine. Middle value of 10 matches, from `bench/bench_match.py`.
 
 | Step | CPU (2 cores) | GPU |
 | :--- | :--- | :--- |
@@ -172,7 +172,7 @@ One resume of 24 lines against 400 saved job posts (8,000 lines), on the same Te
 
 Search and scoring run on the CPU in both builds, so their numbers are the same within noise. Once the model is on the GPU, search is the largest step.
 
-This table was measured before the keyword search was added, so it has no row for it. The keyword step was measured later on a different machine (2-core CPU, same 400 posts): 1.8 ms. `tools/bench_match.py` now prints it as a "keywords" column.
+This table was measured before the keyword search was added, so it has no row for it. The keyword step was measured later on a different machine (2-core CPU, same 400 posts): 1.8 ms. `bench/bench_match.py` now prints it as a "keywords" column.
 
 The reranker stage, when turned on, adds 141 s to a first match on this machine: it reads 1,800 requirement-and-line pairs on two CPU cores. That cost, for no gain in accuracy, is the other reason it is off.
 
@@ -180,7 +180,7 @@ The reranker stage, when turned on, adds 141 s to a first match on this machine:
 
 A match used to send Qdrant one HTTP request per resume line, 24 for a 24-line resume. Now all the lines go in one request (`POST /points/query/batch`). The built-in store has the same batch call and just loops inside it.
 
-Measured with `tools/bench_match.py` and `QDRANT` set: 400 posts (8,000 lines), a 24-line resume, middle value of 10 matches. This was a 2-core CPU machine with Qdrant running on the same machine. It is not the T4 machine of the tables above.
+Measured with `bench/bench_match.py` and `QDRANT` set: 400 posts (8,000 lines), a 24-line resume, middle value of 10 matches. This was a 2-core CPU machine with Qdrant running on the same machine. It is not the T4 machine of the tables above.
 
 | Search step, Qdrant | One request per line | One batched request |
 | :--- | :--- | :--- |
@@ -230,7 +230,7 @@ Tested against a real Qdrant 1.20.2 server with 48 jobs (608 vectors). Same rank
 
 ## Does the First Cut Find the Right Jobs?
 
-The first cut (step 3 above) decides which jobs get scored at all. A job it drops can never be shown. So it was measured on its own, with `tools/bench_recall.py`.
+The first cut (step 3 above) decides which jobs get scored at all. A job it drops can never be shown. So it was measured on its own, with `bench/bench_recall.py`.
 
 These numbers are about quality, not speed. They came from a run on a Colab CPU machine, not the T4, and they do not depend on the hardware. Real MiniLM weights, built-in store, trained scorer. Every number is the mean over 48 resumes.
 
@@ -307,7 +307,7 @@ Speed on the same run (resume already in the cache, 120 jobs): keyword 5.0 ms, d
 **Run it**
 
 ```bash
-python tools/bench_recall.py --weights "3:1,1:3" --score-all
+python bench/bench_recall.py --weights "3:1,1:3" --score-all
 ```
 
 It needs `minilm.bin`, starts its own engine, and uses only Python's standard library. About a minute the first time on a laptop, seconds after that thanks to the embedding cache. `--qdrant URL` keeps the vectors in Qdrant. `--out file.json` writes every number.
@@ -365,7 +365,7 @@ Tested by killing the server with `kill -9` in the middle of a 60-post batch: af
 
 The same tests pass with Qdrant 1.20.2 as the store. Killing Qdrant itself in the middle of a 120-post batch put 59 posts into retry ("cannot connect"); when Qdrant came back 1.6 s later all 120 finished with none failed, and Qdrant held exactly the 600 vectors those posts should have.
 
-Bulk speed, measured on a Tesla T4 with `tools/bench_bulk.py`: 300 posts that had never been seen (6,000 lines, nothing from the cache) in one request.
+Bulk speed, measured on a Tesla T4 with `bench/bench_bulk.py`: 300 posts that had never been seen (6,000 lines, nothing from the cache) in one request.
 
 | | Answered in | Finished in | Lines per second |
 | :--- | :--- | :--- | :--- |
@@ -388,7 +388,7 @@ The page has a "Bulk upload" area under the two main panels.
 - **Reload.** A batch that is still running is picked up again after the page is reloaded.
 - **Limits.** The 500-item and 8 MB limits are checked in the page before sending, with a plain message.
 
-Checked by `tools/check_bulk_page.py`, which drives the real page in a browser (Python Playwright) against a real server: 27 checks in the normal run, and 9 in the failures run (`--failures`, with the server started with `--fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000`).
+Checked by `tests/check_bulk_page.py`, which drives the real page in a browser (Python Playwright) against a real server: 27 checks in the normal run, and 9 in the failures run (`--failures`, with the server started with `--fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000`).
 
 Not verified: PDF files in bulk (only .txt and .json were run), the "server unreachable" message, and the 8 MB message.
 
@@ -483,7 +483,7 @@ The model never changes the matcher's score or the order of the jobs. If it is d
 
 **Is the language model a better judge? Measured, and no.**
 
-The same 237 labelled lines, on a Tesla T4. Each model was shown the whole resume and one requirement, and asked how sure it was that the requirement is met (`tools/eval_llm.py`).
+The same 237 labelled lines, on a Tesla T4. Each model was shown the whole resume and one requirement, and asked how sure it was that the requirement is met (`bench/eval_llm.py`).
 
 | Judge | AUC | Lines on the right side of the bar | Time per line |
 | :--- | :--- | :--- | :--- |
@@ -519,7 +519,7 @@ The model then also has to say which lines its answer rests on, and which requir
 
 The engine checks those against what it sent. A line number the model was not shown is dropped, so it cannot cite something it did not read, and a requirement number that does not exist is dropped too. The page shows the cited lines under the model's sentence.
 
-**Measured with real models** (`tools/bench_rag.py`, Tesla T4, Ollama). 16 made-up resumes from `bench/`, half of them "hard" (the same fit in other words). Each is judged against six jobs: two of its own track and four from two other software fields. The AUC is the chance that the model scores a job of the right track above a job of the wrong field. The matcher's own fit on the same pairs is 0.993.
+**Measured with real models** (`bench/bench_rag.py`, Tesla T4, Ollama). 16 made-up resumes from `bench/`, half of them "hard" (the same fit in other words). Each is judged against six jobs: two of its own track and four from two other software fields. The AUC is the chance that the model scores a job of the right track above a job of the wrong field. The matcher's own fit on the same pairs is 0.993.
 
 | Model | The model reads | AUC | Plain resumes | Hard resumes | Seconds per job | Failed |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -641,22 +641,26 @@ src/
     ├── http_client.*      # One HTTP request over a raw socket (Qdrant, Ollama)
     └── json.*             # Small JSON reader and writer
 
+tools/                     # fetch_jobs.py: reads the internship lists and loads the engine
 scripts/                   # export*.py: weights into flat binary files
                            # verify*.py: check every model against PyTorch
-tests/                     # C++ tests with no model (bulk, retrieval), Python tests
-                           # against a running server, and the job fetcher's tests
-                           # (fixtures/: the lists' real layout, made-up companies)
-tools/                     # fetch_jobs.py (the live internship list), benchmarks,
-                           # the recall bench, the two page checks,
-                           # the language-model evaluation, the stand-in server
-bench/                     # 120 made-up job posts and 48 resumes (recall bench)
+                           # gen_unicode_tables.py: writes the tokenizer's tables
+tests/                     # test_*.cpp: C++ tests with no model (bulk, retrieval)
+                           # test_*.py: against a running server, and the job fetcher
+                           # check_*_page.py: the page, driven in a real browser
+                           # fake_ollama.py: a stand-in language-model server
+                           # fixtures/: the lists' real layout, made-up companies
+bench/                     # bench_*.py: speed, recall and RAG measurements
+                           # eval_llm.py: the language model against labelled lines
+                           # jobs.json, resumes.json: 120 made-up posts, 48 resumes
 data/                      # The labelled lines the scorer was trained on
-docs/                      # Badge images for this page
+docs/                      # STUDY.md: how it all works, as questions and answers
+                           # Badge images for this page
 .github/workflows/         # tests.yml: the build and the tests on every push
                            # fetch-jobs.yml: re-reads the internship lists every 6 hours
-demo.html                  # The page
-scorer.txt                 # The trained weights
-STUDY.md                   # How it all works, as questions and answers
+Makefile                   # make engine, engine_cuda, engine_emu, and the C++ tests
+demo.html                  # The page (the engine serves this file)
+scorer.txt                 # The trained weights (the engine loads this file)
 ```
 
 **Where to start reading.** A match runs top to bottom through `src/matching/matcher.cpp`, in `Matcher::match`. The meaning side: `src/engine/encoder.cpp` turns each line into a MiniLM embedding (`src/gpu/gpu_encoder.cu` on a GPU), and `src/matching/vector_store.cpp` searches them in one batched request. The keyword side is `src/matching/bm25.cpp`, which also merges the two rankings (`rrf_fuse`). Then `src/matching/scorer.cpp` scores the shortlist.
@@ -688,7 +692,7 @@ ALL PASSED
 
 The live list has three more. `test_fetch_jobs.py` runs 147 checks with no network: both list formats (the JSON file and the README tables, HTML rows and markdown rows), closed and malformed entries, the merge, every hiring system's link and answer, redirects, the cache, and what happens when a site is down, slow or answers rubbish. Its files in `tests/fixtures/` use the lists' real layout with made-up companies. `test_live_server.py` runs 74 on a real server: the fields are stored, survive a restart, wrong types are refused, and each filter alone and together, including that a hidden job never becomes a candidate. `test_fetch_push.py` runs 17 with the fetcher and the server together.
 
-The bulk area of the page has its own check, `tools/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file. `tools/check_live_page.py` does the same for the live list: the filters, the tags on a card, Apply, and the applied marks (36 checks, including a second visitor and a phone-sized window).
+The bulk area of the page has its own check, `tests/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file. `tests/check_live_page.py` does the same for the live list: the filters, the tags on a card, Apply, and the applied marks (36 checks, including a second visitor and a phone-sized window).
 
 Every push to GitHub runs these by itself (GitHub Actions, `.github/workflows/tests.yml`): the build with warnings treated as errors, the two `make` tests, the job fetcher's test, then with the real MiniLM weights the PyTorch check, the five server tests and the recall bench.
 

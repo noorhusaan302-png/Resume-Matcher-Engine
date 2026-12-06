@@ -1,10 +1,10 @@
 """
 bench_recall.py - does retrieval find the right jobs? Keywords vs meaning vs both.
 
-    python tools/bench_recall.py --jobs bench/jobs.json --resumes bench/resumes.json --out bench/recall.json
-    python tools/bench_recall.py ... --weights "1:1,3:1"         # also try hybrid with other dense:keyword weights
-    python tools/bench_recall.py ... --qdrant http://127.0.0.1:6333    # job vectors in Qdrant
-    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python tools/bench_recall.py ...
+    python bench/bench_recall.py --jobs bench/jobs.json --resumes bench/resumes.json --out bench/recall.json
+    python bench/bench_recall.py ... --weights "1:1,3:1"         # also try hybrid with other dense:keyword weights
+    python bench/bench_recall.py ... --qdrant http://127.0.0.1:6333    # job vectors in Qdrant
+    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python bench/bench_recall.py ...
 
 jobs.json:    [{"id", "family", "track", "title", "company", "text"}, ...]
 resumes.json: [{"id", "family", "track", "kind": "plain" | "hard", "text"}, ...]

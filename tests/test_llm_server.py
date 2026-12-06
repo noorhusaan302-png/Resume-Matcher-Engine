@@ -4,7 +4,7 @@ test_llm_server.py - check the language-model step without a language model.
     make engine
     python tests/test_llm_server.py
 
-Starts ./engine and tools/fake_ollama.py (a stand-in that answers like an Ollama
+Starts ./engine and tests/fake_ollama.py (a stand-in that answers like an Ollama
 server), and checks: only the top few jobs are sent to the model, an answer is
 remembered, the matcher's order and scores never change, and a model that is
 down, slow or talking nonsense never breaks a match. Needs minilm.bin.
@@ -27,7 +27,7 @@ def get(url):
 
 def start_fake(mode="ok"):
     global fake
-    fake = subprocess.Popen([sys.executable, "tools/fake_ollama.py", str(LLM_PORT), mode])
+    fake = subprocess.Popen([sys.executable, "tests/fake_ollama.py", str(LLM_PORT), mode])
     for _ in range(100):
         try:
             get(LLM + "/api/tags")

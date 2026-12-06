@@ -7,7 +7,7 @@ Needs Python Playwright with Chromium. The server must be started by you first.
 Part 1, the normal run (server with an EMPTY job list and its own bulk folder):
 
     ./engine --serve --port 8091 --jobs /tmp/check_jobs.json --bulk-dir /tmp/check_bulk
-    python3 tools/check_bulk_page.py http://127.0.0.1:8091
+    python3 tests/check_bulk_page.py http://127.0.0.1:8091
 
   It adds 6 job posts from one .json file (and reloads the page half way to see the
   batch picked up again), matches 4 resumes from .txt files, checks the results
@@ -18,7 +18,7 @@ refuses its first 6 writes, with 2 tries per item, so 3 job posts all fail once)
 
     ./engine --serve --port 8091 --jobs /tmp/check_jobs2.json --bulk-dir /tmp/check_bulk2 \
              --fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000
-    python3 tools/check_bulk_page.py http://127.0.0.1:8091 --failures
+    python3 tests/check_bulk_page.py http://127.0.0.1:8091 --failures
 
   It uploads 3 job posts, expects to see "retrying", then 3 failed items with their
   reasons, presses "Retry failed" and expects all 3 to finish.

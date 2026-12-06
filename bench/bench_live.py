@@ -2,8 +2,8 @@
 bench_live.py - how long does the live job list take: to load, and to match against?
 
     python tools/fetch_jobs.py                                   # writes data/live_jobs.json
-    python tools/bench_live.py                                   # CPU build
-    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python tools/bench_live.py
+    python bench/bench_live.py                                   # CPU build
+    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python bench/bench_live.py
 
 Starts its own engine with an empty job list and an empty embedding cache (the saved one is
 moved aside for the run and put back), loads every job of
