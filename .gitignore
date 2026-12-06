@@ -18,3 +18,7 @@ tests/test_retrieval
 /data/live_jobs.json
 /data/live_jobs.json.tmp
 /data/live_cache/
+
+# personal study notes, kept out of the repo
+/docs/STUDY.md
+/STUDY.md
