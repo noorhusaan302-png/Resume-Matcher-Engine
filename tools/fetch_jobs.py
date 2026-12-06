@@ -1,0 +1,829 @@
+"""
+fetch_jobs.py - reads the two public internship lists on GitHub, gets each role's
+description from the company's hiring system, and loads the result into the engine.
+
+    python tools/fetch_jobs.py                                  # write data/live_jobs.json
+    python tools/fetch_jobs.py --push http://127.0.0.1:8080     # ...and load it into a running engine
+    python tools/fetch_jobs.py --push http://127.0.0.1:8080 --every 6h   # keep doing that
+    python tools/fetch_jobs.py --load data/live_jobs.json --push http://127.0.0.1:8080   # load a file written earlier
+
+Powered by the lists kept by SimplifyJobs (github.com/SimplifyJobs/Summer2027-Internships)
+and vanshb03 (github.com/vanshb03/Summer2027-Internships). This script only reads them.
+
+What it does, in order:
+  1. reads each list (its listings.json; the README table if that file cannot be read)
+  2. keeps the open Summer roles posted within --days, drops what both lists share
+  3. gets each description: the hiring system's own feed where there is one (Greenhouse,
+     Lever, Ashby, Workday, Oracle, SmartRecruiters), the page's JobPosting data otherwise, a headless
+     browser with --browser, and failing all of that the role is kept with its title only
+  4. writes data/live_jobs.json, and with --push uploads it and removes roles that left the lists
+
+A description is fetched once and kept in --cache, so a second run only asks for what is new.
+Requests to one site are spaced --delay seconds apart. Only Python's standard library is needed
+(--browser needs the playwright package).
+"""
+import argparse, hashlib, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+from html.parser import HTMLParser
+
+SOURCES = {
+    "SimplifyJobs": {
+        "listings": "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json",
+        "readme": "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/README.md",
+        "page": "https://github.com/SimplifyJobs/Summer2027-Internships",
+    },
+    "vanshb03": {
+        "listings": "https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/.github/scripts/listings.json",
+        "readme": "https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/README.md",
+        "page": "https://github.com/vanshb03/Summer2027-Internships",
+    },
+}
+USER_AGENT = "Resume-Matcher-Engine job fetcher (+https://github.com/noorhusaan302-png/Resume-Matcher-Engine)"
+CATEGORIES = ("software", "ai", "quant", "hardware", "product", "other")
+MAX_TEXT = 58000                 # the engine refuses a job text over 60,000 characters
+MIN_DESCRIPTION = 200            # shorter than this is a stub or an error page, not a description
+NEGATIVE_TTL = 3 * 86400         # a description that could not be fetched is tried again after this
+
+
+# ---------------------------------------------------------------------------- small helpers
+
+def norm(s):
+    """Lower case, '&' as 'and', punctuation as spaces. For comparing names, not for showing."""
+    s = s.lower().replace("&", " and ")
+    s = re.sub(r"[^a-z0-9+#]+", " ", s)
+    return " ".join(w for w in s.split() if w not in ("and", "the", "inc", "llc", "corp", "corporation", "co", "ltd"))
+
+
+_CITY = {"nyc": "new york", "new york city": "new york", "sf": "san francisco", "la": "los angeles", "dc": "washington",
+         "washington dc": "washington", "remote in usa": "remote", "remote usa": "remote", "remote us": "remote"}
+
+
+def loc_key(s):
+    """A location's city, for comparing: 'New York, NY', 'NYC' and 'New York City, New York' are one place."""
+    city = norm(s.split(",")[0])
+    return _CITY.get(city, city)
+
+
+def clean_url(url):
+    """The apply link without tracking parameters (utm_*, ref, source...). Anything else is kept."""
+    try:
+        p = urllib.parse.urlsplit(url.strip())
+    except ValueError:
+        return ""
+    if p.scheme not in ("http", "https") or not p.netloc:
+        return ""
+    drop = ("utm_", "ref", "source", "src", "gh_src", "lever-source", "lever-origin")
+    q = [(k, v) for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=True)
+         if not any(k.lower() == d or (d.endswith("_") and k.lower().startswith(d)) for d in drop)]
+    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, urllib.parse.urlencode(q), ""))
+
+
+def url_key(url):
+    """What two links to the same posting have in common: host and path, without /apply and the like."""
+    p = urllib.parse.urlsplit(url)
+    path = re.sub(r"/(apply|application|job_app)/?$", "", p.path.rstrip("/"))
+    host = p.netloc.lower().replace("www.", "").replace("job-boards.", "boards.")
+    q = urllib.parse.parse_qs(p.query)
+    keep = "&".join("%s=%s" % (k, q[k][0]) for k in sorted(q) if k in ("gh_jid", "token", "for", "jobId", "id", "jid"))
+    return host + path.lower() + ("?" + keep if keep else "")
+
+
+def guess_category(title, given=""):
+    """One of CATEGORIES. SimplifyJobs names the category; for the other list it is read off the title."""
+    g = given.lower()
+    if "software" in g: return "software"
+    if "ai" in g.split("/") or "ml" in g or "data" in g: return "ai"
+    if "quant" in g: return "quant"
+    if "hardware" in g: return "hardware"
+    if "product" in g: return "product"
+    t = " " + norm(title) + " "
+    def has(*words): return any((" " + w + " ") in t or (w.endswith("*") and (" " + w[:-1]) in t) for w in words)
+    if has("quant*", "trading", "trader"): return "quant"
+    if has("machine learning", "ml", "ai", "aiml", "llm", "data scien*", "data engineer*", "data analy*", "deep learning", "nlp", "computer vision",
+           "research scientist", "applied scien*", "analytics", "business intelligence", "inference"): return "ai"
+    if has("hardware", "firmware", "embedded", "fpga", "asic", "rtl", "electrical", "circuit*", "silicon", "mechanical", "robotics", "verification"):
+        return "hardware"
+    if has("product manag*", "program manag*", "product management", "apm"): return "product"
+    if has("software", "swe", "sde", "developer", "backend", "frontend", "front end", "back end", "full stack", "fullstack", "devops", "sre",
+           "infrastructure", "platform", "systems", "security", "cyber*", "cloud", "mobile", "ios", "android", "web", "engineer*", "programmer",
+           "technology", "it", "development", "computer science", "hpc", "vulnerability", "quality assurance", "qa", "automation", "sw",
+           "application*"): return "software"
+    return "other"
+
+
+class _Text(HTMLParser):
+    """HTML to plain text the engine's splitter can read: one block per line, list items as '- '."""
+    BLOCK = {"p", "div", "br", "li", "ul", "ol", "tr", "table", "section", "article", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "dd", "dt"}
+    SKIP = {"script", "style", "noscript", "svg", "head", "template", "iframe", "form", "button", "nav", "footer"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.skip = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP: self.skip += 1
+        if tag in self.BLOCK: self.out.append("\n")
+        if tag == "li": self.out.append("- ")
+        if tag in ("h1", "h2", "h3", "h4", "h5", "h6"): self.out.append("\n")
+
+    def handle_startendtag(self, tag, attrs):
+        if tag in self.BLOCK: self.out.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self.skip: self.skip -= 1
+        if tag in self.BLOCK: self.out.append("\n")
+
+    def handle_data(self, data):
+        if not self.skip: self.out.append(data)
+
+
+def html_to_text(s):
+    """Tags out, entities decoded, blank runs collapsed. Text with no tags comes back as it was."""
+    if not s:
+        return ""
+    if "&lt;" in s and "<" not in s:                 # Greenhouse sends its HTML escaped once more
+        s = html.unescape(s)
+    p = _Text()
+    try:
+        p.feed(s)
+        p.close()
+    except Exception:
+        return ""
+    lines = []
+    for raw in "".join(p.out).replace("\r", "\n").replace("\xa0", " ").split("\n"):
+        line = re.sub(r"[ \t​]+", " ", raw).strip()
+        if line == "-":                              # an empty list item
+            continue
+        if line.startswith("- - "): line = line[2:]
+        if line or (lines and lines[-1]):
+            lines.append(line)
+    return "\n".join(lines).strip()
+
+
+# ---------------------------------------------------------------------------- reading the lists
+
+def _sponsorship(s):
+    s = (s or "").lower()
+    citizen = "citizen" in s
+    return ("not offer" in s or "no sponsor" in s or citizen), citizen
+
+
+def _term_fits(term, want):
+    """'Summer 2027' fits a wanted 'Summer 2027' or 'Summer'; a bare 'Summer' (no year given) fits 'Summer 2027';
+    'Summer 2026' and 'Fall 2027' do not."""
+    term, want = " ".join(term.lower().split()), " ".join(want.lower().split())
+    return want in term or (not any(ch.isdigit() for ch in term) and term in want)
+
+
+def is_summer(e, season):
+    """A role for the term we want. A listing that names no term or season is kept."""
+    terms = e.get("terms")
+    if isinstance(terms, list) and terms:
+        named = [t for t in terms if isinstance(t, str) and t.strip() and t.strip().upper() != "N/A"]
+        if named:
+            return any(_term_fits(t, season) for t in named)
+    s = e.get("season")
+    if isinstance(s, str) and s.strip():
+        return _term_fits(s, season)
+    return True
+
+
+def parse_listings(text, source, season="Summer 2027"):
+    """The list's own listings.json -> our records. Skips what is closed, hidden, malformed or another season.
+    Raises ValueError when the file is not a JSON list at all."""
+    data = json.loads(text)
+    if not isinstance(data, list):
+        raise ValueError("listings.json is not a list")
+    out = []
+    for e in data:
+        if not isinstance(e, dict):
+            continue
+        if e.get("active") is not True or e.get("is_visible") is False:
+            continue
+        title, company, url = e.get("title"), e.get("company_name"), e.get("url")
+        if not (isinstance(title, str) and isinstance(company, str) and isinstance(url, str)):
+            continue
+        title, company, url = " ".join(title.split()), " ".join(company.split()), clean_url(url)
+        if not title or not company or not url or not is_summer(e, season):
+            continue
+        posted = e.get("date_posted")
+        posted = int(posted) if isinstance(posted, (int, float)) and not isinstance(posted, bool) and 946684800 <= posted <= 4102444800 else 0
+        locs = e.get("locations") if isinstance(e.get("locations"), list) else []
+        locs = [" ".join(l.split()) for l in locs if isinstance(l, str) and l.strip()]
+        nospons, citizen = _sponsorship(e.get("sponsorship") if isinstance(e.get("sponsorship"), str) else "")
+        out.append({"title": title[:300], "company": company[:300], "url": url[:1000], "locations": locs, "posted": posted,
+                    "no_sponsorship": nospons, "citizen_only": citizen, "sources": [source],
+                    "category": guess_category(title, e.get("category") if isinstance(e.get("category"), str) else "")})
+    return out
+
+
+_MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
+
+
+def _age_to_posted(age, now):
+    """'1d', '3w', '2mo' (SimplifyJobs) or 'Dec 04' (vanshb03) -> unix seconds, 0 when it cannot be read."""
+    age = age.strip().lower()
+    m = re.fullmatch(r"(\d+)\s*(h|d|w|mo|m|y)", age)
+    if m:
+        n, unit = int(m.group(1)), m.group(2)
+        return int(now - n * {"h": 3600, "d": 86400, "w": 7 * 86400, "mo": 30 * 86400, "m": 30 * 86400, "y": 365 * 86400}[unit])
+    m = re.fullmatch(r"([a-z]{3})[a-z]*\.?\s+(\d{1,2})", age)
+    if m and m.group(1) in _MONTHS:
+        t = time.gmtime(now)
+        month, day, year = _MONTHS[m.group(1)], int(m.group(2)), t.tm_year
+        if (month, day) > (t.tm_mon, t.tm_mday):       # a date later in the year than today means last year
+            year -= 1
+        try:
+            import calendar
+            return int(calendar.timegm((year, month, day, 12, 0, 0)))
+        except (ValueError, OverflowError):
+            return 0
+    return 0
+
+
+def _cell_text(cell):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", cell)).split())
+
+
+def parse_readme(text, source, now=None):
+    """The table in a list's README -> our records. Used when listings.json cannot be read.
+    Reads both shapes: SimplifyJobs writes HTML rows (<tr><td>), vanshb03 writes markdown rows (| a | b |)."""
+    now = time.time() if now is None else now
+    rows, section = [], ""
+    if "<tr>" in text and "<td>" in text:                    # HTML rows, under '## ... Roles' headings
+        for part in re.split(r"(?m)^(## .*)$", text):
+            if part.startswith("## "):
+                section = part
+                continue
+            for tr in re.findall(r"<tr>(.*?)</tr>", part, flags=re.S):
+                cells = re.findall(r"<td[^>]*>(.*?)</td>", tr, flags=re.S)
+                if len(cells) >= 5:
+                    rows.append((cells[:5], section))
+    else:                                                    # markdown rows
+        for line in text.split("\n"):
+            if line.startswith("|") and not re.match(r"^\|\s*-+", line) and not re.match(r"^\|\s*Company\s*\|", line, flags=re.I):
+                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                if len(cells) >= 5:
+                    rows.append((cells[:5], ""))
+    out, last_company = [], ""
+    for (c_company, c_role, c_loc, c_link, c_age), section in rows:
+        whole = c_company + c_role
+        if "\U0001F512" in whole or "\U0001F512" in c_link:    # the lock: applications are closed
+            company = _cell_text(c_company)
+            if company and "↳" not in company: last_company = re.sub(r"[\U0001F525\U0001F512]", "", company).strip()
+            continue
+        company = _cell_text(c_company)
+        company = re.sub(r"[\U0001F525\U0001F6C2\U0001F512\U0001F393]|\U0001F1FA\U0001F1F8", "", company).strip()
+        if "↳" in company or not company:               # the arrow: same company as the row above
+            company = last_company
+        else:
+            last_company = company
+        title = _cell_text(c_role)
+        nospons, citizen = "\U0001F6C2" in whole, "\U0001F1FA\U0001F1F8" in whole
+        title = re.sub(r"[\U0001F525\U0001F6C2\U0001F512\U0001F393]|\U0001F1FA\U0001F1F8", "", title).strip()
+        links = re.findall(r'href="([^"]+)"', c_link) or re.findall(r"\]\((https?://[^)\s]+)\)", c_link)
+        links = [html.unescape(l) for l in links if "simplify.jobs/p/" not in l and "simplify.jobs/c/" not in l]
+        url = clean_url(links[0]) if links else ""
+        if not company or not title or not url:
+            continue
+        locs = [l for l in (_cell_text(x) for x in re.split(r"</?br\s*/?>|<details>|</summary>|</details>", c_loc)) if l and "location" not in l.lower()]
+        out.append({"title": title[:300], "company": company[:300], "url": url[:1000], "locations": locs,
+                    "posted": _age_to_posted(_cell_text(c_age), now), "no_sponsorship": nospons or citizen, "citizen_only": citizen,
+                    "sources": [source], "category": guess_category(title, section if "Roles" in section else "")})
+    return out
+
+
+def merge_lists(lists):
+    """Records from every list -> one record per role. Two records are the same role when they link to the same
+    posting, or have the same company and title and share a location (or one of them names none).
+    The first list given wins on wording; the earliest posted date and every flag are kept."""
+    merged, by_url, by_name = [], {}, {}
+    for rec in (r for l in lists for r in l):
+        key = url_key(rec["url"])
+        name = (norm(rec["company"]), norm(rec["title"]))
+        hit = by_url.get(key)
+        if hit is None:
+            for cand in by_name.get(name, []):
+                a, b = {loc_key(x) for x in cand["locations"]}, {loc_key(x) for x in rec["locations"]}
+                if not a or not b or a & b:
+                    hit = cand
+                    break
+        if hit is None:
+            rec = dict(rec, locations=list(rec["locations"]), sources=list(rec["sources"]))
+            merged.append(rec)
+            by_url[key] = rec
+            by_name.setdefault(name, []).append(rec)
+            continue
+        by_url.setdefault(key, hit)
+        for s in rec["sources"]:
+            if s not in hit["sources"]: hit["sources"].append(s)
+        for l in rec["locations"]:
+            if loc_key(l) not in {loc_key(x) for x in hit["locations"]}: hit["locations"].append(l)
+        if rec["posted"] and (not hit["posted"] or rec["posted"] < hit["posted"]): hit["posted"] = rec["posted"]
+        hit["no_sponsorship"] = hit["no_sponsorship"] or rec["no_sponsorship"]
+        hit["citizen_only"] = hit["citizen_only"] or rec["citizen_only"]
+        if hit["category"] == "other" and rec["category"] != "other": hit["category"] = rec["category"]
+    return merged
+
+
+# ---------------------------------------------------------------------------- the network
+
+class Http:
+    """GET with a polite gap between requests to one host, a few tries, and a size limit."""
+
+    def __init__(self, delay=1.0, timeout=20, tries=3, sleep=time.sleep, opener=None):
+        self.delay, self.timeout, self.tries, self.sleep = delay, timeout, tries, sleep
+        self.last, self.opener, self.requests = {}, opener or urllib.request.urlopen, 0
+
+    def get(self, url, accept="*/*"):
+        """-> (status, final_url, text). Never raises for an HTTP or network error: status is 0 when nothing answered."""
+        host = urllib.parse.urlsplit(url).netloc
+        status, final, text = 0, url, ""
+        for attempt in range(self.tries):
+            wait = self.last.get(host, 0) + self.delay - time.time()
+            if wait > 0: self.sleep(wait)
+            self.last[host] = time.time()
+            self.requests += 1
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+                with self.opener(req, timeout=self.timeout) as r:
+                    raw = r.read(64 * 1024 * 1024)            # SimplifyJobs' listings.json alone is over 12 MB
+                    return r.status, r.geturl(), raw.decode("utf-8", "replace")
+            except urllib.error.HTTPError as e:
+                status, final = e.code, url
+                if e.code not in (429, 500, 502, 503, 504):
+                    return status, final, ""
+            except (urllib.error.URLError, OSError, ValueError):
+                status = 0
+            if attempt + 1 < self.tries:
+                self.sleep(min(30, 2 ** attempt * 2))
+        return status, final, text
+
+
+def _json(text):
+    try:
+        return json.loads(text)
+    except (ValueError, TypeError):
+        return None
+
+
+def _jsonld_description(page):
+    """The description from a page's JobPosting data (schema.org), which most career sites carry for search engines."""
+    for block in re.findall(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page, flags=re.S | re.I):
+        data = _json(block.strip())
+        stack = [data]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, list):
+                stack.extend(d)
+            elif isinstance(d, dict):
+                kind = d.get("@type")
+                if (kind == "JobPosting" or (isinstance(kind, list) and "JobPosting" in kind)) and isinstance(d.get("description"), str):
+                    return html_to_text(d["description"])
+                stack.extend(v for v in d.values() if isinstance(v, (dict, list)))
+    return ""
+
+
+def feed_url(url):
+    """-> (system, feed address, key inside the feed) for a hiring system we know, else None.
+    This is pure string work, so it can be checked without a network."""
+    p = urllib.parse.urlsplit(url)
+    host, parts, q = p.netloc.lower(), [x for x in p.path.split("/") if x], urllib.parse.parse_qs(p.query)
+    if host.endswith("greenhouse.io"):
+        if "jobs" in parts and parts.index("jobs") >= 1 and len(parts) > parts.index("jobs") + 1:
+            i = parts.index("jobs")
+            board, jid = parts[i - 1], parts[i + 1]
+        elif q.get("for") and q.get("token"):
+            board, jid = q["for"][0], q["token"][0]
+        else:
+            return None
+        if not jid.isdigit():
+            return None
+        return "greenhouse", "https://boards-api.greenhouse.io/v1/boards/%s/jobs/%s" % (urllib.parse.quote(board), jid), ""
+    if q.get("gh_jid") and q["gh_jid"][0].isdigit() and host.count(".") >= 1:
+        return None                                           # a company page that embeds Greenhouse: the board name is not in the link
+    if host in ("jobs.lever.co", "jobs.eu.lever.co") and len(parts) >= 2:
+        api = "api.eu.lever.co" if ".eu." in host else "api.lever.co"
+        return "lever", "https://%s/v0/postings/%s/%s" % (api, urllib.parse.quote(parts[0]), urllib.parse.quote(parts[1])), ""
+    if host == "jobs.ashbyhq.com" and len(parts) >= 2:
+        return "ashby", "https://api.ashbyhq.com/posting-api/job-board/%s" % urllib.parse.quote(parts[0]), parts[1].lower()
+    m = re.fullmatch(r"([a-z0-9_-]+)\.(wd\d+)\.myworkdayjobs\.com", host)
+    if m and "job" in parts:
+        i = parts.index("job")
+        site = parts[i - 1] if i >= 1 else ""
+        rest = "/".join(urllib.parse.quote(x) for x in parts[i + 1:] if x.lower() != "apply")
+        if site and rest:
+            return "workday", "https://%s/wday/cxs/%s/%s/job/%s" % (host, m.group(1), urllib.parse.quote(site), rest), ""
+    if host.endswith(".oraclecloud.com") and "sites" in parts and "job" in parts:
+        i, k = parts.index("sites"), parts.index("job")
+        if k == i + 2 and len(parts) > k + 1 and re.fullmatch(r"[A-Za-z0-9_-]+", parts[k + 1]) and re.fullmatch(r"[A-Za-z0-9_-]+", parts[i + 1]):
+            return ("oracle", "https://%s/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true"
+                    "&finder=ById;Id=%%22%s%%22,siteNumber=%s" % (host, parts[k + 1], parts[i + 1]), "")
+    if host == "jobs.smartrecruiters.com" and len(parts) >= 2:
+        jid = parts[1].split("-")[0]
+        if jid.isdigit():
+            return "smartrecruiters", "https://api.smartrecruiters.com/v1/companies/%s/postings/%s" % (urllib.parse.quote(parts[0]), jid), ""
+    return None
+
+
+def read_feed(system, body, key=""):
+    """The feed's JSON (as text) -> the description as plain text, '' when it is not there."""
+    d = _json(body)
+    if system == "greenhouse" and isinstance(d, dict):
+        return html_to_text(d.get("content") if isinstance(d.get("content"), str) else "")
+    if system == "lever" and isinstance(d, dict):
+        parts = [d.get("descriptionPlain") if isinstance(d.get("descriptionPlain"), str) else html_to_text(d.get("description") or "")]
+        for l in d.get("lists") or []:
+            if isinstance(l, dict):
+                parts.append((l.get("text") or "").strip())
+                parts.append(html_to_text("<ul>%s</ul>" % (l.get("content") or "")))
+        parts.append(d.get("additionalPlain") if isinstance(d.get("additionalPlain"), str) else html_to_text(d.get("additional") or ""))
+        return "\n\n".join(x.strip() for x in parts if isinstance(x, str) and x.strip())
+    if system == "ashby" and isinstance(d, dict):
+        for j in d.get("jobs") or []:
+            if isinstance(j, dict) and str(j.get("id", "")).lower() == key:
+                text = html_to_text(j.get("descriptionHtml") or "")
+                return text or (j.get("descriptionPlain") or "").strip()
+        return ""
+    if system == "workday" and isinstance(d, dict):
+        info = d.get("jobPostingInfo")
+        return html_to_text(info.get("jobDescription") or "") if isinstance(info, dict) else ""
+    if system == "oracle" and isinstance(d, dict):
+        items = d.get("items")
+        if isinstance(items, list) and items and isinstance(items[0], dict):
+            it, out = items[0], []
+            for name, title in (("ExternalDescriptionStr", ""), ("ExternalResponsibilitiesStr", "Responsibilities"),
+                                ("ExternalQualificationsStr", "Qualifications")):
+                if isinstance(it.get(name), str) and it[name].strip():
+                    out.append((title + "\n" if title else "") + html_to_text(it[name]))
+            return "\n\n".join(out)
+        return ""
+    if system == "smartrecruiters" and isinstance(d, dict):
+        sections = (d.get("jobAd") or {}).get("sections") if isinstance(d.get("jobAd"), dict) else None
+        if isinstance(sections, dict):
+            out = []
+            for name in ("companyDescription", "jobDescription", "qualifications", "additionalInformation"):
+                s = sections.get(name)
+                if isinstance(s, dict) and s.get("text"):
+                    out.append((s.get("title") or "").strip() + "\n" + html_to_text(s["text"]))
+            return "\n\n".join(out)
+    return ""
+
+
+def browser_text(url, timeout=30):
+    """The page as a headless browser shows it. For career sites that build the page with scripts."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        try:
+            page = b.new_page(user_agent=USER_AGENT)
+            page.goto(url, wait_until="networkidle", timeout=timeout * 1000)
+            found = _jsonld_description(page.content())
+            return found or (page.inner_text("main") if page.query_selector("main") else page.inner_text("body"))
+        finally:
+            b.close()
+
+
+def describe(url, http, feeds=None, browser=None):
+    """-> (final link, description, how). how is the system's name, "page", "browser", or "" when nothing worked.
+    `feeds` remembers a whole-board answer (Ashby sends every job of a company at once) for the rest of the run."""
+    feeds = {} if feeds is None else feeds
+    final = url
+    known = feed_url(url)
+    page = None
+    if known is None:                                         # maybe a short link: see where it leads
+        status, landed, body = http.get(url, accept="text/html,*/*")
+        if status == 200:
+            page = body
+            landed = clean_url(landed) or url
+            if url_key(landed) != url_key(url):
+                final = landed
+                known = feed_url(final)
+            else:
+                m = re.search(r'<meta[^>]+http-equiv=["\']refresh["\'][^>]+url=([^"\'>\s]+)', body, flags=re.I)
+                if m and clean_url(html.unescape(m.group(1))):
+                    final = clean_url(html.unescape(m.group(1)))
+                    known, page = feed_url(final), None
+    if known:
+        system, feed, key = known
+        if feed not in feeds:
+            status, _, body = http.get(feed, accept="application/json")
+            feeds[feed] = body if status == 200 else ""
+        text = read_feed(system, feeds[feed], key)
+        if len(text) >= MIN_DESCRIPTION:
+            return final, text[:MAX_TEXT], system
+    if page is None:
+        status, _, body = http.get(final, accept="text/html,*/*")
+        page = body if status == 200 else ""
+    text = _jsonld_description(page) if page else ""
+    if len(text) >= MIN_DESCRIPTION:
+        return final, text[:MAX_TEXT], "page"
+    if browser:
+        try:
+            text = " ".join((browser(final) or "").split(" ")).strip()
+        except Exception:
+            text = ""
+        if len(text) >= MIN_DESCRIPTION:
+            return final, text[:MAX_TEXT], "browser"
+    return final, "", ""
+
+
+# ---------------------------------------------------------------------------- the cache of descriptions
+
+class Cache:
+    """One small JSON file per posting, named by a hash of its link. A missing or broken file is a miss."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        if folder: os.makedirs(folder, exist_ok=True)
+
+    def _path(self, url):
+        return os.path.join(self.folder, hashlib.sha1(url_key(url).encode()).hexdigest()[:20] + ".json")
+
+    def get(self, url, now):
+        if not self.folder: return None
+        try:
+            with open(self._path(url), encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(d, dict) or not isinstance(d.get("text"), str) or not isinstance(d.get("final"), str):
+            return None
+        if not d["text"] and now - d.get("at", 0) > NEGATIVE_TTL:   # a failure is tried again after a while
+            return None
+        return d
+
+    def put(self, url, final, text, how, now):
+        if not self.folder: return
+        tmp = self._path(url) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"url": url, "final": final, "text": text, "how": how, "at": int(now)}, f)
+        os.replace(tmp, self._path(url))
+
+
+# ---------------------------------------------------------------------------- putting it together
+
+def title_only_text(rec):
+    """What stands in for a description that could not be fetched: the facts the list itself gives."""
+    kind = {"software": "Software engineering", "ai": "Data science, AI and machine learning", "quant": "Quantitative finance",
+            "hardware": "Hardware engineering", "product": "Product management"}.get(rec["category"], "Technology")
+    where = (" in " + ", ".join(rec["locations"][:3])) if rec["locations"] else ""
+    return "%s at %s. %s internship%s." % (rec["title"], rec["company"], kind, where)
+
+
+def read_source(name, http, files=None, season="Summer 2027", log=print, now=None):
+    """One list -> (records, how it was read). `files` maps a source name to a local file to read instead."""
+    files = files or {}
+    if name in files:
+        with open(files[name], encoding="utf-8") as f:
+            text = f.read()
+        try:
+            return parse_listings(text, name, season), "file"
+        except ValueError:
+            return parse_readme(text, name, now), "file (README)"
+    src = SOURCES[name]
+    status, _, body = http.get(src["listings"], accept="application/json")
+    if status == 200:
+        try:
+            return parse_listings(body, name, season), "listings.json"
+        except ValueError as e:
+            log("  %s: listings.json could not be read (%s), trying the README" % (name, e))
+    else:
+        log("  %s: listings.json answered %s, trying the README" % (name, status or "nothing"))
+    status, _, body = http.get(src["readme"], accept="text/plain,*/*")
+    if status == 200:
+        return parse_readme(body, name, now), "README"
+    raise RuntimeError("%s: neither listings.json nor the README could be read" % name)
+
+
+def build(records, http, cache, now, days=30, categories=None, limit=0, descriptions=True, browser=None, log=print):
+    """Chosen records + their descriptions -> the jobs the engine takes, newest first, and counts for the report."""
+    stats = {"listed": len(records), "too_old": 0, "other_kind": 0, "fetched": 0, "from_cache": 0, "title_only": 0, "same_post": 0, "how": {}}
+    chosen = []
+    for r in records:
+        if days and r["posted"] and now - r["posted"] > days * 86400: stats["too_old"] += 1
+        elif categories and r["category"] not in categories: stats["other_kind"] += 1
+        else: chosen.append(r)
+    chosen.sort(key=lambda r: -r["posted"])
+    if limit: chosen = chosen[:limit]
+
+    jobs, seen, feeds = [], {}, {}
+    for i, r in enumerate(chosen):
+        final, text, how = r["url"], "", ""
+        if descriptions:
+            hit = cache.get(r["url"], now)
+            if hit is not None:
+                final, text, how = hit["final"] or r["url"], hit["text"], hit.get("how", "")
+                stats["from_cache"] += 1
+            else:
+                final, text, how = describe(r["url"], http, feeds, browser)
+                cache.put(r["url"], final, text, how, now)
+                stats["fetched"] += 1
+                if (stats["fetched"]) % 25 == 0: log("  %d descriptions fetched (%d of %d roles)" % (stats["fetched"], i + 1, len(chosen)))
+        title_only = len(text) < MIN_DESCRIPTION
+        if title_only:
+            text = title_only_text(r)
+            stats["title_only"] += 1
+        else:
+            stats["how"][how] = stats["how"].get(how, 0) + 1
+        # Two records are one job when a short link turned out to lead to a posting we already have, or when the
+        # title, company and text are the same (the engine names a job by those three, so it would keep one anyway).
+        key, link = (r["title"], r["company"], text), ("link", url_key(final or r["url"]))
+        first = seen.get(link) or seen.get(key)
+        if first is not None:
+            for l in r["locations"]:
+                if loc_key(l) not in {loc_key(x) for x in first["_locs"]}: first["_locs"].append(l)
+            first["location"] = "; ".join(first["_locs"])[:300]
+            for src in r["sources"]:
+                if src not in first["_srcs"]: first["_srcs"].append(src)
+            first["source"] = ", ".join(first["_srcs"])[:100]
+            first["no_sponsorship"] = first["no_sponsorship"] or r["no_sponsorship"]
+            first["citizen_only"] = first["citizen_only"] or r["citizen_only"]
+            if r["posted"] and r["posted"] < first.get("posted", r["posted"] + 1): first["posted"] = r["posted"]
+            stats["same_post"] += 1
+            continue
+        job = {"title": r["title"], "company": r["company"], "url": (final or r["url"])[:1000], "text": text,
+               "location": "; ".join(r["locations"])[:300], "source": ", ".join(r["sources"])[:100], "category": r["category"],
+               "fetched": int(now), "no_sponsorship": r["no_sponsorship"], "citizen_only": r["citizen_only"], "title_only": title_only,
+               "_locs": list(r["locations"]), "_srcs": list(r["sources"])}
+        if r["posted"]: job["posted"] = r["posted"]
+        seen[key] = seen[link] = job
+        jobs.append(job)
+    for j in jobs:
+        del j["_locs"], j["_srcs"]
+    stats["jobs"] = len(jobs)
+    return jobs, stats
+
+
+def _call(base, path, body=None, method=None, timeout=120):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(base.rstrip("/") + path, data=data, method=method or ("POST" if data else "GET"),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        try: return e.code, json.loads(e.read().decode() or "{}")
+        except ValueError: return e.code, {}
+
+
+def push(base, jobs, now, log=print, chunk=100, wait=1800):
+    """Uploads the jobs in batches, waits for the engine to finish them, then removes the listed jobs that
+    this run did not bring (they left the lists). Jobs added by hand are never touched.
+    -> counts. Raises RuntimeError when the engine cannot be reached."""
+    try:
+        code, before = _call(base, "/v1/jobs")
+    except OSError as e:
+        raise RuntimeError("cannot reach the engine at %s (%s)" % (base, e))
+    if code != 200:
+        raise RuntimeError("the engine at %s answered %s to GET /v1/jobs" % (base, code))
+    result = {"added": 0, "failed": 0, "duplicates": 0, "removed": 0, "reasons": []}
+    batches = []
+    for i in range(0, len(jobs), chunk):
+        code, r = _call(base, "/v1/bulk/jobs", {"jobs": jobs[i:i + chunk]})
+        if code not in (200, 202) or "id" not in r:
+            raise RuntimeError("the engine refused a batch: %s %s" % (code, json.dumps(r)[:200]))
+        batches.append(r["id"])
+    deadline = time.time() + wait
+    for bid in batches:
+        while True:
+            code, st = _call(base, "/v1/bulk/" + bid)
+            if code == 200 and st.get("state") == "finished":
+                result["added"] += st.get("done", 0)
+                result["duplicates"] += st.get("duplicates", 0)      # the same post twice in one batch: it ran once
+                result["failed"] += st.get("failed", 0)
+                for f in (st.get("failed_items") or [])[:5]:
+                    result["reasons"].append(json.dumps(f)[:200])
+                break
+            if time.time() > deadline:
+                raise RuntimeError("the engine did not finish the upload within %d s" % wait)
+            time.sleep(0.5)
+    # A listed job this run did not bring carries an older "fetched" time. Only removed when the upload
+    # went well: a run that fetched nothing must not empty the engine.
+    if jobs and result["failed"] <= len(jobs) // 2:
+        code, after = _call(base, "/v1/jobs")
+        for j in after.get("data", []) if code == 200 else []:
+            if j.get("source") and j.get("fetched", 0) < int(now):
+                code, _ = _call(base, "/v1/jobs/" + j["id"], method="DELETE")
+                result["removed"] += code == 200
+    return result
+
+
+def run(args, http=None, log=print, now=None):
+    """One whole pass. -> (jobs, stats). Raises RuntimeError when no list could be read."""
+    now = time.time() if now is None else now
+    http = http or Http(delay=args.delay)
+    files = dict(x.split("=", 1) for x in args.source_file)
+    lists, read = [], {}
+    for name in SOURCES:
+        if args.only and name not in args.only:
+            continue
+        try:
+            recs, how = read_source(name, http, files, args.season, log, now)
+            lists.append(recs)
+            read[name] = {"roles": len(recs), "read_from": how}
+            log("  %s: %d open %s roles (from %s)" % (name, len(recs), args.season, how))
+        except (RuntimeError, OSError) as e:
+            read[name] = {"roles": 0, "error": str(e)}
+            log("  %s: could not be read: %s" % (name, e))
+    if not any(lists):
+        raise RuntimeError("no list could be read, so nothing was changed")
+    records = merge_lists(lists)
+    browser = browser_text if args.browser else None
+    jobs, stats = build(records, http, Cache(args.cache), now, args.days, set(args.category) if args.category else None,
+                        args.limit, not args.no_descriptions, browser, log)
+    stats.update({"sources": read, "merged": len(records), "shared_by_both": sum(len(l) for l in lists) - len(records)})
+    return jobs, stats
+
+
+def write_file(path, jobs, stats, now):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"updated": int(now), "powered_by": {n: s["page"] for n, s in SOURCES.items()}, "stats": stats, "jobs": jobs},
+                  f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def load_file(path):
+    """A file write_file() wrote -> (jobs, the time of that run). Raises ValueError when it is something else."""
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    if not isinstance(d, dict) or not isinstance(d.get("jobs"), list) or not isinstance(d.get("updated"), int):
+        raise ValueError("not a file written by fetch_jobs.py")
+    jobs = [j for j in d["jobs"] if isinstance(j, dict) and isinstance(j.get("title"), str) and isinstance(j.get("text"), str)]
+    if len(jobs) != len(d["jobs"]):
+        raise ValueError("%d of its jobs have no title or text" % (len(d["jobs"]) - len(jobs)))
+    return jobs, d["updated"]
+
+
+def parse_every(s):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(m|h|d)", s.strip().lower())
+    if not m or float(m.group(1)) <= 0:
+        raise argparse.ArgumentTypeError("use a number and m, h or d, like 6h")
+    return float(m.group(1)) * {"m": 60, "h": 3600, "d": 86400}[m.group(2)]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Read the GitHub internship lists and load the roles into the engine.")
+    ap.add_argument("--out", default="data/live_jobs.json", help="where the job list is written")
+    ap.add_argument("--cache", default="data/live_cache", help="folder that keeps each description after the first fetch ('' = none)")
+    ap.add_argument("--push", metavar="URL", help="the engine to load the jobs into, e.g. http://127.0.0.1:8080")
+    ap.add_argument("--load", metavar="FILE", help="do not fetch: read a job list this script wrote earlier (use with --push)")
+    ap.add_argument("--every", type=parse_every, metavar="6h", help="run again and again with this gap (m, h or d)")
+    ap.add_argument("--days", type=int, default=30, help="only roles posted within this many days (0 = all)")
+    ap.add_argument("--category", action="append", choices=CATEGORIES, help="only this kind of role (may be given more than once)")
+    ap.add_argument("--limit", type=int, default=2000, help="at most this many roles, newest first (the engine holds 3000)")
+    ap.add_argument("--season", default="Summer 2027", help="which term to keep")
+    ap.add_argument("--only", action="append", choices=list(SOURCES), help="read only this list")
+    ap.add_argument("--delay", type=float, default=1.0, help="seconds between two requests to the same site")
+    ap.add_argument("--no-descriptions", action="store_true", help="do not fetch descriptions (every role is title only)")
+    ap.add_argument("--browser", action="store_true", help="try a headless browser when nothing else gives a description (needs playwright)")
+    ap.add_argument("--source-file", action="append", default=[], metavar="NAME=PATH", help="read a list from a saved file instead of GitHub")
+    args = ap.parse_args(argv)
+    if args.load:
+        if not args.push or args.every:
+            ap.error("--load needs --push, and cannot be used with --every")
+        try:
+            jobs, at = load_file(args.load)
+        except (OSError, ValueError) as e:
+            print("stopped: %s cannot be read as a job list (%s)" % (args.load, e))
+            return 1
+        try:
+            r = push(args.push, jobs, at)
+        except RuntimeError as e:
+            print("stopped: %s" % e)
+            return 1
+        print("engine: %d loaded, %d refused, %d old ones removed  (%d jobs in %s)" % (r["added"], r["failed"], r["removed"], len(jobs), args.load))
+        for why in r["reasons"]: print("  refused: " + why)
+        return 0
+    for x in args.source_file:
+        if "=" not in x or x.split("=", 1)[0] not in SOURCES:
+            ap.error("--source-file wants NAME=PATH with NAME one of: " + ", ".join(SOURCES))
+
+    while True:
+        now = time.time()
+        print("fetching the lists  (%s)" % time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)))
+        try:
+            jobs, stats = run(args, now=now)
+            write_file(args.out, jobs, stats, now)
+            print("  %d roles after merging the lists (%d were on both)" % (stats["merged"], stats["shared_by_both"]))
+            print("  %d jobs written to %s: %d with a description %s, %d with the title only; %d fetched now, %d from the cache"
+                  % (stats["jobs"], args.out, stats["jobs"] - stats["title_only"], json.dumps(stats["how"]), stats["title_only"],
+                     stats["fetched"], stats["from_cache"]))
+            if args.push:
+                r = push(args.push, jobs, now)
+                print("  engine: %d loaded, %d refused, %d old ones removed" % (r["added"], r["failed"], r["removed"]))
+                for why in r["reasons"]: print("    refused: " + why)
+            ok = True
+        except RuntimeError as e:
+            print("  stopped: %s" % e)
+            ok = False
+        if not args.every:
+            return 0 if ok else 1
+        print("  next run in %s" % (args.every >= 3600 and "%.1f h" % (args.every / 3600) or "%.0f min" % (args.every / 60)))
+        sys.stdout.flush()
+        time.sleep(args.every)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
