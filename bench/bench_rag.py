@@ -12,8 +12,8 @@ each requirement next to the one resume line the matcher found for it). Reports,
   - with --llm-rag: how many resume lines it cited and how many requirements it called not covered
 
     ollama serve &  ;  ollama pull qwen2.5:7b
-    python tools/bench_rag.py                                        # CPU engine
-    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu MODELS=qwen2.5:7b,llama3.2:3b python tools/bench_rag.py
+    python bench/bench_rag.py                                        # CPU engine
+    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu MODELS=qwen2.5:7b,llama3.2:3b python bench/bench_rag.py
 
 Data: bench/jobs.json and bench/resumes.json (made-up, in the repo). For every resume it loads six
 jobs: two of the resume's own track (should score high) and four from two other fields (should

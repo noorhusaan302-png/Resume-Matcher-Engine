@@ -1,10 +1,10 @@
 """
 bench_match.py - where does the time of one match go?
 
-    python tools/bench_match.py                                          # CPU build
-    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python tools/bench_match.py  # GPU build
-    QDRANT=http://127.0.0.1:6333 python tools/bench_match.py             # job vectors in Qdrant
-    ENGINE_FLAGS=--reranker python tools/bench_match.py                  # with the reranker stage
+    python bench/bench_match.py                                          # CPU build
+    ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python bench/bench_match.py  # GPU build
+    QDRANT=http://127.0.0.1:6333 python bench/bench_match.py             # job vectors in Qdrant
+    ENGINE_FLAGS=--reranker python bench/bench_match.py                  # with the reranker stage
 
 Loads 400 job posts (8,000 lines), then matches 10 resumes of 25 lines each,
 twice: once new (every line goes through the model) and once again (every line

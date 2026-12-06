@@ -11,7 +11,7 @@ Two questions, answered with the hand-labelled requirement lines (met / not met)
 
     ollama serve &  ;  ollama pull qwen2.5:7b
     ENGINE=./engine_cuda ENGINE_FLAGS=--gpu MODELS=llama3.2:3b,qwen2.5:7b \
-        python tools/eval_llm.py jobs.json resumes.json labels.json
+        python bench/eval_llm.py jobs.json resumes.json labels.json
 
 The three files are not in the repo (they hold real resumes and job posts):
   jobs.json     [{"title", "company", "url", "text"}, ...]

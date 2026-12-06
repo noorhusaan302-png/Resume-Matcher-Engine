@@ -6,7 +6,7 @@ adds to a card, and the "Mark applied" tracker that lives in the browser.
 Needs Python Playwright with Chromium. Start a server with an EMPTY job list first:
 
     ./engine --serve --port 8093 --jobs /tmp/check_live_jobs.json --bulk-dir /tmp/check_live_bulk
-    python3 tools/check_live_page.py http://127.0.0.1:8093
+    python3 tests/check_live_page.py http://127.0.0.1:8093
 
 Options:  --shots DIR   where the screenshots go (default: a new temp folder)
 Exit code 0 = every check passed.

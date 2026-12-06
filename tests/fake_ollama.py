@@ -2,7 +2,7 @@
 fake_ollama.py - a stand-in for an Ollama server, for tests. No model: it answers
 /api/chat with a fixed kind of reply, so every case can be forced.
 
-    python tools/fake_ollama.py 11500 [mode]
+    python tests/fake_ollama.py 11500 [mode]
 
 mode:  ok        a proper answer (the score is the number of requirement lines x 5).
                  A retrieval prompt (--llm-rag) is answered with cites and gaps too: it cites
