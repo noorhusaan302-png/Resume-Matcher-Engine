@@ -616,8 +616,15 @@ double llm_opinions(Server &sv, const std::string &resume, const MatchResult &r,
             if (sv.llm->options().rag) {
                 // Retrieval-augmented: the matcher already found, for every requirement, the
                 // resume line closest to it. The model reads those pairs and nothing else.
+                // A line only counts as evidence when the matcher itself took it as an answer
+                // (score at or over the threshold). The closest line to a requirement the resume
+                // does not meet is still some line, and showing it made wrong jobs look half right:
+                // measured with real models, that lowered the AUC (see README).
                 std::vector<RagItem> items;
-                for (const ReqMatch &q : m.reqs) items.push_back({q.requirement, q.resume_line_index, q.resume_line});
+                for (const ReqMatch &q : m.reqs) {
+                    if (q.matched) items.push_back({q.requirement, q.resume_line_index, q.resume_line});
+                    else items.push_back({q.requirement, -1, ""});
+                }
                 out[i] = sv.llm->judge_rag(m.title, m.company, items);
                 return;
             }

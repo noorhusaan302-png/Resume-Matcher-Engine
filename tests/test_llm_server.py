@@ -194,6 +194,24 @@ try:
     check("--llm-rag: a line the model was never shown cannot be cited, and none is cited twice",
           all(c["line"] in shown for c in v["cites"]) and len(set(c["line"] for c in v["cites"])) == len(v["cites"]) and len(v["cites"]) <= 3, v["cites"])
     check("--llm-rag: a cited line number points at that line of the resume", all(lines[c["line"]] == c["text"] for c in v["cites"]))
+    # A resume line is shown as evidence only where the matcher itself counted the requirement as met.
+    def evidence_agrees(match_reply, prompt_text):
+        import re as _re
+        body = prompt_text.split("<<<EVIDENCE", 1)[1].split("EVIDENCE>>>", 1)[0]
+        got = [None if nf else int(ln) - 1 for ln, nf in _re.findall(r"\n   Resume line(?: L(\d+):[^\n]*|: (\(nothing found\)))", body)]
+        want = [q["resume_line_index"] if q["matched"] else None for q in match_reply["jobs"][0]["requirements"]]
+        return got == want, (got, want)
+    ok, detail = evidence_agrees(m, prompt)
+    check("--llm-rag: a line is shown only for a requirement the matcher counted as met, the rest say (nothing found)", ok, detail)
+    for thr in (1.0, 0.99, 0.2):
+        before = get(LLM + "/count")["count"]
+        code, mt = call("/v1/match", {"resume": RESUME, "top_k": 5, "threshold": thr})
+        asked = get(LLM + "/count")["count"] > before         # same evidence as an earlier match: answered from memory, no new prompt
+        ok, detail = evidence_agrees(mt, get(LLM + "/last")["prompt"]) if asked else (True, "")
+        vt = mt["jobs"][0]["llm"]
+        met = [q["resume_line_index"] for q in mt["jobs"][0]["requirements"] if q["matched"]]
+        check("--llm-rag at threshold %s: the evidence follows the matcher's own verdicts, and only lines it counted are cited" % thr,
+              ok and all(c["line"] in met for c in vt.get("cites", [])) and (met or not vt.get("cites")), (detail, vt.get("cites")))
     reqs = [q["text"] for q in m["jobs"][0]["requirements"]]
     check("--llm-rag: gaps are requirements of this job; a requirement number that does not exist is dropped",
           isinstance(v.get("gaps"), list) and all(g in reqs for g in v["gaps"]), v.get("gaps"))
