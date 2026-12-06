@@ -237,7 +237,7 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .viewer.plain .vside{display:none}
 .matchbar{margin-top:28px}
 .matchbar>*{margin-top:0}
-.matchbar>*:first-child,.matchbar .readas[hidden]+.knob1{border-top:0}
+.matchbar>*:first-child,.matchbar .readas[hidden]+.live,.matchbar .readas[hidden]+.live[hidden]+.actions,.matchbar .live[hidden]+.actions{border-top:0}
 .matchbar .readas{padding:16px 20px}
 .matchbar .knob1{padding:18px 20px}
 .matchbar .actions{padding:18px 20px}
@@ -337,15 +337,14 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 
 /* bulk upload: two pickers, then one card per batch with its progress, failed list and results */
 .bulk{margin-top:44px}
-.bpick{display:grid;grid-template-columns:1fr 1fr}
-.bpick>div{padding:18px 16px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;min-width:0}
-.bpick>div+div{border-left:1px solid var(--rule)}
-.bpick h2{font-family:var(--display);font-size:1.15rem;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em}
-.bpick p{font-size:.88rem;line-height:1.55;color:var(--muted)}
-.bpick code{font-family:var(--mono);font-size:.8rem;color:var(--ink);overflow-wrap:anywhere}
-.bpick .btn{font-family:var(--mono);font-size:.82rem;margin-top:auto}
-.bpick .msg{font-family:var(--mono);font-size:.78rem;line-height:1.55;overflow-wrap:anywhere}
-.bpick .msg:empty{display:none}
+.bulk:not(:has(#batches>*)){margin-top:0}.bulk:not(:has(#batches>*)) .eyebrow{display:none}
+.many{margin-top:auto;border-top:1px solid var(--rule);padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.manybtn{background:none;color:var(--accent);border:1px solid var(--rule);border-radius:8px;padding:7px 12px;font-family:var(--mono);font-size:.74rem;white-space:nowrap;cursor:pointer;transition:border-color .2s,background .2s}
+.manybtn:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+.manybtn:disabled{opacity:.5;cursor:default}
+.many .hint{flex:1 1 220px;min-width:0;font-size:.78rem;line-height:1.45;color:var(--faint)}
+.many .msg{flex-basis:100%;font-family:var(--mono);font-size:.78rem;line-height:1.55;overflow-wrap:anywhere}
+.many .msg:empty{display:none}
 .bwrap{margin-top:16px}
 .bbody{padding:16px}
 .bstate{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-bottom:12px}
@@ -381,7 +380,7 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 @media (prefers-reduced-motion:no-preference){.bwrap.running .bstate b::before{animation:pulse 1.2s ease-in-out infinite}.bwrap.fin:not(.hasfail):not(.lost) .bstate b::before{animation:pulse 1.6s ease-in-out infinite}}
 @media (prefers-reduced-motion:reduce){.pbar i{transition:none}}
 @media (max-width:820px){
-.bpick{grid-template-columns:1fr}.bpick>div+div{border-left:0;border-top:1px solid var(--rule)}
+
 .btable th,.btable td{padding-inline:10px}.btable th:first-child,.btable td:first-child{padding-left:16px}.btable th:last-child,.btable td:last-child{padding-right:16px}
 }
 
@@ -430,6 +429,12 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
     </div>
     <div class="in" id="rtext"><span class="p" aria-hidden="true">$</span>
       <textarea id="resume" maxlength="30000" spellcheck="false" aria-label="Resume text" placeholder="Paste the resume here, or drop a file on this box: PDF, Word, a screenshot or photo, or text."></textarea></div>
+    <div class="many">
+      <button class="manybtn" id="bmgo" type="button">Match many resumes</button>
+      <span class="hint" title='Pick PDF, Word or text files, one resume in each. Or pick one .json file that holds a list like [{"name": "…", "resume": "…"}].'>Pick up to 500 files, or one .json list. Each resume is matched against the saved jobs.</span>
+      <input id="bmpick" type="file" multiple accept=".pdf,.txt,.md,.text,.docx,.json,application/pdf,text/plain,application/json" aria-label="Resume files to match" hidden>
+      <span class="msg" id="bmerr" role="alert"></span>
+    </div>
   </div>
 
   <div class="term" id="jpanel">
@@ -451,12 +456,17 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
     </div>
     </div>
     <ul class="joblist" id="joblist"><li class="empty">No jobs saved yet.</li></ul>
+    <div class="many">
+      <button class="manybtn" id="bjgo" type="button">Add many job posts</button>
+      <span class="hint" title='Pick one .json file that holds a list like [{"title": "…", "company": "…", "url": "…", "text": "…"}]. Or pick files with one job post in each: the file name becomes the title.'>Pick up to 500 files, or one .json list. The file name becomes the title.</span>
+      <input id="bjpick" type="file" multiple accept=".txt,.md,.text,.pdf,.docx,.json,text/plain,application/pdf,application/json" aria-label="Job post files to add" hidden>
+      <span class="msg" id="bjerr" role="alert"></span>
+    </div>
   </div>
 </div>
 
 <div class="term matchbar" id="mpanel">
   <details class="readas" id="readas" hidden><summary id="readsum"></summary><dl id="readlist"></dl></details>
-  <div class="knob1"><label for="thr">Counts as a match at <output id="thrv"></output></label><input id="thr" type="range" min="0.2" max="1" step="0.01" value="0.5"></div>
   <div class="live" id="live" hidden>
     <div class="livehead"><span class="dot" aria-hidden="true"></span><b id="livecount"></b><span id="liveupd"></span>
       <span class="credit">Powered by <a href="https://github.com/SimplifyJobs/Summer2027-Internships" target="_blank" rel="noopener noreferrer">SimplifyJobs</a> and <a href="https://github.com/vanshb03/Summer2027-Internships" target="_blank" rel="noopener noreferrer">vanshb03</a></span></div>
@@ -479,26 +489,7 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 </div>
 
 <div class="bulk" id="bulk">
-  <div class="eyebrow">Bulk upload</div>
-  <div class="term" id="bpanel">
-    <div class="bar"><i></i><i></i><i></i>bulk upload<span class="right">up to 500 in one go</span></div>
-    <div class="bpick">
-      <div>
-        <h2>Many resumes</h2>
-        <p>Pick PDF or text files, one resume in each. Or pick one .json file that holds a list like <code>[{"name": "…", "resume": "…"}]</code>. Every resume is matched against the saved jobs.</p>
-        <button class="btn" id="bmgo" type="button">Match many resumes</button>
-        <input id="bmpick" type="file" multiple accept=".pdf,.txt,.md,.text,.docx,.json,application/pdf,text/plain,application/json" aria-label="Resume files to match" hidden>
-        <span class="msg" id="bmerr" role="alert"></span>
-      </div>
-      <div>
-        <h2>Many job posts</h2>
-        <p>Pick one .json file that holds a list like <code>[{"title": "…", "company": "…", "url": "…", "text": "…"}]</code>. Or pick text files, one job post in each. The file name becomes the title.</p>
-        <button class="btn" id="bjgo" type="button">Add many job posts</button>
-        <input id="bjpick" type="file" multiple accept=".txt,.md,.text,.pdf,.docx,.json,text/plain,application/pdf,application/json" aria-label="Job post files to add" hidden>
-        <span class="msg" id="bjerr" role="alert"></span>
-      </div>
-    </div>
-  </div>
+  <div class="eyebrow" id="beyebrow">Batches</div>
   <div id="batches"></div>
 </div>
 
@@ -575,7 +566,6 @@ const $ = id => document.getElementById(id);
 
 // sliders
 for (const [id, out, fmt] of [["max", "maxv", v => v], ["temp", "tempv", v => (+v).toFixed(2)], ["topk", "topkv", v => v],
-                              ["thr", "thrv", v => Math.round(v * 100) + "%"],
                               ["fmin", "fminv", v => +v ? Math.round(v * 100) + "%" : "off"]]) {
   const el = $(id);
   const show = () => {
@@ -1266,12 +1256,12 @@ function pdfPageImage(pdf, n) {               // each page is drawn once and reu
 const PDF_VIEW_PAGES = 6;
 const plural = (k, one, many) => k + " " + (k === 1 ? one : many);
 
-// A word for the score, so nobody has to judge a bare number. The words follow the slider
-// ("counts as a match at"): at or over it is strong, up to 15 points under it is partial,
-// further under is weak. Moving the slider relabels what is on the page at once.
-const NEAR = 0.15;
+// A word for the score, so nobody has to judge a bare number. A requirement counts as met, and a
+// job as a strong match, at MATCH_AT (the bar the scorer was trained around). Up to 15 points
+// under it is partial, further under is weak. The one slider on the page is "minimum match".
+const MATCH_AT = 0.5, NEAR = 0.15;
 function verdictOf(fit) {
-  const bar = +$("thr").value, f = Math.round(fit * 100) / 100;          // compare what is shown: 70% at a 70% bar is a match
+  const bar = MATCH_AT, f = Math.round(fit * 100) / 100;          // compare what is shown: 50% at a 50% bar is a match
   return f >= bar ? ["strong", "Strong match"] : f >= bar - NEAR ? ["part", "Partial match"] : ["weak", "Weak match"];
 }
 function verdict(fit) {
@@ -1279,13 +1269,6 @@ function verdict(fit) {
   e.dataset.fit = fit;
   return e;
 }
-$("thr").addEventListener("input", () => {
-  for (const e of document.querySelectorAll(".verdict[data-fit]")) {
-    const v = verdictOf(+e.dataset.fit);
-    e.className = "verdict " + v[0];
-    e.textContent = v[1];
-  }
-});
 
 // resume line index -> the matched requirements that landed on it, best first
 function marksOf(job) {
@@ -1674,7 +1657,7 @@ async function match() {
   $("mbench").classList.add("running");
   try {
     const filters = liveFilters();
-    const r = await api("/v1/match", "POST", Object.assign({ resume, threshold: +$("thr").value, top_k: $("live").hidden ? 25 : 50 }, filters));
+    const r = await api("/v1/match", "POST", Object.assign({ resume, threshold: MATCH_AT, top_k: $("live").hidden ? 25 : 50 }, filters));
     const cards = $("cards");
     cards.textContent = "";
     $("results").hidden = false;
@@ -1798,7 +1781,7 @@ function bulkPicker(kind, button, picker, errId) {
       if (!r.items.length) throw new Error(r.skipped.length ? notes[0] : "that file has no " + what[1] + " in it");
       if (r.items.length > BULK_MAX_ITEMS)
         throw new Error("that is " + r.items.length + " " + what[1] + ", the limit is " + BULK_MAX_ITEMS + " in one go. Split them up and send them in parts.");
-      const body = JSON.stringify(kind === "jobs" ? { jobs: r.items } : { resumes: r.items, top_k: 5, threshold: +$("thr").value });
+      const body = JSON.stringify(kind === "jobs" ? { jobs: r.items } : { resumes: r.items, top_k: 5, threshold: MATCH_AT });
       if (new Blob([body]).size > BULK_MAX_BYTES) throw new Error("that is more than 8 MB of text, the limit for one go. Split them up and send them in parts.");
       b.textContent = "sending";
       const made = await bulkApi("/v1/bulk/" + (kind === "jobs" ? "jobs" : "match"), "POST", body);
