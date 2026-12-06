@@ -1064,7 +1064,17 @@ std::string stats_json(Server &sv) {
         for (const std::shared_ptr<const Job> &j : sv.matcher->jobs()) {
             if (j->meta.source.empty()) continue;
             listed++;
-            per_source[j->meta.source]++;
+            // A role that is on two lists carries both names ("SimplifyJobs, vanshb03"): it counts for each.
+            const std::string &src = j->meta.source;
+            for (size_t a = 0; a <= src.size();) {
+                size_t b = src.find(',', a);
+                if (b == std::string::npos) b = src.size();
+                size_t x = a, y = b;
+                while (x < y && src[x] == ' ') x++;
+                while (y > x && src[y - 1] == ' ') y--;
+                if (y > x) per_source[src.substr(x, y - x)]++;
+                a = b + 1;
+            }
             updated = std::max(updated, j->meta.fetched);
             newest = std::max(newest, j->meta.posted);
         }

@@ -138,7 +138,8 @@ try:
 
     with urllib.request.urlopen(BASE + "/stats", timeout=30) as resp:
         s = json.loads(resp.read().decode())["job_list"]
-    check("/stats: counts the listed jobs and the time of this run", s["jobs"] == len(jobs) and s["updated"] == NOW and sum(s["sources"].values()) == len(jobs), s)
+    check("/stats: counts the listed jobs and the time of this run", s["jobs"] == len(jobs) and s["updated"] == NOW and
+          s["sources"] == {name: sum(1 for j in jobs if name in j["source"]) for name in ("SimplifyJobs", "vanshb03")}, s)
 
     # the same run again: nothing doubles
     r = fj.push(BASE, jobs, NOW, log=quiet)

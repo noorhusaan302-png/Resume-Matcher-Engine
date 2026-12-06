@@ -571,6 +571,12 @@ def title_only_text(rec):
     return "%s\n\nRequirements\n- %s\n- %s internship" % (rec["title"], rec["title"], kind)
 
 
+def _credit(sources):
+    """The lists a job came from, always in the same order, as the engine's one 'source' string."""
+    order = list(SOURCES)
+    return ", ".join(sorted(set(sources), key=lambda s: (order.index(s) if s in order else len(order), s)))[:100]
+
+
 def read_source(name, http, files=None, season="Summer 2027", log=print, now=None):
     """One list -> (records, how it was read). `files` maps a source name to a local file to read instead."""
     files = files or {}
@@ -636,14 +642,14 @@ def build(records, http, cache, now, days=30, categories=None, limit=0, descript
             first["location"] = "; ".join(first["_locs"])[:300]
             for src in r["sources"]:
                 if src not in first["_srcs"]: first["_srcs"].append(src)
-            first["source"] = ", ".join(first["_srcs"])[:100]
+            first["source"] = _credit(first["_srcs"])
             first["no_sponsorship"] = first["no_sponsorship"] or r["no_sponsorship"]
             first["citizen_only"] = first["citizen_only"] or r["citizen_only"]
             if r["posted"] and r["posted"] < first.get("posted", r["posted"] + 1): first["posted"] = r["posted"]
             stats["same_post"] += 1
             continue
         job = {"title": r["title"], "company": r["company"], "url": (final or r["url"])[:1000], "text": text,
-               "location": "; ".join(r["locations"])[:300], "source": ", ".join(r["sources"])[:100], "category": r["category"],
+               "location": "; ".join(r["locations"])[:300], "source": _credit(r["sources"]), "category": r["category"],
                "fetched": int(now), "no_sponsorship": r["no_sponsorship"], "citizen_only": r["citizen_only"], "title_only": title_only,
                "_locs": list(r["locations"]), "_srcs": list(r["sources"])}
         if r["posted"]: job["posted"] = r["posted"]

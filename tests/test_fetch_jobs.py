@@ -408,6 +408,10 @@ try:
           jd[0]["source"] == "SimplifyJobs, vanshb03" and jd[0]["location"] == "NYC; Boston, MA" and jd[0]["posted"] == NOW - 9 * H and
           jd[0]["citizen_only"] is True and jd[0]["title"] == "ML Engineer Intern" and sd["same_post"] == 1, jd)
 
+    jr, _ = fj.build(list(reversed(two)), FakeHttp(hd.table), fj.Cache(""), NOW, log=log.append)
+    check("build: the lists are always credited in the same order, whichever record came first", jr[0]["source"] == "SimplifyJobs, vanshb03", jr[0]["source"])
+    check("credit: order and repeats", fj._credit(["vanshb03", "SimplifyJobs", "vanshb03"]) == "SimplifyJobs, vanshb03" and fj._credit(["Other", "vanshb03"]) == "vanshb03, Other")
+
     asked_first = len(http.asked)
     http.asked.clear()
     jobs2, st2 = fj.build(merged, http, cache, NOW + H, days=30, log=log.append)

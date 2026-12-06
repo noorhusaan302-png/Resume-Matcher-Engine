@@ -244,6 +244,11 @@ try:
     code, s = call("/stats")
     jl = s.get("job_list", {})
     check("/stats counts the listed jobs by source", jl.get("jobs") == 7 and jl.get("sources") == {"SimplifyJobs": 4, "vanshb03": 3}, jl)
+    code, both = call("/v1/jobs", job("Both Intern", "Both Lists Co", "Interest in queues", posted=NOW - HOUR, fetched=NOW - 60, source="SimplifyJobs, vanshb03"))
+    code, s2 = call("/stats")
+    check("/stats: a job on both lists counts once in the total and once for each list", s2["job_list"]["jobs"] == 8 and
+          s2["job_list"]["sources"] == {"SimplifyJobs": 5, "vanshb03": 4}, s2["job_list"])
+    call("/v1/jobs/" + both["id"], method="DELETE")
     check("/stats says when the list was last read and the newest post", jl.get("updated") == NOW - 60 and jl.get("newest_posted") == NOW - 2 * HOUR, jl)
 
     # ------------------------------------------------------------ bulk upload takes the same fields
