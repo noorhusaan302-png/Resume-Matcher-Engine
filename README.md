@@ -456,6 +456,10 @@ On the real list of 6 December 2026 (1,401 roles): 1,256 had a place in the Unit
 
 The answer says how many jobs the filters hid (`jobs_hidden`) and how many were under the minimum (`below_min_fit`).
 
+**Your own jobs come first.** A job you add yourself (pasted or uploaded) is matched apart from the listed ones and shown above them in its own group, and the list filters do not apply to it. Otherwise it would sink among a thousand listed roles. The page does this with two requests: `"jobs_from": "own"` and `"jobs_from": "lists"`.
+
+**What was not met.** Each card lists the requirements the resume did not answer ("not met"), the first four in full, so "3 of 8 requirements met" says which five were not without opening "line by line".
+
 **Mark applied.** Every listed job has an Apply button and a "Mark applied" button. The marks are kept in the visitor's own browser (`localStorage`), so there is no account and nothing about them is stored on the server. That also means they do not follow you to another browser or device.
 
 **The published list.** The workflow puts `data/live_jobs.json` on the `live-jobs` branch as one commit, replaced each run, so the repository does not grow. Its first run on GitHub took 60 minutes and published 1,409 jobs, 965 of them with a description. `--live` and `--ready` read that file; `--ready-url` points them at another copy.

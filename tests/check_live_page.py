@@ -60,7 +60,11 @@ RESUME = ("Sam Rivera\nsam@example.com\n\nSkills\nC++, Python, CUDA, Linux, SQL\
 
 
 def titles(page):
-    return page.eval_on_selector_all("#cards .card h2", "els => els.map(e => e.textContent)")
+    return page.eval_on_selector_all("#cards .card:not(.own) h2", "els => els.map(e => e.textContent)")     # the listed jobs; a person's own are apart
+
+
+def own_titles(page):
+    return page.eval_on_selector_all("#cards .card.own h2", "els => els.map(e => e.textContent)")
 
 
 def run_match(page):
@@ -112,7 +116,16 @@ def main():
         # ---------------------------------------------------------------- matching, and what a card shows
         page.fill("#resume", RESUME)
         got = run_match(page)
-        check("no filter: every job is ranked", len(got) == 7, got)
+        check("no filter: every listed job is ranked", len(got) == 6, got)
+        heads = page.locator("#cards .grouphead").all_inner_texts()
+        check("the job added by hand comes first, in a group of its own, above the listed ones",
+              own_titles(page) == ["Cache Intern"] and [h.lower() for h in heads] == ["your job", "from the internship lists"] and
+              page.evaluate("document.querySelector('#cards .card').classList.contains('own')"), (own_titles(page), heads))
+        nm = page.locator("#cards .card", has_text="Hand Added").locator(".notmet")
+        unmet_n = page.locator("#cards .card", has_text="Hand Added").locator(".fit span").first.inner_text()
+        check("a card names the requirements that were not met, without a click (or has no such list when all were met)",
+              (nm.count() == 1 and nm.locator("li").count() >= 1 and "not met (" in nm.locator(".lab").inner_text().lower()) or
+              (nm.count() == 0 and unmet_n.split(" of ")[0] == unmet_n.split(" of ")[1].split(" ")[0]), unmet_n)
         card = page.locator("#cards .card", has_text="Fresh Labs")
         check("a listed job shows where it is and how old the post is", card.locator(".where").inner_text() == "San Francisco, CA · posted 5 h ago", card.locator(".where").inner_text())
         tags = card.locator(".tags").first.locator(".tag").all_inner_texts()
@@ -143,7 +156,7 @@ def main():
         tcard.screenshot(path=os.path.join(shots, "title_only_card.png"))
         page.check("#fdesc")
         g2 = run_match(page)
-        check("'Hide roles with no description' takes it out", len(g2) == 6 and page.locator("#cards .card", has_text="Title Only Co").count() == 0, g2)
+        check("'Hide roles with no description' takes it out", len(g2) == 5 and page.locator("#cards .card", has_text="Title Only Co").count() == 0, g2)
         page.uncheck("#fdesc")
         run_match(page)
         t = page.locator("#cards .card", has_text="Old Networks")
@@ -160,7 +173,7 @@ def main():
         got = run_match(page)
         note = page.inner_text("#narrowtext")
         check("a filter that hides jobs says so in plain sight: how many are shown, of how many, and why",
-              page.is_visible("#narrow") and note.startswith("Showing %d of 7 jobs: " % len(got)) and "hidden by your filters" in note, note)
+              page.is_visible("#narrow") and note.startswith("Showing %d of 6 listed jobs: " % len(got)) and "hidden by your filters" in note, note)
         page.click("#narrowclear")
         page.wait_for_function("document.getElementById('narrow').hidden && document.querySelectorAll('#cards .card').length === 7", timeout=60000)
         check("'Show everything' clears the filters, matches again and forgets them",
@@ -170,7 +183,7 @@ def main():
             for other in ("#floc", "#fsize", "#flevel", "#fgrad"):
                 page.select_option(other, value if other == sel else "")
             return set(run_match(page))
-        everyone = {"Inference Intern", "ML Intern", "Backend Intern", "GPU Intern", "Kernel Intern", "Software Engineer Intern", "Cache Intern"}
+        everyone = {"Inference Intern", "ML Intern", "Backend Intern", "GPU Intern", "Kernel Intern", "Software Engineer Intern"}
         check("location: United States", only("#floc", "us") == {"Inference Intern", "ML Intern", "Backend Intern"})
         check("location: Canada", only("#floc", "canada") == {"GPU Intern"})
         check("location: remote", only("#floc", "remote") == {"Backend Intern", "Software Engineer Intern"})
@@ -196,7 +209,7 @@ def main():
         page.select_option("#fwithin", "48")
         got = run_match(page)
         check("posted within 48 hours", set(got) == {"Inference Intern", "GPU Intern", "Kernel Intern", "Software Engineer Intern"}, got)
-        check("...and the summary says how many the filters hid", "3 hidden by your filters" in page.inner_text("#meta"), page.inner_text("#meta"))
+        check("...the summary says how many listed jobs the filters hid, and the job added by hand is still shown", "2 hidden by your filters" in page.inner_text("#meta") and own_titles(page) == ["Cache Intern"], page.inner_text("#meta"))
         page.check("#fspons")
         got = run_match(page)
         check("hide no-sponsorship (which covers citizen-only roles too)", set(got) == {"Inference Intern", "Software Engineer Intern"}, got)
@@ -208,7 +221,8 @@ def main():
         check("kind of role, with posted within 7 days", got == ["ML Intern"], got)
         page.select_option("#fcat", "quant")
         got = run_match(page)
-        check("filters that leave nothing say so plainly", got == [] and "Nothing passes your filters" in page.inner_text("#meta"), page.inner_text("#meta"))
+        check("filters that leave nothing say so plainly", got == [] and page.inner_text("#narrowtext").startswith("Showing 0 of 6 listed jobs: 6 hidden by your filters") and
+              own_titles(page) == ["Cache Intern"], page.inner_text("#narrowtext"))
         page.select_option("#fcat", ""); page.select_option("#fwithin", "")
         page.eval_on_selector("#fmin", "e => { e.value = 0.95; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); }")
         check("the minimum-match slider shows its value", page.inner_text("#fminv") == "95%", page.inner_text("#fminv"))
@@ -229,7 +243,7 @@ def main():
               list(stored.values())[0]["company"] == "Fresh Labs", stored)
         page.check("#fapplied")
         got = run_match(page)
-        check("hide roles I marked applied", "Inference Intern" not in got and len(got) == 6, got)
+        check("hide roles I marked applied", "Inference Intern" not in got and len(got) == 5, got)
         page.reload()
         page.wait_for_selector("#live:not([hidden])", timeout=20000)
         check("after a reload the mark and the filter choice are still there", page.inner_text("#appliedn") == "(1)" and page.is_checked("#fapplied"))
@@ -237,7 +251,7 @@ def main():
         page.fill("#resume", RESUME)
         got = run_match(page)
         btn = page.locator("#cards .card", has_text="Fresh Labs").locator(".markbtn")
-        check("the card comes back marked", len(got) == 7 and btn.get_attribute("aria-pressed") == "true")
+        check("the card comes back marked", len(got) == 6 and btn.get_attribute("aria-pressed") == "true")
         btn.click()
         check("pressing again takes the mark off", btn.get_attribute("aria-pressed") == "false" and page.inner_text("#appliedn") == "" and
               page.evaluate("localStorage.getItem('applied-jobs')") == "{}")
@@ -257,7 +271,7 @@ def main():
         page.wait_for_selector("#live:not([hidden])", timeout=20000)
         page.fill("#resume", RESUME)
         got = run_match(page)
-        check("rubbish in the browser's storage is ignored", len(got) == 7 and page.inner_text("#appliedn") == "")
+        check("rubbish in the browser's storage is ignored", len(got) == 6 and page.inner_text("#appliedn") == "")
 
         # ---------------------------------------------------------------- phone width
         phone = browser.new_context(viewport=PHONE)
@@ -281,6 +295,28 @@ def main():
         check("...and the 'Batches' heading stays away", page.is_hidden("#beyebrow"))
         page.wait_for_function("document.getElementById('livecount').textContent === '46 open internships' && document.getElementById('liveupd').textContent.startsWith('updated')", timeout=120000)
         check("the one line counts the jobs as they arrive and goes back to 'updated' when the load is over", True)
+
+        # ---------------------------------------------------------------- the "not met" list on a card
+        info = page.evaluate("""() => {
+          const req = (text, matched) => ({ text, kind: "required", matched, score: matched ? 0.9 : 0.2, resume_line: matched ? "a line" : "" });
+          const long = "Communicate effectively across multiple stakeholders ".repeat(6).trim();
+          const job = { id: "x", title: "Made Up Intern", company: "Nowhere", url: "", fit: 0.4, matched: 1, total: 7, skills_have: [], skills_missing: [],
+                        requirements: [req("Experience with C++", true), req("Ship code daily", false), req(long, false), req("Third gap", false),
+                                       req("Fourth gap", false), req("Fifth gap", false), req("Sixth gap", false)] };
+          const c = card(job, 0, [], null);
+          document.getElementById("results").hidden = false;
+          document.getElementById("cards").append(c);
+          const all = card(Object.assign({}, job, { requirements: [req("Experience with C++", true)], matched: 1, total: 1 }), 0, [], null);
+          const t = card(Object.assign({}, job, { title_only: true, source: "SimplifyJobs" }), 0, [], null);
+          return { lab: c.querySelector(".notmet .lab").textContent, items: [...c.querySelectorAll(".notmet li")].map(e => e.textContent),
+                   more: c.querySelector(".notmet .more").textContent, none: all.querySelector(".notmet") === null, title: t.querySelector(".notmet") === null };
+        }""")
+        check("not met: the card lists the unmet requirements, the first four in full", info["lab"] == "not met (6)" and len(info["items"]) == 4 and
+              info["items"][0] == "Ship code daily" and info["items"][2] == "Third gap", info)
+        check("...a very long one is cut with an ellipsis, and the rest are counted", info["items"][1].endswith("…") and len(info["items"][1]) <= 170 and
+              info["more"] == 'and 2 more under "line by line"', info)
+        check("...no list when everything was met, and none on a title-only job", info["none"] and info["title"], info)
+        page.locator("#cards .card", has_text="Made Up Intern").screenshot(path=os.path.join(shots, "not_met_card.png"))
 
         check("the page threw no script errors", errors == [], errors[:2])
         browser.close()
