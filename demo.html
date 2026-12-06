@@ -183,6 +183,10 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .readas dd span{color:var(--muted)}
 .results{margin-top:44px}
 .meta{font-family:var(--mono);font-size:.76rem;color:var(--faint);margin:-8px 0 20px}
+.narrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 20px;padding:12px 16px;border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:10px;font-size:.92rem;color:var(--ink)}
+.narrow[hidden]{display:none}
+.narrow button{margin-left:auto;font:inherit;font-family:var(--mono);font-size:.76rem;padding:6px 12px;border-radius:8px;border:1px solid var(--rule);background:none;color:var(--accent);cursor:pointer}
+.narrow button:hover{border-color:var(--accent)}
 .card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;margin-bottom:16px;overflow:hidden;animation:rise .45s ease-out both}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .card .top{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:18px 20px}
@@ -496,6 +500,7 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 <div class="results" id="results" hidden>
   <div class="eyebrow">Ranked</div>
   <p class="meta" id="meta"></p>
+  <p class="narrow" id="narrow" hidden><span id="narrowtext"></span> <button type="button" id="narrowclear">Show everything</button></p>
   <div id="cards" aria-live="polite"></div>
 </div>
 </section>
@@ -1466,7 +1471,7 @@ function drawLive(list) {
   $("live").hidden = !on;
   if (!on) return;
   $("livecount").textContent = list.jobs.toLocaleString() + " open internships";
-  $("liveupd").textContent = list.updated ? "updated " + ago(list.updated) : "";
+  $("liveupd").textContent = J.loading ? "still loading the list…" : list.updated ? "updated " + ago(list.updated) : "";
   $("liveupd").title = list.updated ? new Date(list.updated * 1000).toLocaleString() : "";
   drawAppliedCount();
 }
@@ -1492,10 +1497,25 @@ function setApplied(job, on) {
 }
 // The list fills and refreshes by itself on the server (--live), so the line is brought up to date now and then
 // without a reload. Only the count and the time: the page's own boxes are left alone.
-setInterval(() => {
+function liveTick() {
   if (document.hidden) return;
   fetch("/stats").then(r => r.json()).then(s => { if (s && s.matcher) { drawLive(s.job_list); J.listed = s.job_list ? s.job_list.jobs : 0; liveNote(); } }).catch(() => {});
-}, 30000);
+}
+setInterval(liveTick, 30000);
+// While the list is still being loaded the count is brought up to date every few seconds, and the
+// line says so. One note for the whole load, however many batches it takes.
+let liveFast = 0;
+function liveLoading(on) {
+  J.loading = on;
+  if (on && !liveFast) liveFast = setInterval(async () => {
+    liveTick();
+    try {
+      const kept = bulkKept(), list = (await bulkApi("/v1/bulk", "GET")).data;
+      liveLoading(list.some(b => b.state === "running" && b.kind === "jobs" && !kept.includes(b.id)));
+    } catch (e) {}
+  }, 4000);
+  if (!on && liveFast) { clearInterval(liveFast); liveFast = 0; liveTick(); }
+}
 function liveNote() {
   const all = (J.jobs ? J.jobs.length : 0) + (J.listed || 0);
   $("mnote").textContent = all ? "against " + all.toLocaleString() + (all === 1 ? " saved job" : " saved jobs") : "";
@@ -1671,6 +1691,11 @@ async function match() {
     const cards = $("cards");
     cards.textContent = "";
     $("results").hidden = false;
+    // Filters can leave a handful out of a thousand: say so in plain sight, with one click to undo it.
+    const cutBy = [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by your filters" : "",
+      r.below_min_fit ? r.below_min_fit.toLocaleString() + " under your " + Math.round(+$("fmin").value * 100) + "% minimum match" : ""].filter(Boolean);
+    $("narrow").hidden = !cutBy.length;
+    $("narrowtext").textContent = cutBy.length ? "Showing " + r.jobs.length + " of " + (r.jobs_total || 0).toLocaleString() + " jobs: " + cutBy.join(", ") + "." : "";
     if (!r.jobs_total) $("meta").textContent = "Add a job post on the right first.";
     else if (!r.jobs.length && (r.jobs_hidden || r.below_min_fit)) {
       $("meta").textContent = "Nothing passes your filters: " + [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by them" : "",
@@ -1695,6 +1720,12 @@ async function match() {
   $("mbench").classList.remove("running");
 }
 $("mgo").addEventListener("click", match);
+$("narrowclear").addEventListener("click", () => {
+  $("fwithin").value = ""; $("fcat").value = ""; $("fmin").value = 0; $("fmin").dispatchEvent(new Event("input"));
+  $("fspons").checked = $("fcit").checked = $("fapplied").checked = false;
+  saveFilters();
+  match();
+});
 $("resume").addEventListener("keydown", e => {
   if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !$("mgo").disabled) match();
 });
@@ -2007,8 +2038,11 @@ async function loadBulk() {
   try { list = (await bulkApi("/v1/bulk", "GET")).data; }
   catch (e) { $("bmerr").textContent = "could not check for running batches: " + e.message; return; }
   const kept = bulkKept();
+  // Only batches started from this browser get a card. The live list (--live) loads through the same
+  // door in batches of 100: those are not this visitor's, and show as one "loading" note on the list line.
   for (const b of list.slice().reverse())                 // oldest first, so the newest ends up on top
-    if (b.state === "running" || kept.includes(b.id)) bulkShow(b.id, b.kind, b.total);
+    if (kept.includes(b.id)) bulkShow(b.id, b.kind, b.total);
+  liveLoading(list.some(b => b.state === "running" && b.kind === "jobs" && !kept.includes(b.id)));
   for (const id of kept) if (!list.some(b => b.id === id)) bulkKeep(id, false);
 }
 
