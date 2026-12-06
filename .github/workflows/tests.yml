@@ -23,6 +23,8 @@ jobs:
         run: make test_retrieval
       - name: Bulk tests (queue, retries, failed list, restart)
         run: make test_bulk
+      - name: The job fetcher (lists, feeds, cache, failures; no network)
+        run: python3 tests/test_fetch_jobs.py
 
   model:
     name: Tests with the real MiniLM weights
@@ -58,5 +60,9 @@ jobs:
         run: python tests/test_bulk_server.py
       - name: The language-model step with a stand-in model
         run: python tests/test_llm_server.py
+      - name: Job-list fields and filters on a real server
+        run: python tests/test_live_server.py
+      - name: The job fetcher loading a real server
+        run: python tests/test_fetch_push.py
       - name: Recall bench (prints the table)
         run: python tools/bench_recall.py

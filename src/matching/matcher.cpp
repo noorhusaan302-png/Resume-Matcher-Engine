@@ -825,11 +825,11 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
 
     std::vector<std::shared_ptr<const Job>> all = jobs();
     res.jobs_total = (int)all.size();
-    // The request's filter (posted within, sponsorship, citizenship) comes first: a hidden job is not a
+    // The request's filter (posted within, sponsorship, citizenship, kind of role, ids to leave out) comes first: a hidden job is not a
     // candidate, so it can never take a place in the top `cap` from a job the person may apply to.
     std::unordered_set<std::string> shown;
     if (opt.filter.any()) {
-        all.erase(std::remove_if(all.begin(), all.end(), [&](const std::shared_ptr<const Job> &j) { return !opt.filter.allows(j->meta); }),
+        all.erase(std::remove_if(all.begin(), all.end(), [&](const std::shared_ptr<const Job> &j) { return !opt.filter.allows(j->id, j->meta); }),
                   all.end());
         res.jobs_hidden = res.jobs_total - (int)all.size();
         for (const auto &j : all) shown.insert(j->id);

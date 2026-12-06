@@ -183,6 +183,16 @@ try:
     m, names = match(category="marketing")
     check("a category no job has gives an empty list", names == [] and m["jobs_hidden"] == len(JOBS), names)
 
+    # ------------------------------------------------------------ exclude (the page's "hide roles I applied to")
+    m, names = match(exclude=[ids["fresh"], ids["hand"]])
+    check("exclude leaves out exactly those jobs", set(names) == set(JOBS) - {"fresh", "hand"} and m["jobs_hidden"] == 2, names)
+    m, names = match(exclude=[ids["fresh"], "000000000000", ids["fresh"]])
+    check("exclude: an id nobody has, and the same id twice, do no harm", set(names) == set(JOBS) - {"fresh"} and m["jobs_hidden"] == 1, names)
+    m, names = match(exclude=[])
+    check("an empty exclude list changes nothing", set(names) == set(JOBS))
+    m, names = match(top_k=1, candidates=1, exclude=[i for k, i in ids.items() if k != "week"], debug=True)
+    check("exclude is applied before the candidate cut", names == ["week"] and m["candidate_ids"] == [ids["week"]], (names, m.get("candidate_ids")))
+
     # ------------------------------------------------------------ filters do not change a score
     m, names = match(hide_no_sponsorship=True, posted_within_hours=24 * 30)
     same = all(abs(j["fit"] - fit[name_of[j["id"]]]) < 1e-6 for j in m["jobs"])
@@ -221,6 +231,8 @@ try:
                         ("a negative window", {"posted_within_hours": -3}), ("a window over a year", {"posted_within_hours": 99999}),
                         ("hide_no_sponsorship as text", {"hide_no_sponsorship": "true"}), ("hide_citizen_only as a number", {"hide_citizen_only": 1}),
                         ("min_fit over 1", {"min_fit": 70}), ("min_fit as text", {"min_fit": "0.7"}),
+                        ("exclude as text", {"exclude": "abc"}), ("exclude with a number in it", {"exclude": ["abc", 5]}),
+                        ("exclude with an id that is too long", {"exclude": ["x" * 40]}),
                         ("category as a number", {"category": 3}), ("an empty category list", {"category": []}),
                         ("a category list with a number in it", {"category": ["software", 4]})]:
         body = {"resume": RESUME}

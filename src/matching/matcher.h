@@ -19,6 +19,7 @@
 #include "encoder.h"
 #include "scorer.h"
 #include "vector_store.h"
+#include <unordered_set>
 #include <algorithm>
 #include <memory>
 #include <mutex>
@@ -62,7 +63,9 @@ struct JobFilter {
     long long posted_after = 0;            // unix seconds; 0 = no limit. A job with no known date is hidden when this is set.
     bool hide_no_sponsorship = false, hide_citizen_only = false;
     std::vector<std::string> categories;   // empty = every kind. Otherwise only jobs whose category is in the list.
-    bool any() const { return posted_after > 0 || hide_no_sponsorship || hide_citizen_only || !categories.empty(); }
+    std::unordered_set<std::string> exclude;   // job ids to leave out (the page sends the ones a person marked "applied")
+    bool any() const { return posted_after > 0 || hide_no_sponsorship || hide_citizen_only || !categories.empty() || !exclude.empty(); }
+    bool allows(const std::string &id, const JobMeta &m) const { return !exclude.count(id) && allows(m); }
     bool allows(const JobMeta &m) const {
         if (!categories.empty() && std::find(categories.begin(), categories.end(), m.category) == categories.end()) return false;
         if (posted_after > 0 && m.posted < posted_after) return false;

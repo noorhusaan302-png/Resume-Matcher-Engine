@@ -1,0 +1,59 @@
+# Keeps the live job list fresh without anybody running anything.
+#
+# Every 6 hours: read the two internship lists, fetch the descriptions that are new, and put the
+# result (data/live_jobs.json) on the branch "live-jobs". That branch holds one commit, replaced on
+# every run, so the repository does not grow. A server loads the file with:
+#
+#   git fetch origin live-jobs && git show origin/live-jobs:data/live_jobs.json > data/live_jobs.json
+#   python tools/fetch_jobs.py --load data/live_jobs.json --push http://127.0.0.1:8080
+#
+# Powered by github.com/SimplifyJobs/Summer2027-Internships and github.com/vanshb03/Summer2027-Internships.
+name: fetch jobs
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"      # 00:17, 06:17, 12:17, 18:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-jobs
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Descriptions fetched by earlier runs, so each run only asks for the new roles.
+      - name: Bring back the descriptions from earlier runs
+        uses: actions/cache@v4
+        with:
+          path: data/live_cache
+          key: live-cache-${{ github.run_id }}
+          restore-keys: live-cache-
+      - name: Check the fetcher (no network needed)
+        run: python tests/test_fetch_jobs.py
+      - name: Read the lists and fetch the descriptions
+        run: python tools/fetch_jobs.py --days 30 --delay 1
+      - name: Put data/live_jobs.json on the live-jobs branch
+        run: |
+          set -e
+          test -s data/live_jobs.json
+          python -c "import json; d = json.load(open('data/live_jobs.json')); assert len(d['jobs']) > 0, 'no jobs'; print(len(d['jobs']), 'jobs')"
+          work=$(mktemp -d)
+          mkdir -p "$work/data"
+          cp data/live_jobs.json "$work/data/live_jobs.json"
+          cd "$work"
+          git init -q -b live-jobs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/live_jobs.json
+          git commit -q -m "Live job list, $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live-jobs

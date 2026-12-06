@@ -14,7 +14,7 @@
 //                             with debug, "dense_weight" and "keyword_weight" set the fusion weights)
 //                             Filters: "posted_within_hours": N, "hide_no_sponsorship": true,
 //                             "hide_citizen_only": true, "category": "software" or a list
-//                             (hidden jobs are never candidates), "min_fit": 0..1
+//                             "exclude": [job ids] (hidden jobs are never candidates), "min_fit": 0..1
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
 //   POST   /v1/bulk/match     {resumes:[{name, resume}, ...], top_k, threshold} -> match many resumes in the background
@@ -721,6 +721,17 @@ void handle_match(Server &sv, int fd, const std::string &body) {
             mo.filter.categories.push_back(name);
         }
         if (!ok) { send_error(fd, 400, "category must be a name like \"software\", or a list of up to 16 names"); return; }
+    }
+    // "exclude": job ids to leave out. The page sends the jobs a person has marked as applied.
+    if (!j["exclude"].is_null()) {
+        const Json &x = j["exclude"];
+        bool ok = x.is_array() && x.a.size() <= (size_t)Matcher::MAX_JOBS;
+        for (size_t i = 0; ok && i < x.a.size(); i++) {
+            const Json &e = x.a[i];
+            if (!e.is_string() || e.s.empty() || e.s.size() > 32) ok = false;
+            else mo.filter.exclude.insert(e.s);
+        }
+        if (!ok) { send_error(fd, 400, "exclude must be a list of job ids (at most " + std::to_string(Matcher::MAX_JOBS) + ")"); return; }
     }
     double min_fit = 0;
     if (!j["min_fit"].is_null()) {
