@@ -426,6 +426,11 @@ try:
     check("build: a fetch that raises something unexpected costs that role its description, not the run", len(je) == 2 and all(j["title_only"] for j in je) and
           se["errors"] == 2, se)
 
+    big = FakeHttp({GH_FEED: (200, json.dumps({"content": "<p>" + "caf\u00e9 \u2022 r\u00e9sum\u00e9 " * 6000 + "</p>"}))})
+    jb, _ = fj.build([two[0]], big, fj.Cache(""), NOW, log=log.append)
+    check("build: a long text with accents is cut by bytes, the way the engine counts", len(jb[0]["text"].encode("utf-8")) <= fj.MAX_TEXT and
+          len(jb[0]["text"]) > 30000 and jb[0]["title_only"] is False, len(jb[0]["text"].encode("utf-8")))
+
     asked_first = len(http.asked)
     http.asked.clear()
     jobs2, st2 = fj.build(merged, http, cache, NOW + H, days=30, log=log.append)

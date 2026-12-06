@@ -39,7 +39,7 @@ SOURCES = {
 }
 USER_AGENT = "Resume-Matcher-Engine job fetcher (+https://github.com/noorhusaan302-png/Resume-Matcher-Engine)"
 CATEGORIES = ("software", "ai", "quant", "hardware", "product", "other")
-MAX_TEXT = 58000                 # the engine refuses a job text over 60,000 characters
+MAX_TEXT = 58000                 # the engine refuses a job text over 60,000 bytes
 MIN_DESCRIPTION = 200            # shorter than this is a stub or an error page, not a description
 NEGATIVE_TTL = 3 * 86400         # a description that could not be fetched is tried again after this
 
@@ -653,6 +653,8 @@ def build(records, http, cache, now, days=30, categories=None, limit=0, descript
             if r["posted"] and r["posted"] < first.get("posted", r["posted"] + 1): first["posted"] = r["posted"]
             stats["same_post"] += 1
             continue
+        if len(text.encode("utf-8")) > MAX_TEXT:              # the engine counts bytes, and accents and bullets take two or three
+            text = text.encode("utf-8")[:MAX_TEXT].decode("utf-8", "ignore")
         job = {"title": r["title"], "company": r["company"], "url": (final or r["url"])[:1000], "text": text,
                "location": "; ".join(r["locations"])[:300], "source": _credit(r["sources"]), "category": r["category"],
                "fetched": int(now), "no_sponsorship": r["no_sponsorship"], "citizen_only": r["citizen_only"], "title_only": title_only,
@@ -679,10 +681,12 @@ def _call(base, path, body=None, method=None, timeout=120):
         except ValueError: return e.code, {}
 
 
-def push(base, jobs, now, log=print, chunk=100, wait=1800):
+def push(base, jobs, now, log=print, chunk=100, wait=6 * 3600):
     """Uploads the jobs in batches, waits for the engine to finish them, then removes the listed jobs that
     this run did not bring (they left the lists). Jobs added by hand are never touched.
-    -> counts. Raises RuntimeError when the engine cannot be reached."""
+    -> counts. Raises RuntimeError when the engine cannot be reached.
+    The wait is long on purpose: a 2-core CPU embeds under one job a second, so a first load of 1,400 jobs
+    took over half an hour there (2 minutes on a T4). Later loads are quick, the embeddings are cached."""
     try:
         code, before = _call(base, "/v1/jobs")
     except OSError as e:
@@ -696,10 +700,13 @@ def push(base, jobs, now, log=print, chunk=100, wait=1800):
         if code not in (200, 202) or "id" not in r:
             raise RuntimeError("the engine refused a batch: %s %s" % (code, json.dumps(r)[:200]))
         batches.append(r["id"])
-    deadline = time.time() + wait
-    for bid in batches:
+    deadline, told = time.time() + wait, time.time()
+    for n, bid in enumerate(batches):
         while True:
             code, st = _call(base, "/v1/bulk/" + bid)
+            if time.time() - told > 60:                       # a slow first load should not look like a hang
+                told = time.time()
+                log("  engine: about %d of %d jobs loaded so far" % (n * chunk + (st.get("done", 0) + st.get("failed", 0) if code == 200 else 0), len(jobs)))
             if code == 200 and st.get("state") == "finished":
                 result["added"] += st.get("done", 0)
                 result["duplicates"] += st.get("duplicates", 0)      # the same post twice in one batch: it ran once
