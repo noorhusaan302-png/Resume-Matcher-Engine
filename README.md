@@ -378,7 +378,7 @@ Bulk is not faster per item than single requests on the same machine: on a 2-cor
 
 ### Bulk upload on the page
 
-The page has a "Bulk upload" area under the two main panels.
+The two bulk actions sit at the bottom of the boxes they belong to: "Match many resumes" under the resume box, "Add many job posts" under the jobs box.
 
 - **Match many resumes.** Pick many PDF or .txt files at once, or one .json file that is a list of `{name, resume}`.
 - **Add many job posts.** One .json file that is a list of `{title, company, url, text}`, or many .txt files (the file name becomes the title).
@@ -388,7 +388,7 @@ The page has a "Bulk upload" area under the two main panels.
 - **Reload.** A batch that is still running is picked up again after the page is reloaded.
 - **Limits.** The 500-item and 8 MB limits are checked in the page before sending, with a plain message.
 
-Checked by `tests/check_bulk_page.py`, which drives the real page in a browser (Python Playwright) against a real server: 27 checks in the normal run, and 9 in the failures run (`--failures`, with the server started with `--fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000`).
+Checked by `tests/check_bulk_page.py`, which drives the real page in a browser (Python Playwright) against a real server: 28 checks in the normal run, and 9 in the failures run (`--failures`, with the server started with `--fail-store 6 --bulk-tries 2 --bulk-backoff-ms 3000`).
 
 Not verified: PDF files in bulk (only .txt and .json were run), the "server unreachable" message, and the 8 MB message.
 
@@ -691,7 +691,7 @@ ALL PASSED
 
 The live list has three more. `test_fetch_jobs.py` runs 147 checks with no network: both list formats (the JSON file and the README tables, HTML rows and markdown rows), closed and malformed entries, the merge, every hiring system's link and answer, redirects, the cache, and what happens when a site is down, slow or answers rubbish. Its files in `tests/fixtures/` use the lists' real layout with made-up companies. `test_live_server.py` runs 74 on a real server: the fields are stored, survive a restart, wrong types are refused, and each filter alone and together, including that a hidden job never becomes a candidate. `test_fetch_push.py` runs 17 with the fetcher and the server together.
 
-The bulk area of the page has its own check, `tests/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file. `tests/check_live_page.py` does the same for the live list: the filters, the tags on a card, Apply, and the applied marks (36 checks, including a second visitor and a phone-sized window).
+The bulk actions on the page have their own check, `tests/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file. `tests/check_live_page.py` does the same for the live list: the filters, the tags on a card, Apply, and the applied marks (36 checks, including a second visitor and a phone-sized window).
 
 Every push to GitHub runs these by itself (GitHub Actions, `.github/workflows/tests.yml`): the build with warnings treated as errors, the two `make` tests, the job fetcher's test, then with the real MiniLM weights the PyTorch check, the five server tests and the recall bench.
 

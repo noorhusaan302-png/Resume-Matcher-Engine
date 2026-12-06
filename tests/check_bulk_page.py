@@ -109,8 +109,10 @@ def open_page(page, base):
 def normal_run(page, base, tmp, shots):
     open_page(page, base)
     check(page.locator("#h1m").inner_text().strip() == "Resume-Matcher-Engine", "headline is Resume-Matcher-Engine")
-    check(page.locator("#bulk").is_visible() and page.locator("#bmgo").is_visible() and page.locator("#bjgo").is_visible(),
-          "bulk upload area shows both actions")
+    check(page.locator("#rpanel #bmgo").is_visible() and page.locator("#jpanel #bjgo").is_visible(),
+          "the resume box and the jobs box each have their 'many at once' action")
+    check(page.locator("#bpanel").count() == 0 and not page.locator("#beyebrow").is_visible() and page.locator("#thr").count() == 0,
+          "no separate bulk panel, no 'Batches' heading before there is a batch, and no second slider")
     saved = page.evaluate("fetch('/v1/jobs').then(r => r.json()).then(j => j.data.length)")
     if saved:
         print("note: the server already has %d saved jobs; start it with an empty --jobs file for a clean run" % saved)
@@ -259,7 +261,7 @@ def failure_run(page, base, tmp, shots):
     open_page(page, base)
     jobs_file = os.path.join(tmp, "jobs3.json")
     json.dump([{"title": t, "company": c, "url": "", "text": long_text(t, c, x, 6)} for t, c, x in JOBS[:3]], open(jobs_file, "w"))
-    page.locator("#bulk").scroll_into_view_if_needed()
+    page.locator("#bjgo").scroll_into_view_if_needed()
     page.set_input_files("#bjpick", jobs_file)
     card = page.locator(".bwrap").first
     card.wait_for(timeout=15000)
