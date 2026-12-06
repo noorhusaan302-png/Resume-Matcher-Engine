@@ -130,7 +130,18 @@ def main():
               hand.locator(".applybtn").count() == 0 and hand.locator(".markbtn").count() == 0 and hand.locator(".where").count() == 0)
         page.screenshot(path=os.path.join(shots, "live_desktop.png"), full_page=True)
 
+        check("with no filter there is no 'showing N of M' notice", page.is_hidden("#narrow"))
+
         # ---------------------------------------------------------------- filters
+        page.select_option("#fwithin", "48")
+        got = run_match(page)
+        note = page.inner_text("#narrowtext")
+        check("a filter that hides jobs says so in plain sight: how many are shown, of how many, and why",
+              page.is_visible("#narrow") and note.startswith("Showing %d of 7 jobs: " % len(got)) and "hidden by your filters" in note, note)
+        page.click("#narrowclear")
+        page.wait_for_function("document.getElementById('narrow').hidden && document.querySelectorAll('#cards .card').length === 7", timeout=60000)
+        check("'Show everything' clears the filters, matches again and forgets them",
+              page.input_value("#fwithin") == "" and json.loads(page.evaluate("localStorage.getItem('live-filters')"))["within"] == "")
         page.select_option("#fwithin", "48")
         got = run_match(page)
         check("posted within 48 hours", set(got) == {"Inference Intern", "GPU Intern", "Kernel Intern", "Software Engineer Intern"}, got)
@@ -208,6 +219,17 @@ def main():
         check("on a phone nothing sticks out sideways", wide <= 1, wide)
         p3.screenshot(path=os.path.join(shots, "live_phone.png"), full_page=True)
         phone.close()
+
+        # ---------------------------------------------------------------- a load this browser did not start (--live)
+        slow = [job("Loader Job %d" % i, "Loader Co %d" % i, "tool number %d" % i, posted=NOW - 3600, fetched=NOW - 600, source="SimplifyJobs") for i in range(40)]
+        made = [post(base, "/v1/bulk/jobs", {"jobs": slow[i:i + 10]}) for i in (0, 10, 20, 30)]
+        page.reload()
+        page.wait_for_selector("#live:not([hidden])", timeout=20000)
+        page.wait_for_timeout(1200)
+        check("batches this browser did not start get no card, however many there are", page.locator(".bwrap").count() == 0, page.locator(".bwrap").count())
+        check("...and the 'Batches' heading stays away", page.is_hidden("#beyebrow"))
+        page.wait_for_function("document.getElementById('livecount').textContent === '46 open internships' && document.getElementById('liveupd').textContent.startsWith('updated')", timeout=120000)
+        check("the one line counts the jobs as they arrive and goes back to 'updated' when the load is over", True)
 
         check("the page threw no script errors", errors == [], errors[:2])
         browser.close()
