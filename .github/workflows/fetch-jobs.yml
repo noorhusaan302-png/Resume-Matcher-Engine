@@ -3,9 +3,7 @@
 # Every 6 hours: read the two internship lists, fetch the descriptions that are new, and put the
 # result (data/live_jobs.json) on the branch "live-jobs". That branch holds one commit, replaced on
 # every run, so the repository does not grow. A server loads the file with:
-#
-#   git fetch origin live-jobs && git show origin/live-jobs:data/live_jobs.json > data/live_jobs.json
-#   python tools/fetch_jobs.py --load data/live_jobs.json --push http://127.0.0.1:8080
+#   ./engine --serve --live        (the server takes the file by itself, now and every 6 hours)
 #
 # Powered by github.com/SimplifyJobs/Summer2027-Internships and github.com/vanshb03/Summer2027-Internships.
 name: fetch jobs

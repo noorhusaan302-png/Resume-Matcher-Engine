@@ -38,6 +38,8 @@
 #include <arpa/inet.h>
 #include <atomic>
 #include <cctype>
+#include <vector>
+#include <cerrno>
 #include <cstdint>
 #include <chrono>
 #include <csignal>
@@ -1241,6 +1243,52 @@ void handle_connection(Server &sv, int fd) {
     sv.open_connections--;
 }
 
+// --live. The internship list is kept full by a helper, not by the person: tools/fetch_jobs.py is started
+// next to the server, loads the ready-made list straight away (the one the repo's workflow builds every 6
+// hours), and does it again every `live_every`. It is given this process's id and stops when the server is
+// gone, so nothing is left running. The server is already listening when the helper starts, and a job the
+// helper loads is used by the next match: nobody waits for a fetch when they press Match.
+void start_live_jobs(const ServerOptions &o) {
+    const char *script = "tools/fetch_jobs.py";
+    if (access(script, R_OK) != 0) {
+        printf("  live jobs:      off, %s is not here (start the engine from the repo folder)\n", script);
+        return;
+    }
+    bool ok_every = !o.live_every.empty() && o.live_every.size() <= 8;
+    for (size_t i = 0; ok_every && i < o.live_every.size(); i++) {
+        char c = o.live_every[i];
+        bool last = i + 1 == o.live_every.size();
+        if (last ? !(c == 'm' || c == 'h' || c == 'd') : !(isdigit((unsigned char)c) || c == '.')) ok_every = false;
+    }
+    if (!ok_every || o.live_every.size() < 2) {
+        printf("  live jobs:      off, --live-every wants a number and m, h or d, like 6h\n");
+        return;
+    }
+    std::string host = o.host == "0.0.0.0" ? "127.0.0.1" : o.host;
+    std::string push = "http://" + host + ":" + std::to_string(o.port);
+    std::string parent = std::to_string((long)getpid());
+    std::vector<std::string> args = {"python3", script, "--ready", "--push", push, "--every", o.live_every, "--while-pid", parent};
+    if (!o.live_url.empty()) { args.push_back("--ready-url"); args.push_back(o.live_url); }
+    std::vector<char *> argv;                      // built before the fork: the child may only close, exec and exit
+    for (std::string &a : args) argv.push_back(&a[0]);
+    argv.push_back(nullptr);
+    static const char failed[] = "live jobs: could not run python3. The engine works without it; jobs are not loaded by themselves.\n";
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid < 0) { printf("  live jobs:      off, could not start the helper\n"); return; }
+    if (pid == 0) {
+        // The helper must not hold the server's sockets: with the listening socket still open in it, the
+        // port would stay open after the server died and the helper's own requests would hang on it.
+        for (int fd = 3; fd < 1024; fd++) close(fd);
+        execvp("python3", argv.data());
+        ssize_t w = write(2, failed, sizeof(failed) - 1);
+        (void)w;
+        _exit(127);
+    }
+    signal(SIGCHLD, SIG_IGN);                      // the helper is not waited for: let the system clear it when it ends
+    printf("  live jobs:      on, the internship list is loaded now and again every %s (%s)\n", o.live_every.c_str(), script);
+}
+
 }  // namespace
 
 int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher, EmbedCache *cache,
@@ -1306,6 +1354,8 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
         if (sv.llm) printf("  language model: %s at %s, reads the top %d jobs of each match%s\n", o.llm_model.c_str(), o.llm_url.c_str(), o.llm_top,
                            o.llm_rag ? " (only the resume lines retrieved for each requirement)" : "");
         else printf("  language model: off (--llm http://127.0.0.1:11434 turns it on)\n");
+        if (o.live) start_live_jobs(o);
+        else printf("  live jobs:      off (--live keeps the internship list loaded and fresh by itself)\n");
     }
     fflush(stdout);
 

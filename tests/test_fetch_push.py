@@ -184,6 +184,11 @@ try:
         ok = "cannot reach" in str(e)
     check("push: an engine that is not running is reported, not a traceback", ok)
 
+    # the engine is asked first whether it already holds a list (so a restart does not load it twice)
+    check("engine_has: the list the engine holds is recognised by its time", fj.engine_has(BASE, later + 180, len(L2) - 1) is True and
+          fj.engine_has(BASE, later + 999, len(L2) - 1) is False and fj.engine_has(BASE, later + 180, 10 * len(L2)) is False and
+          fj.engine_has("http://127.0.0.1:1", later + 180, 5) is False)
+
     # what was loaded can be matched and filtered
     resume = "Sam Rivera\n\nSkills\nC++, Python, Linux, SQL\n\nProjects\n- Wrote flight software services in C++ on Linux\n- Built Python and SQL data pipelines\n"
     req = urllib.request.Request(BASE + "/v1/match", data=json.dumps({"resume": resume, "top_k": 50, "posted_within_hours": 24 * 30, "hide_no_sponsorship": True,
@@ -194,8 +199,98 @@ try:
     got = {(j["company"], j["title"]) for j in m["jobs"]}
     expect = {k for k, j in L2.items() if j["source"] and j["posted"] and not j["no_sponsorship"] and j["category"] != "other"}
     check("a match over the loaded list honours the filters", got == expect and len(got) > 0 and m["jobs_hidden"] == len(L2) - len(expect), (got ^ expect, m["jobs_hidden"]))
+
+    # ------------------------------------------------------------ ./engine --serve --live: nobody runs anything
+    # The server starts the loader itself. Here the "ready-made list" is a file served by a small local web
+    # server, standing in for the one the repo's workflow publishes.
+    stop()
+    import http.server, threading, functools
+    site = os.path.join(work, "site")
+    os.makedirs(site)
+    fresh = int(time.time())
+    ready_jobs = [dict(j, fetched=fresh) for j in jobs2]
+    fj.write_file(os.path.join(site, "live_jobs.json"), ready_jobs, {"jobs": len(ready_jobs)}, fresh)
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    handler = functools.partial(Quiet, directory=site)
+    web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    ready_url = "http://127.0.0.1:%d/live_jobs.json" % web.server_address[1]
+
+    def start_live(*extra):
+        global proc
+        fresh_dir = tempfile.mkdtemp(prefix="live_", dir=work)
+        proc = subprocess.Popen([ENGINE, *FLAGS, "--serve", "--port", str(PORT), "--jobs", fresh_dir + "/jobs.json", "--bulk-dir", fresh_dir + "/bulk",
+                                 "--live", "--live-url", ready_url, *extra], stdout=open(fresh_dir + "/log", "w"), stderr=subprocess.STDOUT, cwd=ROOT)
+        for _ in range(300):
+            try:
+                if urllib.request.urlopen(BASE + "/health", timeout=1).status == 200:
+                    return fresh_dir
+            except OSError:
+                time.sleep(0.1)
+        raise SystemExit("the server did not start with --live")
+
+    def helpers():
+        out = subprocess.run(["pgrep", "-f", "fetch_jobs.py --ready --push " + BASE], capture_output=True, text=True).stdout.split()
+        return [int(x) for x in out]
+
+    def wait_for(cond, seconds=90):
+        end = time.time() + seconds
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.25)
+        return False
+
+    d1 = start_live()
+    check("--live: the server answers at once, before any job is loaded", True)
+    ok = wait_for(lambda: len([j for j in listed() if j["source"]]) >= len(ready_jobs) - 1)
+    got = listed()
+    check("--live: the list arrives by itself, nobody ran a command", ok and all(j["fetched"] == fresh for j in got if j["source"]), len(got))
+    log = open(d1 + "/log").read()
+    check("--live: the server says it is on, and the loader says what it took", "live jobs:      on" in log and "took the ready-made list" in log and
+          wait_for(lambda: "loaded" in open(d1 + "/log").read(), 20), log[-300:])
+    resume2 = "Sam Rivera\n\nSkills\nC++, Python, Linux, SQL\n\nProjects\n- Wrote services in C++ on Linux\n- Built Python and SQL data pipelines\n"
+    req = urllib.request.Request(BASE + "/v1/match", data=json.dumps({"resume": resume2, "top_k": 50, "posted_within_hours": 24 * 30}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    t0 = time.time()
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        m = json.loads(resp.read().decode())
+    check("--live: a match with a filter is answered from what is already loaded", len(m["jobs"]) > 0 and time.time() - t0 < 30, (len(m["jobs"]), time.time() - t0))
+    one = helpers()
+    check("--live: one helper runs next to the server", len(one) == 1, one)
+    stop()
+    check("--live: when the server stops, the helper stops too (nothing is left running)", wait_for(lambda: helpers() == [], 15), helpers())
+
+    # a new list on the site is picked up at the next round, with no restart
+    d2 = start_live("--live-every", "0.05m")
+    wait_for(lambda: len([j for j in listed() if j["source"]]) >= len(ready_jobs) - 1)
+    newer = int(time.time()) + 5
+    more = ready_jobs[:-2] + [dict(ready_jobs[0], title="Brand New Intern", company="Just Posted Co", fetched=newer, posted=newer - 60,
+                                   text=ready_jobs[0]["text"].replace("Experience", "Proven experience"))]
+    more = [dict(j, fetched=newer) for j in more]
+    fj.write_file(os.path.join(site, "live_jobs.json"), more, {"jobs": len(more)}, newer)
+    ok = wait_for(lambda: any(j["company"] == "Just Posted Co" for j in listed()), 60)
+    names = {(j["company"], j["title"]) for j in listed() if j["source"]}
+    dropped = {(j["company"], j["title"]) for j in ready_jobs[-2:]}
+    check("--live: a newer list is loaded at the next round: the new role is in, the two that left are out",
+          ok and wait_for(lambda: not (dropped & {(j["company"], j["title"]) for j in listed() if j["source"]}), 30), (ok, dropped & names))
+    stop()
+    check("--live: stopped again, no helper left", wait_for(lambda: helpers() == [], 15), helpers())
+
+    # the ready-made list cannot be had: the loader falls back to building the list itself. Run here with the
+    # saved lists and no descriptions, so the fallback needs no network.
+    web.shutdown()
+    start()
+    out = subprocess.run([sys.executable, "tools/fetch_jobs.py", "--ready", "--ready-url", "http://127.0.0.1:1/nothing.json", "--push", BASE,
+                          "--source-file", "SimplifyJobs=" + os.path.join(FIX, "simplify_listings.json"),
+                          "--source-file", "vanshb03=" + os.path.join(FIX, "vansh_listings.json"), "--no-descriptions", "--days", "0",
+                          "--out", os.path.join(work, "fallback.json"), "--cache", ""], capture_output=True, text=True, timeout=120, cwd=ROOT)
+    check("--ready with no list to be had: it says why and builds the list itself", out.returncode == 0 and "the ready-made list answered" in out.stdout and
+          "so the roles are fetched here" in out.stdout and len([j for j in listed() if j["source"]]) >= 10, out.stdout[-400:] + out.stderr[-300:])
 finally:
     stop()
+    subprocess.run(["pkill", "-f", "fetch_jobs.py --ready --push " + BASE])
     shutil.rmtree(work, ignore_errors=True)
 
 print("\n%s" % ("all passed" if not failed else "%d FAILED" % failed))

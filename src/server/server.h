@@ -22,6 +22,11 @@ struct ServerOptions {
     int llm_top = 3;                         // how many of the best jobs the model reads per match
     int llm_timeout_s = 60;                  // per request to the model
     bool llm_rag = false;                    // the model reads the retrieved resume lines, not the whole resume
+    // --live: keep the job list full by itself. The server starts tools/fetch_jobs.py next to it, which loads
+    // the ready-made internship list now and again every `live_every`, and stops when the server stops.
+    bool live = false;
+    std::string live_every = "6h";           // a number and m, h or d
+    std::string live_url;                    // where the ready-made list is; empty = the script's own default
 };
 
 // Runs until the process is killed. Returns non-zero if it could not start.

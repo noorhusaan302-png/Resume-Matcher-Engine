@@ -516,6 +516,49 @@ try:
             ok = True
         check("file: --load refuses %s" % content[:34], ok)
 
+    # -------------------------------------------------------------- the ready-made list (--ready, what --live uses)
+    RURL = "https://ready.example/live_jobs.json"
+    good = open(out, encoding="utf-8").read()
+    got, at, why = fj.ready_list(FakeHttp({RURL: (200, good)}), RURL, NOW + 3600)
+    check("ready: a fresh ready-made list is taken as it is, with its time", got == jobs and at == NOW and why == "")
+    got, at, why = fj.ready_list(FakeHttp({RURL: (200, good)}), RURL, NOW + 30 * 3600)
+    check("ready: a list over a day old is turned down, and says how old", got is None and "30 hours old" in why, why)
+    check("ready: the age limit can be set", fj.ready_list(FakeHttp({RURL: (200, good)}), RURL, NOW + 30 * 3600, max_age=48 * 3600)[0] == jobs)
+    got, at, why = fj.ready_list(FakeHttp({}), RURL, NOW)
+    check("ready: a list that cannot be had is turned down (the branch may not exist yet)", got is None and "404" in why, why)
+    got, at, why = fj.ready_list(FakeHttp({RURL: (0, "")}), RURL, NOW)
+    check("ready: no answer at all is turned down", got is None and "nothing" in why, why)
+    for what, body in (("a web page", "<html>rate limited</html>"), ("another JSON", '{"hello": 1}'), ("a list with a job that has no text", '{"jobs": [{"title": "t"}], "updated": %d}' % NOW)):
+        got, at, why = fj.ready_list(FakeHttp({RURL: (200, body)}), RURL, NOW)
+        check("ready: %s is turned down, no exception" % what, got is None and "cannot be read" in why, why)
+    got, at, why = fj.ready_list(FakeHttp({RURL: (200, '{"jobs": [], "updated": %d}' % NOW)}), RURL, NOW)
+    check("ready: an empty list is turned down (it must never empty the engine)", got is None and "empty" in why, why)
+    got, at, why = fj.ready_list(FakeHttp({RURL: (200, good)}), RURL, NOW - 5 * 3600)
+    check("ready: a list dated in the future is turned down", got is None and "future" in why, why)
+
+    # -------------------------------------------------------------- stopping with the engine (--while-pid)
+    import subprocess as _sp
+    child = _sp.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    check("pid: a running process is alive", fj.pid_alive(child.pid) and fj.pid_alive(os.getpid()))
+    naps = []
+    check("sleep: with a live process the whole wait is slept, in short steps", fj._sleep(6, child.pid, step=2, sleep=naps.append) is True and naps == [2, 2, 2], naps)
+    child.kill(); child.wait()
+    check("pid: a process that ended is not alive", not fj.pid_alive(child.pid))
+    naps = []
+    check("sleep: with the process gone it returns at once and says so", fj._sleep(3600, child.pid, sleep=naps.append) is False and naps == [], naps)
+    naps = []
+    check("sleep: with no process to watch it just sleeps", fj._sleep(7, None, sleep=naps.append) is True and naps == [7], naps)
+    def dies_after_two(n):
+        naps.append(n)
+        if len(naps) == 2: gone["pid"] = child.pid
+    gone = {"pid": os.getpid()}                               # a pid that "dies" during the wait
+    real = fj.pid_alive
+    fj.pid_alive = lambda pid: gone["pid"] == os.getpid()
+    naps = []
+    r_sleep = fj._sleep(100, 1, step=2, sleep=dies_after_two)
+    fj.pid_alive = real
+    check("sleep: a process that goes away during the wait ends the wait early", r_sleep is False and naps == [2, 2], naps)
+
     # -------------------------------------------------------------- command line
     check("--every: 6h, 30m and 1d are read", fj.parse_every("6h") == 21600 and fj.parse_every("30m") == 1800 and fj.parse_every(" 1D ") == 86400)
     bad = 0
