@@ -338,6 +338,13 @@ script[:] = [urllib.error.HTTPError("u", 404, "gone", {}, None)]
 check("http: 404 is not tried again", h.get("https://a.example/x") == (404, "https://a.example/x", "") and script == [])
 script[:] = [urllib.error.URLError("no route"), OSError("reset"), urllib.error.URLError("timeout")]
 check("http: a dead site gives status 0 after three tries, no exception", h.get("https://a.example/x")[0] == 0 and script == [])
+import http.client as _hc
+class Broken(Resp):
+    def read(self, n=-1): raise _hc.IncompleteRead(b"half an answer")
+script[:] = [Broken(200, b"", "u"), Broken(200, b"", "u"), Resp(200, b"whole", "u")]
+check("http: an answer that breaks off half way is tried again (found on the first real run)", h.get("https://a.example/x") == (200, "u", "whole"))
+script[:] = [Broken(200, b"", "u"), _hc.RemoteDisconnected("hung up"), _hc.BadStatusLine("???")]
+check("http: ...and three broken answers in a row give status 0, no exception", h.get("https://a.example/x")[0] == 0 and script == [])
 script[:] = [Resp(200, b"caf\xc3\xa9 \xff\xfe", "u")]
 check("http: bytes that are not UTF-8 do not raise", "café" in h.get("https://a.example/x")[2])
 waits = []
@@ -411,6 +418,12 @@ try:
     jr, _ = fj.build(list(reversed(two)), FakeHttp(hd.table), fj.Cache(""), NOW, log=log.append)
     check("build: the lists are always credited in the same order, whichever record came first", jr[0]["source"] == "SimplifyJobs, vanshb03", jr[0]["source"])
     check("credit: order and repeats", fj._credit(["vanshb03", "SimplifyJobs", "vanshb03"]) == "SimplifyJobs, vanshb03" and fj._credit(["Other", "vanshb03"]) == "vanshb03, Other")
+
+    class Exploding:
+        def get(self, url, accept="*/*"): raise RuntimeError("something nobody planned for")
+    je, se = fj.build(two, Exploding(), fj.Cache(""), NOW, log=log.append)
+    check("build: a fetch that raises something unexpected costs that role its description, not the run", len(je) == 2 and all(j["title_only"] for j in je) and
+          se["errors"] == 2, se)
 
     asked_first = len(http.asked)
     http.asked.clear()

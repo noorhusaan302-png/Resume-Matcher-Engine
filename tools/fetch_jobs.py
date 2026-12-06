@@ -22,7 +22,7 @@ A description is fetched once and kept in --cache, so a second run only asks for
 Requests to one site are spaced --delay seconds apart. Only Python's standard library is needed
 (--browser needs the playwright package).
 """
-import argparse, hashlib, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, hashlib, html, http.client, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from html.parser import HTMLParser
 
 SOURCES = {
@@ -352,8 +352,8 @@ class Http:
                 status, final = e.code, url
                 if e.code not in (429, 500, 502, 503, 504):
                     return status, final, ""
-            except (urllib.error.URLError, OSError, ValueError):
-                status = 0
+            except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
+                status = 0                                    # no answer, or one that broke off half way (IncompleteRead)
             if attempt + 1 < self.tries:
                 self.sleep(min(30, 2 ** attempt * 2))
         return status, final, text
@@ -622,7 +622,12 @@ def build(records, http, cache, now, days=30, categories=None, limit=0, descript
                 final, text, how = hit["final"] or r["url"], hit["text"], hit.get("how", "")
                 stats["from_cache"] += 1
             else:
-                final, text, how = describe(r["url"], http, feeds, browser)
+                try:
+                    final, text, how = describe(r["url"], http, feeds, browser)
+                except Exception as e:                        # one odd site must not end a run of a thousand roles
+                    final, text, how = r["url"], "", ""
+                    stats["errors"] = stats.get("errors", 0) + 1
+                    log("  %s: %s (kept with its title only)" % (r["url"][:80], repr(e)[:120]))
                 cache.put(r["url"], final, text, how, now)
                 stats["fetched"] += 1
                 if (stats["fetched"]) % 25 == 0: log("  %d descriptions fetched (%d of %d roles)" % (stats["fetched"], i + 1, len(chosen)))
@@ -807,6 +812,8 @@ def main(argv=None):
         if "=" not in x or x.split("=", 1)[0] not in SOURCES:
             ap.error("--source-file wants NAME=PATH with NAME one of: " + ", ".join(SOURCES))
 
+    try: sys.stdout.reconfigure(line_buffering=True)          # progress lines show at once, also in a log file
+    except (AttributeError, ValueError): pass
     while True:
         now = time.time()
         print("fetching the lists  (%s)" % time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)))
