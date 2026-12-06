@@ -389,7 +389,7 @@ try:
     check("build: a short link is replaced by the real apply link", f["url"] == "https://job-boards.greenhouse.io/tesselmedical/jobs/4530529010" and "firmware team" in f["text"], f["url"])
     s = J[("Seven Research", "Machine Learning Engineer Intern")]
     check("build: no description found: kept, marked title-only, with a line made from the list's facts", s["title_only"] is True and
-          s["text"] == "Machine Learning Engineer Intern at Seven Research. Data science, AI and machine learning internship in New York, NY.", s["text"])
+          s["text"] == "Machine Learning Engineer Intern\n\nRequirements\n- Machine Learning Engineer Intern\n- Data science, AI and machine learning internship", s["text"])
     check("build: ...and its link is where the short link led", s["url"] == "https://sevenresearch.example/careers/ml-intern", s["url"])
     w = J[("Weird Date Co", "Platform Intern")]
     check("build: a role with no known date is kept and carries no 'posted'", "posted" not in w and w["title_only"] is True)

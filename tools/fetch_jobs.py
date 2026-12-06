@@ -563,11 +563,12 @@ class Cache:
 # ---------------------------------------------------------------------------- putting it together
 
 def title_only_text(rec):
-    """What stands in for a description that could not be fetched: the facts the list itself gives."""
+    """What stands in for a description that could not be fetched: the title and the kind of role, as the two
+    lines to score. The company and the place are left out of the text on purpose: they are shown from the job's
+    own fields, and a company name can look like something else to the engine ("Travelers" reads as travel)."""
     kind = {"software": "Software engineering", "ai": "Data science, AI and machine learning", "quant": "Quantitative finance",
             "hardware": "Hardware engineering", "product": "Product management"}.get(rec["category"], "Technology")
-    where = (" in " + ", ".join(rec["locations"][:3])) if rec["locations"] else ""
-    return "%s at %s. %s internship%s." % (rec["title"], rec["company"], kind, where)
+    return "%s\n\nRequirements\n- %s\n- %s internship" % (rec["title"], rec["title"], kind)
 
 
 def read_source(name, http, files=None, season="Summer 2027", log=print, now=None):
