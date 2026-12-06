@@ -19,6 +19,7 @@
 #include "encoder.h"
 #include "scorer.h"
 #include "vector_store.h"
+#include <algorithm>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -46,8 +47,34 @@ struct JobChunk {
     std::vector<std::string> skills;
 };
 
+// What a job list (tools/fetch_jobs.py) knows about a post besides its text. All optional:
+// a job added by hand has none of it.
+struct JobMeta {
+    std::string location, source;          // source: which list it came from ("SimplifyJobs", "vanshb03")
+    std::string category;                  // the list's kind of role: "software", "ai", "quant", "hardware", "product", "other"
+    long long posted = 0, fetched = 0;     // unix seconds; 0 = not known
+    bool no_sponsorship = false, citizen_only = false;
+    bool title_only = false;               // the description could not be fetched: the text is only the title
+};
+
+// Which jobs a match may look at. A job the filter hides is never a candidate and never scored.
+struct JobFilter {
+    long long posted_after = 0;            // unix seconds; 0 = no limit. A job with no known date is hidden when this is set.
+    bool hide_no_sponsorship = false, hide_citizen_only = false;
+    std::vector<std::string> categories;   // empty = every kind. Otherwise only jobs whose category is in the list.
+    bool any() const { return posted_after > 0 || hide_no_sponsorship || hide_citizen_only || !categories.empty(); }
+    bool allows(const JobMeta &m) const {
+        if (!categories.empty() && std::find(categories.begin(), categories.end(), m.category) == categories.end()) return false;
+        if (posted_after > 0 && m.posted < posted_after) return false;
+        if (hide_no_sponsorship && m.no_sponsorship) return false;
+        if (hide_citizen_only && m.citizen_only) return false;
+        return true;
+    }
+};
+
 struct Job {
     std::string id, title, company, url, text;
+    JobMeta meta;
     std::vector<JobChunk> chunks;
     int n_scored = 0;                      // chunks that count toward the score
 };
@@ -63,6 +90,7 @@ struct ReqMatch {
 
 struct JobMatch {
     std::string id, title, company, url;
+    JobMeta meta;
     float fit = 0;                         // 0..1, weighted average over the requirements
     int matched = 0, total = 0;
     std::vector<std::string> skills_have, skills_missing;
@@ -76,6 +104,7 @@ struct MatchOptions {
     int candidates = 0;                    // how many jobs go on to scoring. 0 = the usual max(top_k * 3, 30)
     bool debug = false;                    // also report the candidates in retrieval order (never changes the result)
     float w_dense = 1, w_keyword = 1;      // weights of the two rankings in the fusion
+    JobFilter filter;                      // jobs it hides are left out before candidates are picked
 };
 const char *retrieve_name(MatchOptions::Retrieve r);
 bool parse_retrieve(const std::string &name, MatchOptions::Retrieve &out);   // "hybrid" | "dense" | "keyword"
@@ -83,6 +112,7 @@ bool parse_retrieve(const std::string &name, MatchOptions::Retrieve &out);   // 
 struct MatchResult {
     std::vector<JobMatch> jobs;            // best fit first
     int resume_lines = 0, jobs_considered = 0, jobs_total = 0;
+    int jobs_hidden = 0;                   // saved jobs the request's filter left out (part of jobs_total)
     std::vector<std::string> lines;        // the resume as the matcher cut it, in order (the page highlights these)
     size_t cache_hits = 0, cache_misses = 0;
     double seconds = 0;
@@ -102,7 +132,7 @@ class Matcher {
 
     // Adds (or replaces) a job. Fills `out` with what was stored.
     bool add_job(const std::string &title, const std::string &company, const std::string &url,
-                 const std::string &text, Job &out, std::string &err);
+                 const std::string &text, Job &out, std::string &err, const JobMeta &meta = JobMeta());
     bool remove_job(const std::string &id);
     std::vector<std::shared_ptr<const Job>> jobs();
 
@@ -129,7 +159,7 @@ class Matcher {
     void set_file(const std::string &path) { file_ = path; }
     int load_file(std::string &err);
 
-    static const int MAX_JOBS = 500;
+    static const int MAX_JOBS = 3000;
     static const size_t MAX_JOB_TEXT = 60000, MAX_RESUME_TEXT = 30000;
 
   private:

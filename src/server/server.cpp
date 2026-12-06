@@ -4,13 +4,17 @@
 //   POST   /v1/completions    GPT-2 text, same request and response shape as OpenAI's completions API
 //   POST   /v1/embeddings     MiniLM embeddings, same shape as OpenAI's embeddings API
 //   GET    /v1/jobs           the saved job posts
-//   POST   /v1/jobs           add a job post {title, company, url, text}
+//   POST   /v1/jobs           add a job post {title, company, url, text}; a job list may add
+//                             {location, source, category, posted, fetched, no_sponsorship, citizen_only, title_only}
 //   DELETE /v1/jobs/{id}      remove one
 //   POST   /v1/match          {resume, top_k, threshold, llm} -> jobs ranked by fit; with --llm, the top few
 //                             also get a language model's score and one-sentence reason.
 //                             Optional: "retrieve": "hybrid"|"dense"|"keyword" (how candidates are picked),
 //                             "candidates": N (how many go on to scoring), "debug": true (adds "candidate_ids";
 //                             with debug, "dense_weight" and "keyword_weight" set the fusion weights)
+//                             Filters: "posted_within_hours": N, "hide_no_sponsorship": true,
+//                             "hide_citizen_only": true, "category": "software" or a list
+//                             (hidden jobs are never candidates), "min_fit": 0..1
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
 //   POST   /v1/bulk/match     {resumes:[{name, resume}, ...], top_k, threshold} -> match many resumes in the background
@@ -30,6 +34,7 @@
 #include "generate.h"
 #include "json.h"
 #include "resume.h"
+#include <algorithm>
 #include <arpa/inet.h>
 #include <atomic>
 #include <cctype>
@@ -41,6 +46,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <netinet/in.h>
 #include <sstream>
@@ -484,11 +490,49 @@ void handle_embeddings(Server &sv, int fd, const std::string &body) {
     send_json(fd, 200, out);
 }
 
+// The fields a job list adds to a post (tools/fetch_jobs.py). All optional. Returns false with `err` set
+// when one has the wrong type; a field that is absent keeps its default.
+bool read_job_meta(const Json &j, JobMeta &m, std::string &err) {
+    for (const char *key : {"location", "source", "category"}) {
+        const Json &v = j[key];
+        if (v.is_null()) continue;
+        if (!v.is_string()) { err = "location, source and category must be strings"; return false; }
+        std::string s = v.s;
+        (key[0] == 'l' ? m.location : key[0] == 's' ? m.source : m.category) = take_valid_utf8(s, true);
+    }
+    for (const char *key : {"posted", "fetched"}) {
+        const Json &v = j[key];
+        if (v.is_null()) continue;
+        // Unix seconds. Anything before 2000 or after 2100 is a mistake (milliseconds, a year, a negative).
+        if (!v.is_number() || v.n != (double)(long long)v.n || v.n < 946684800.0 || v.n > 4102444800.0) {
+            err = "posted and fetched must be unix seconds (a whole number)";
+            return false;
+        }
+        (key[0] == 'p' ? m.posted : m.fetched) = (long long)v.n;
+    }
+    for (const char *key : {"no_sponsorship", "citizen_only", "title_only"}) {
+        const Json &v = j[key];
+        if (v.is_null()) continue;
+        if (!v.is_bool()) { err = "no_sponsorship, citizen_only and title_only must be true or false"; return false; }
+        (key[0] == 'n' ? m.no_sponsorship : key[0] == 'c' ? m.citizen_only : m.title_only) = v.b;
+    }
+    return true;
+}
+
+// The same fields as JSON members (with a leading comma). Always all of them, so the page need not guess.
+std::string meta_json(const JobMeta &m) {
+    return ",\"location\":" + json_string(m.location) + ",\"source\":" + json_string(m.source) + ",\"category\":" +
+           json_string(m.category) + ",\"posted\":" +
+           std::to_string(m.posted) + ",\"fetched\":" + std::to_string(m.fetched) + ",\"no_sponsorship\":" +
+           (m.no_sponsorship ? "true" : "false") + ",\"citizen_only\":" + (m.citizen_only ? "true" : "false") +
+           ",\"title_only\":" + (m.title_only ? "true" : "false");
+}
+
 // One job as JSON. `full` adds every line the post was cut into.
 std::string job_json(const Job &job, bool full) {
     std::vector<std::string> skills = find_skills(job.text);
     std::string o = "{\"id\":" + json_string(job.id) + ",\"title\":" + json_string(job.title) + ",\"company\":" +
-                    json_string(job.company) + ",\"url\":" + json_string(job.url) + ",\"requirements\":" +
+                    json_string(job.company) + ",\"url\":" + json_string(job.url) + meta_json(job.meta) + ",\"requirements\":" +
                     std::to_string(job.n_scored) + ",\"skills\":" + json_list(skills);
     if (full) {
         o += ",\"lines\":[";
@@ -536,10 +580,12 @@ void handle_job_add(Server &sv, int fd, const std::string &body) {
     }
     Job job;
     std::string err;
+    JobMeta meta;
+    if (!read_job_meta(j, meta, err)) { send_error(fd, 400, err); return; }
     bool ok;
     {
         std::lock_guard<std::mutex> g(sv.embed_lock);
-        ok = sv.matcher->add_job(title, company, url, text, job, err);
+        ok = sv.matcher->add_job(title, company, url, text, job, err, meta);
     }
     if (!ok) { send_error(fd, 400, err); return; }
     printf("job added   %s  (%d requirement lines)\n", job.id.c_str(), job.n_scored);
@@ -645,12 +691,61 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         (key[0] == 'd' ? mo.w_dense : mo.w_keyword) = (float)w.n;
     }
 
+    // Filters for a job list: how new the post is, and the two flags the lists carry.
+    if (!j["posted_within_hours"].is_null()) {
+        const Json &h = j["posted_within_hours"];
+        if (!h.is_number() || !(h.n > 0 && h.n <= 24 * 366)) {
+            send_error(fd, 400, "posted_within_hours must be a number between 0 and 8784 (one year)");
+            return;
+        }
+        mo.filter.posted_after = (long long)time(nullptr) - (long long)(h.n * 3600);
+    }
+    for (const char *key : {"hide_no_sponsorship", "hide_citizen_only"}) {
+        const Json &v = j[key];
+        if (v.is_null()) continue;
+        if (!v.is_bool()) { send_error(fd, 400, std::string(key) + " must be true or false"); return; }
+        (key[5] == 'n' ? mo.filter.hide_no_sponsorship : mo.filter.hide_citizen_only) = v.b;
+    }
+    // "category": "software", or a list of them. Only jobs of those kinds are looked at.
+    if (!j["category"].is_null()) {
+        const Json &c = j["category"];
+        std::vector<Json> one;
+        if (c.is_string()) one.push_back(c);
+        const std::vector<Json> &list = c.is_array() ? c.a : one;
+        bool ok = (c.is_string() || c.is_array()) && !list.empty() && list.size() <= 16;
+        for (const Json &e : list) {
+            if (!ok) break;
+            if (!e.is_string() || e.s.empty() || e.s.size() > 40) { ok = false; break; }
+            std::string name = e.s;
+            for (char &ch : name) ch = (char)tolower((unsigned char)ch);
+            mo.filter.categories.push_back(name);
+        }
+        if (!ok) { send_error(fd, 400, "category must be a name like \"software\", or a list of up to 16 names"); return; }
+    }
+    double min_fit = 0;
+    if (!j["min_fit"].is_null()) {
+        if (!j["min_fit"].is_number() || !(j["min_fit"].n >= 0 && j["min_fit"].n <= 1)) {
+            send_error(fd, 400, "min_fit must be a number between 0 and 1");
+            return;
+        }
+        min_fit = j["min_fit"].n;
+    }
+
     MatchResult r;
     {
         std::lock_guard<std::mutex> g(sv.embed_lock);
         r = sv.matcher->match(resume, (int)top_k, (float)threshold, mo);
     }
     sv.n_matches++;
+    // min_fit: the list is best first, so everything from the first job under the bar goes. Done before
+    // the language model, so it never reads a job the reply will not show.
+    int below_min_fit = 0;
+    if (min_fit > 0) {
+        size_t keep = 0;
+        while (keep < r.jobs.size() && r.jobs[keep].fit >= (float)min_fit) keep++;
+        below_min_fit = (int)(r.jobs.size() - keep);
+        r.jobs.resize(keep);
+    }
     std::vector<LlmVerdict> opinions;                         // outside the lock: other matches need not wait for the model
     double t_llm = want_llm ? llm_opinions(sv, resume, r, opinions) : 0;
     printf("match       %d resume lines  %d of %d jobs scored  cache %zu hit / %zu miss  %zu pairs reranked  %.2f s"
@@ -666,7 +761,7 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         const JobMatch &m = r.jobs[i];
         o += (i ? "," : "");
         o += "{\"id\":" + json_string(m.id) + ",\"title\":" + json_string(m.title) + ",\"company\":" +
-             json_string(m.company) + ",\"url\":" + json_string(m.url) + ",\"fit\":" + json_number(m.fit, 4) +
+             json_string(m.company) + ",\"url\":" + json_string(m.url) + meta_json(m.meta) + ",\"fit\":" + json_number(m.fit, 4) +
              ",\"matched\":" + std::to_string(m.matched) + ",\"total\":" + std::to_string(m.total) +
              ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" + json_list(m.skills_missing);
         if (i < opinions.size()) o += ",\"llm\":" + llm_json(opinions[i]);
@@ -686,7 +781,8 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         o += "]}";
     }
     o += "],\"resume_lines\":" + std::to_string(r.resume_lines) + ",\"resume_text_lines\":" + json_list(r.lines) + ",\"jobs_total\":" + std::to_string(r.jobs_total) +
-         ",\"jobs_scored\":" + std::to_string(r.jobs_considered) + ",\"threshold\":" + json_number(threshold, 3) +
+         ",\"jobs_scored\":" + std::to_string(r.jobs_considered) + ",\"jobs_hidden\":" + std::to_string(r.jobs_hidden) +
+         ",\"below_min_fit\":" + std::to_string(below_min_fit) + ",\"threshold\":" + json_number(threshold, 3) +
          ",\"cache\":{\"hits\":" + std::to_string(r.cache_hits) + ",\"misses\":" + std::to_string(r.cache_misses) +
          "},\"seconds\":" + json_number(r.seconds, 4) + ",\"timing_ms\":{\"embed\":" + json_number(r.t_embed * 1000, 4) +
          ",\"search\":" + json_number(r.t_search * 1000, 4) + ",\"keyword\":" + json_number(r.t_keyword * 1000, 4) + ",\"rerank\":" + json_number(r.t_rerank * 1000, 4) +
@@ -746,10 +842,12 @@ BulkOutcome run_bulk_item(Server &sv, const std::string &kind, const std::string
             return BulkOutcome::fail("url must start with http:// or https://");
         Job job;
         std::string err;
+        JobMeta meta;
+        if (!read_job_meta(item, meta, err)) return BulkOutcome::fail(err);
         bool ok;
         {
             std::lock_guard<std::mutex> g(sv.embed_lock);         // same lock as a single upload, so the two take turns
-            ok = sv.matcher->add_job(title, company, url, text, job, err);
+            ok = sv.matcher->add_job(title, company, url, text, job, err, meta);
         }
         if (!ok) return starts_with(err, "vector store:") ? BulkOutcome::retry(err) : BulkOutcome::fail(err);
         return BulkOutcome::done("{\"id\":" + json_string(job.id) + ",\"title\":" + json_string(job.title) + ",\"company\":" +
@@ -808,7 +906,7 @@ void send_bulk_accepted(Server &sv, int fd, const std::string &kind, const std::
                        ",\"status\":" + json_string("/v1/bulk/" + id) + "}");
 }
 
-// POST /v1/bulk/jobs  {"jobs":[{title, company, url, text}, ...]}
+// POST /v1/bulk/jobs  {"jobs":[{title, company, url, text, and the optional job-list fields}, ...]}
 void handle_bulk_jobs(Server &sv, int fd, const std::string &body) {
     Json j;
     if (!parse_object(fd, body, j)) return;
@@ -824,7 +922,8 @@ void handle_bulk_jobs(Server &sv, int fd, const std::string &body) {
             in.label = title.empty() ? "(no title)" : first_line(title);
             in.payload = "{";
             bool first = true;
-            for (const char *key : {"title", "company", "url", "text"}) {
+            for (const char *key : {"title", "company", "url", "text", "location", "source", "category", "posted", "fetched",
+                                    "no_sponsorship", "citizen_only", "title_only"}) {
                 if (!e.has(key)) continue;
                 in.payload += std::string(first ? "" : ",") + json_string(key) + ":" +
                               (e[key].is_string() ? json_string(clean_utf8(e[key].s)) : json_dump(e[key]));
@@ -947,6 +1046,25 @@ std::string stats_json(Server &sv) {
                  sv.n_matches.load(), sv.n_embeddings.load(), sv.matcher->jobs().size(), sv.opt.vector_store.c_str(), sv.opt.embed_backend.c_str(), sv.opt.reranker ? "true" : "false", sv.opt.scoring.c_str(),
                  c.entries, c.capacity, c.hits, c.misses, c.loaded_from_disk);
         o += b;
+        // The jobs that came from a job list: how many per list, and when the list was last read.
+        std::map<std::string, int> per_source;
+        long long updated = 0, newest = 0;
+        int listed = 0;
+        for (const std::shared_ptr<const Job> &j : sv.matcher->jobs()) {
+            if (j->meta.source.empty()) continue;
+            listed++;
+            per_source[j->meta.source]++;
+            updated = std::max(updated, j->meta.fetched);
+            newest = std::max(newest, j->meta.posted);
+        }
+        o += ",\"job_list\":{\"jobs\":" + std::to_string(listed) + ",\"updated\":" + std::to_string(updated) +
+             ",\"newest_posted\":" + std::to_string(newest) + ",\"sources\":{";
+        bool first = true;
+        for (const auto &p : per_source) {
+            o += (first ? "" : ",") + json_string(p.first) + ":" + std::to_string(p.second);
+            first = false;
+        }
+        o += "}}";
     }
     if (sv.llm)
         o += ",\"llm\":{\"model\":" + json_string(sv.llm->options().model) + ",\"top\":" + std::to_string(sv.llm->options().top) +
