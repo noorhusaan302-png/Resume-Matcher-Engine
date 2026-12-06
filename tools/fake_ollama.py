@@ -4,7 +4,10 @@ fake_ollama.py - a stand-in for an Ollama server, for tests. No model: it answer
 
     python tools/fake_ollama.py 11500 [mode]
 
-mode:  ok        a proper answer (the score is the number of requirement lines x 5)
+mode:  ok        a proper answer (the score is the number of requirement lines x 5).
+                 A retrieval prompt (--llm-rag) is answered with cites and gaps too: it cites
+                 every line it was shown plus L999, and lists every "(nothing found)" requirement
+                 plus requirement 99, so the engine's check on those can be tested.
        fail:N    the first N requests get a 500, then ok
        garbage   replies that are not the JSON that was asked for
        slow:S    waits S seconds before answering
@@ -57,6 +60,16 @@ class H(BaseHTTPRequestHandler):
             time.sleep(float(MODE.split(":")[1]))
         if MODE == "garbage":
             return self.send(200, {"message": {"role": "assistant", "content": "Sure! I think this resume is great."}})
+        if "<<<EVIDENCE" in prompt:
+            import re
+            ev = prompt.split("<<<EVIDENCE")[1].split("EVIDENCE>>>")[0]
+            title = prompt.split("Title: ")[1].split("\n")[0]
+            reqs = re.findall(r"^(\d+)\. Requirement:", ev, re.M)
+            shown = [int(n) for n in re.findall(r"Resume line L(\d+):", ev)]
+            missing = [int(n) for n, rest in re.findall(r"^(\d+)\. Requirement:[^\n]*\n   Resume line: (\(nothing found\))", ev, re.M)]
+            return self.send(200, {"message": {"role": "assistant", "content": json.dumps(
+                {"reason": "Read %d requirements for %s from retrieved lines." % (len(reqs), title),
+                 "cites": shown[:2] + [999] + shown[:1], "gaps": missing + [99], "score": min(100, len(reqs) * 5)})}})
         job = prompt.split("<<<JOB")[1].split("JOB>>>")[0]
         lines = sum(1 for l in job.split("\n") if l[:1].isdigit())
         title = job.split("Title: ")[1].split("\n")[0]

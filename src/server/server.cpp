@@ -567,6 +567,14 @@ double llm_opinions(Server &sv, const std::string &resume, const MatchResult &r,
     for (size_t i = 0; i < n; i++)
         pool.emplace_back([&, i] {
             const JobMatch &m = r.jobs[i];
+            if (sv.llm->options().rag) {
+                // Retrieval-augmented: the matcher already found, for every requirement, the
+                // resume line closest to it. The model reads those pairs and nothing else.
+                std::vector<RagItem> items;
+                for (const ReqMatch &q : m.reqs) items.push_back({q.requirement, q.resume_line_index, q.resume_line});
+                out[i] = sv.llm->judge_rag(m.title, m.company, items);
+                return;
+            }
             std::vector<std::string> reqs;
             for (const ReqMatch &q : m.reqs) reqs.push_back(q.requirement);
             out[i] = sv.llm->judge(resume, m.title, m.company, reqs);
@@ -578,8 +586,15 @@ double llm_opinions(Server &sv, const std::string &resume, const MatchResult &r,
 
 std::string llm_json(const LlmVerdict &v) {
     if (!v.ok) return "{\"error\":" + json_string(v.error) + "}";
-    return "{\"score\":" + std::to_string(v.score) + ",\"reason\":" + json_string(v.reason) + ",\"ms\":" +
-           json_number(v.ms, 5) + ",\"cached\":" + (v.cached ? "true" : "false") + "}";
+    std::string o = "{\"score\":" + std::to_string(v.score) + ",\"reason\":" + json_string(v.reason) + ",\"ms\":" +
+                    json_number(v.ms, 5) + ",\"cached\":" + (v.cached ? "true" : "false");
+    if (v.rag) {
+        o += ",\"cites\":[";
+        for (size_t i = 0; i < v.cites.size(); i++)
+            o += std::string(i ? "," : "") + "{\"line\":" + std::to_string(v.cites[i].line) + ",\"text\":" + json_string(v.cites[i].text) + "}";
+        o += "],\"gaps\":" + json_list(v.gaps);
+    }
+    return o + "}";
 }
 
 void handle_match(Server &sv, int fd, const std::string &body) {
@@ -935,7 +950,7 @@ std::string stats_json(Server &sv) {
     }
     if (sv.llm)
         o += ",\"llm\":{\"model\":" + json_string(sv.llm->options().model) + ",\"top\":" + std::to_string(sv.llm->options().top) +
-             ",\"verdicts\":" + std::to_string(sv.n_llm.load()) + ",\"requests\":" + std::to_string(sv.llm->calls()) +
+             ",\"rag\":" + (sv.llm->options().rag ? "true" : "false") + ",\"verdicts\":" + std::to_string(sv.n_llm.load()) + ",\"requests\":" + std::to_string(sv.llm->calls()) +
              ",\"from_cache\":" + std::to_string(sv.llm->cache_hits()) + "}";
     return o + "}";
 }
@@ -1100,6 +1115,7 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
         lo.model = o.llm_model;
         lo.top = o.llm_top;
         lo.timeout_s = o.llm_timeout_s;
+        lo.rag = o.llm_rag;
         sv.llm.reset(new LlmJudge(lo));
         std::string err;
         if (!sv.llm->init(err)) { printf("--llm: %s\n", err.c_str()); return 1; }
@@ -1141,7 +1157,8 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
         printf("  bulk uploads:   %d tries per item, first wait %ld ms, written down in %s/\n", sv.bulk->options().max_attempts,
                sv.bulk->options().backoff_ms, o.bulk_dir.c_str());
         if (bulk_back) printf("  bulk uploads:   %d unfinished items from the last run are back in the line\n", bulk_back);
-        if (sv.llm) printf("  language model: %s at %s, reads the top %d jobs of each match\n", o.llm_model.c_str(), o.llm_url.c_str(), o.llm_top);
+        if (sv.llm) printf("  language model: %s at %s, reads the top %d jobs of each match%s\n", o.llm_model.c_str(), o.llm_url.c_str(), o.llm_top,
+                           o.llm_rag ? " (only the resume lines retrieved for each requirement)" : "");
         else printf("  language model: off (--llm http://127.0.0.1:11434 turns it on)\n");
     }
     fflush(stdout);

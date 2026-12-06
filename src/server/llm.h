@@ -23,6 +23,19 @@ struct LlmOptions {
     int top = 3;                           // how many of the best jobs it looks at per match
     int timeout_s = 60;                    // per request
     int tries = 2;                         // a failed request is tried once more
+    bool rag = false;                      // true: the model is shown only the resume lines the matcher retrieved
+};
+
+// One requirement with the resume line the matcher retrieved for it (line = -1: none).
+struct RagItem {
+    std::string requirement;
+    int line = -1;                         // index into the resume's lines
+    std::string text;                      // that line
+};
+
+struct LlmCite {
+    int line = -1;                         // index into the resume's lines
+    std::string text;
 };
 
 struct LlmVerdict {
@@ -32,6 +45,9 @@ struct LlmVerdict {
     std::string error;                     // why there is no verdict, when ok is false
     double ms = 0;                         // how long the model took (0 when the answer was remembered)
     bool cached = false;
+    bool rag = false;                      // the verdict came from retrieved lines, and cites them
+    std::vector<LlmCite> cites;            // resume lines the model pointed at (only lines it was shown)
+    std::vector<std::string> gaps;         // requirements the model says no line covers
 };
 
 class LlmJudge {
@@ -45,6 +61,10 @@ class LlmJudge {
     LlmVerdict judge(const std::string &resume, const std::string &title, const std::string &company,
                      const std::vector<std::string> &requirements);
 
+    // The retrieval-augmented version: the model reads each requirement next to the one
+    // resume line the matcher picked for it, and has to say which lines its answer rests on.
+    LlmVerdict judge_rag(const std::string &title, const std::string &company, const std::vector<RagItem> &items);
+
     const LlmOptions &options() const { return opt_; }
     long calls() const { return calls_; }             // requests that reached the model
     long cache_hits() const { return hits_; }
@@ -52,10 +72,17 @@ class LlmJudge {
     // The exact text sent to the model (also used by the tests).
     static std::string build_prompt(const std::string &resume, const std::string &title, const std::string &company,
                                     const std::vector<std::string> &requirements);
+    static std::string build_rag_prompt(const std::string &title, const std::string &company,
+                                        const std::vector<RagItem> &items);
+    // Reads the reply to a retrieval prompt. Line numbers the model was not shown, and
+    // requirement numbers that do not exist, are dropped: it cannot cite what it did not read.
+    static bool parse_rag_reply(const std::string &content, const std::vector<RagItem> &items, LlmVerdict &v);
     // Reads the model's reply. Returns false if it is not the JSON that was asked for.
     static bool parse_reply(const std::string &content, int &score, std::string &reason);
 
   private:
+    LlmVerdict ask(const std::string &prompt, const std::string &format, int num_predict,
+                   const std::vector<RagItem> *items);
     LlmOptions opt_;
     std::string host_;
     int port_ = 11434;

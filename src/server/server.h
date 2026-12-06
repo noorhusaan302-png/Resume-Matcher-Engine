@@ -21,6 +21,7 @@ struct ServerOptions {
     std::string llm_model = "qwen2.5:7b";    // which of its models to ask
     int llm_top = 3;                         // how many of the best jobs the model reads per match
     int llm_timeout_s = 60;                  // per request to the model
+    bool llm_rag = false;                    // the model reads the retrieved resume lines, not the whole resume
 };
 
 // Runs until the process is killed. Returns non-zero if it could not start.

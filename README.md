@@ -399,7 +399,7 @@ Off by default. With `--llm`, the best three jobs of each match are also read by
 ```bash
 ollama pull qwen2.5:7b
 ./engine --serve --llm http://127.0.0.1:11434
-# also: --llm-model, --llm-top N, --llm-timeout S
+# also: --llm-model, --llm-top N, --llm-timeout S, --llm-rag (below)
 ```
 
 ```text
@@ -428,6 +428,29 @@ Scoring whole jobs, the larger model picked the same best job as the matcher for
 
 What it costs, on the T4: about 0.9 s for one job and 2.7 s for the top three. The rest of the match takes milliseconds.
 
+**Retrieval-augmented: the model reads only what the matcher found (`--llm-rag`)**
+
+By default the model is handed the whole resume. With `--llm-rag` it is handed the matcher's own retrieval instead: each requirement of the job, and under it the one resume line the matcher picked for that requirement (or a note that nothing was found). This is retrieval-augmented generation (RAG): a search step picks the evidence, and the language model writes its answer from that evidence only.
+
+```bash
+./engine --serve --llm http://127.0.0.1:11434 --llm-rag
+```
+
+The model then also has to say which lines its answer rests on, and which requirements nothing covers:
+
+```json
+"llm": {
+  "score": 70,
+  "reason": "Python and SQL pipeline work matches; no React experience shown.",
+  "cites": [{"line": 2, "text": "Built a data pipeline in Python and SQL."}],
+  "gaps": ["Experience with React on project 2"]
+}
+```
+
+The engine checks those against what it sent. A line number the model was not shown is dropped, so it cannot cite something it did not read, and a requirement number that does not exist is dropped too. The page shows the cited lines under the model's sentence.
+
+What this has and has not been tested with: the request, the checks on the reply, the page, and the failure cases are tested against the stand-in server (`tests/test_llm_server.py`). It has **not yet been measured against a real model**, so there is no accuracy or speed number for it here, and it is off unless asked for. One known trade-off: the model sees one line per requirement, so a requirement that is only met by two lines together can look unmet.
+
 ---
 
 ## Text Generation (GPT-2)
@@ -453,7 +476,7 @@ curl http://127.0.0.1:8080/v1/match \
 
 | Route | What it does |
 | :--- | :--- |
-| `POST /v1/match` | `resume`, `top_k`, `threshold`. Jobs ranked by fit, with every requirement scored. With `--llm`, the top jobs also carry `llm: {score, reason}`; `"llm": false` skips it. Retrieval fields are listed below |
+| `POST /v1/match` | `resume`, `top_k`, `threshold`. Jobs ranked by fit, with every requirement scored. With `--llm`, the top jobs also carry `llm: {score, reason}` (with `--llm-rag` also `cites` and `gaps`); `"llm": false` skips it. Retrieval fields are listed below |
 | `GET /v1/jobs`, `POST /v1/jobs` | List the saved jobs, or add one: `title`, `company`, `url`, `text` |
 | `DELETE /v1/jobs/{id}` | Remove a job |
 | `POST /v1/parse` | `resume`. Returns it as fields: name, education, skills, projects, jobs |
@@ -568,7 +591,7 @@ python tests/test_llm_server.py   # language-model step: model down, slow, or no
 ALL PASSED
 ```
 
-`make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 21. All pass.
+`make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 31. All pass.
 
 The bulk area of the page has its own check, `tools/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file.
 

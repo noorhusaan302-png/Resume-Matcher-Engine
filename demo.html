@@ -295,6 +295,10 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .reqs li.no .sc{color:var(--faint)}
 .reqs li.no .rq{color:var(--muted)}
 .llm{margin-top:14px;padding:10px 12px;border-left:2px solid var(--accent);background:var(--accent-soft);font-size:.9rem;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.llm .ev{flex-basis:100%;margin:2px 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--muted)}
+.llm .ev li{margin-top:4px;overflow-wrap:anywhere}
+.llm .ev q{color:var(--ink)}
+.llm .ev .lab{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-right:6px}
 .llm .kind{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
 .reqs .kind{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-left:8px;white-space:nowrap}
 .reqs .from{font-family:var(--mono);font-size:.76rem;color:var(--faint);margin-top:4px;overflow-wrap:anywhere}
@@ -1443,6 +1447,23 @@ function card(job, i, lines, pdf) {
   if (job.llm && job.llm.reason) {
     const op = el("div", "llm");
     op.append(el("span", "kind", "second opinion " + job.llm.score + "%"), el("span", "", job.llm.reason));
+    // With --llm-rag the model only read retrieved resume lines, and says which ones it used.
+    const cites = job.llm.cites || [], gaps = job.llm.gaps || [];
+    if (cites.length || gaps.length) {
+      const ev = el("ul", "ev");
+      for (const ct of cites) {
+        const li = el("li", ""), q = el("q", "", ct.text);
+        li.append(el("span", "lab", "from line " + (ct.line + 1)), q);
+        ev.append(li);
+      }
+      for (const g of gaps.slice(0, 3)) {
+        const li = el("li", "");
+        li.append(el("span", "lab", "not covered"), document.createTextNode(g));
+        ev.append(li);
+      }
+      if (gaps.length > 3) ev.append(el("li", "", "and " + (gaps.length - 3) + " more not covered"));
+      op.append(ev);
+    }
     c.append(op);
   }
 

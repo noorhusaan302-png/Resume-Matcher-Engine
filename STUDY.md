@@ -693,7 +693,26 @@ The resume is text from outside, and it ends up inside the prompt. Someone could
 The same resume against the same job gives the same answer, so asking twice only costs time. The second time takes 0 ms.
 
 **How is it tested without a model?**
-`tools/fake_ollama.py` is a small server that answers like Ollama and can be told to fail once, answer nonsense, or be slow. `test_llm_server.py` runs the engine against it and checks every case (21 checks).
+`tools/fake_ollama.py` is a small server that answers like Ollama and can be told to fail once, answer nonsense, or be slow. `test_llm_server.py` runs the engine against it and checks every case (31 checks).
+
+**What is RAG, and where is it here?**
+RAG is retrieval-augmented generation. Two steps: a search step retrieves the pieces of text that matter, then a language model writes its answer using those pieces. The point is that the model answers from evidence you picked, not from everything, and not from memory.
+The matcher already does the retrieval: for every requirement it finds the closest resume line. With `--llm-rag` the model is shown exactly those pairs (requirement, then the retrieved line with its line number) and not the whole resume. See `build_rag_prompt` in `llm.cpp`.
+
+**What does the model send back in that mode?**
+Four things: the sentence, the score, `cites` (the line numbers its answer rests on, at most three) and `gaps` (the numbers of the requirements no line meets).
+
+**Why make it cite line numbers?**
+So the answer can be checked. A sentence alone has to be trusted. A sentence that points at line 7 can be opened and read. The page shows the cited lines under the sentence.
+
+**What stops the model citing a line that does not exist?**
+The engine keeps the list of lines it sent. `parse_rag_reply` drops any cited number that is not on that list, any repeat, and any requirement number outside 1 to the number sent. The model cannot cite what it was not shown. The test sends a fake reply citing line 999 and requirement 99 and checks both are gone.
+
+**What does RAG gain and lose here?**
+Gain: a shorter prompt (lines instead of a whole resume), an answer tied to evidence, and less room for text elsewhere in the resume to steer the model. Lose: the model only sees one line per requirement. If a requirement is met by two lines together, or the matcher retrieved the wrong line, the model cannot recover it. The quality of the answer is capped by the quality of the retrieval. That is true of every RAG system.
+
+**Is it better than giving the whole resume?**
+Not known yet. It is tested for correctness against the stand-in server, but not measured against a real model. Say that plainly if asked. The honest next step is to run `tools/eval_llm.py` both ways on the labelled lines and compare.
 
 ## Bulk uploads
 
