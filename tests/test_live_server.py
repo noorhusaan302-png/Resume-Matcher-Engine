@@ -150,7 +150,8 @@ try:
     check("no filter: all jobs are scored and none hidden", set(names) == set(JOBS) and base["jobs_hidden"] == 0 and base["below_min_fit"] == 0, names)
     check("a match carries the list fields", all("posted" in j and "source" in j and "no_sponsorship" in j for j in base["jobs"]))
     fit = {name_of[j["id"]]: j["fit"] for j in base["jobs"]}
-    check("jobs come best first", [j["fit"] for j in base["jobs"]] == sorted((j["fit"] for j in base["jobs"]), reverse=True))
+    order = lambda jobs: [(bool(j.get("title_only")), -j["fit"]) for j in jobs]      # jobs with a description first, each group best first
+    check("jobs come best first, the ones scored on a title alone after the rest", order(base["jobs"]) == sorted(order(base["jobs"])))
 
     # ------------------------------------------------------------ posted within
     m, names = match(posted_within_hours=48)
@@ -221,7 +222,7 @@ try:
         expect = {k for k, v in fit.items() if v >= bar}
         check("min_fit keeps the jobs at or over the bar", set(names) == expect and 0 < len(expect) < len(JOBS), (names, bar))
         check("...and counts the ones under it", m["below_min_fit"] == len(JOBS) - len(expect), m["below_min_fit"])
-        check("...and what is left is still best first", [j["fit"] for j in m["jobs"]] == sorted((j["fit"] for j in m["jobs"]), reverse=True))
+        check("...and what is left is still best first", order(m["jobs"]) == sorted(order(m["jobs"])))
     m, names = match(min_fit=max(0.0, lo - 0.01))
     check("a bar under every score keeps every job", set(names) == set(JOBS) and m["below_min_fit"] == 0, names)
     if hi < 0.98:
