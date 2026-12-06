@@ -462,6 +462,8 @@ The answer says how many jobs the filters hid (`jobs_hidden`) and how many were 
 | Time to fetch, first run | about 25 roles a minute at one request a second per site, so about an hour. Later runs only fetch new roles |
 | Loading the 1,410 jobs, T4 | 120 s: 11.7 jobs a second, 29,582 lines through the model |
 | Loading them, 2-core CPU | about 0.7 jobs a second (977 jobs after 1,424 s), so over half an hour the first time |
+| Loading them, MacBook Pro (Apple silicon, CPU build) | 146 s the first time for 1,401 jobs, about 9.6 jobs a second, with `./engine --serve --live` and no `embed_cache.bin` (measured later the same day) |
+| Loading them again, same Mac | 16 s into an empty job file: every line's embedding came from `embed_cache.bin`, so nothing went through the model |
 | One match against the list, T4 | about 180 ms, with or without filters, 50 jobs returned |
 | CPU build against GPU build | 600 job scores compared, largest difference 0.0001 |
 
