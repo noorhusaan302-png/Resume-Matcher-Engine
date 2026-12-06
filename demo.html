@@ -202,6 +202,9 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .verdict.strong{background:var(--ok-soft);color:var(--ok)}
 .verdict.part{background:var(--mid-soft);color:var(--mid)}
 .verdict.weak{background:var(--bad-soft);color:var(--bad)}
+.verdict.plain{background:none;border:1px solid var(--rule);color:var(--muted)}
+.card.titleonly .fit b{color:var(--muted)}
+.titlenote{font-size:.86rem;color:var(--muted);margin:0 0 12px}
 .fit .verdict{display:table;margin:7px 0 0 auto;font-size:.64rem}
 .fit .verdict.strong{color:var(--ok)}.fit .verdict.part{color:var(--mid)}.fit .verdict.weak{color:var(--bad)}
 .meter{height:3px;background:var(--rule)}
@@ -482,6 +485,7 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
     <div class="checks">
       <label><input id="fspons" type="checkbox"> Hide roles that do not sponsor</label>
       <label><input id="fcit" type="checkbox"> Hide U.S. citizen only roles</label>
+      <label><input id="fdesc" type="checkbox"> Hide roles with no description</label>
       <label><input id="fapplied" type="checkbox"> Hide roles I marked applied <span class="n" id="appliedn"></span></label>
     </div>
   </div>
@@ -1534,6 +1538,7 @@ function liveFilters() {
   if (+$("fmin").value > 0) f.min_fit = +$("fmin").value;
   if ($("fspons").checked) f.hide_no_sponsorship = true;
   if ($("fcit").checked) f.hide_citizen_only = true;
+  if ($("fdesc").checked) f.hide_title_only = true;
   if ($("fapplied").checked) {
     const ids = Object.keys(appliedMap()).filter(id => /^[0-9a-f]{1,32}$/.test(id)).slice(0, MAX_APPLIED);
     if (ids.length) f.exclude = ids;
@@ -1545,7 +1550,7 @@ const FILTER_KEY = "live-filters";
 function saveFilters() {
   try {
     localStorage.setItem(FILTER_KEY, JSON.stringify({ within: $("fwithin").value, cat: $("fcat").value, min: $("fmin").value,
-      spons: $("fspons").checked, cit: $("fcit").checked, applied: $("fapplied").checked }));
+      spons: $("fspons").checked, cit: $("fcit").checked, desc: $("fdesc").checked, applied: $("fapplied").checked }));
   } catch (e) {}
 }
 (function restoreFilters() {
@@ -1555,9 +1560,9 @@ function saveFilters() {
     if (["", "48", "168", "720"].includes(f.within)) $("fwithin").value = f.within;
     if (["", "software", "ai", "hardware", "quant", "product"].includes(f.cat)) $("fcat").value = f.cat;
     if (+f.min >= 0 && +f.min <= 0.95) { $("fmin").value = f.min; $("fmin").dispatchEvent(new Event("input")); }
-    $("fspons").checked = f.spons === true; $("fcit").checked = f.cit === true; $("fapplied").checked = f.applied === true;
+    $("fspons").checked = f.spons === true; $("fcit").checked = f.cit === true; $("fdesc").checked = f.desc === true; $("fapplied").checked = f.applied === true;
   }
-  for (const id of ["fwithin", "fcat", "fmin", "fspons", "fcit", "fapplied"]) $(id).addEventListener("change", saveFilters);
+  for (const id of ["fwithin", "fcat", "fmin", "fspons", "fcit", "fdesc", "fapplied"]) $(id).addEventListener("change", saveFilters);
 })();
 
 // The line under a listed job's company, and its tags.
@@ -1569,7 +1574,7 @@ function listedParts(job) {
   else if (job.no_sponsorship) row.append(el("span", "tag warn", "no sponsorship"));
   if (job.title_only) {
     const t = el("span", "tag plain", "description not available");
-    t.title = "The job description could not be fetched, so this score is from the title alone. Open the post to read it.";
+    t.title = "The job description could not be fetched, so this score is from the title alone. Open the post to read the real requirements.";
     row.append(t);
   }
   if (job.source) row.append(el("span", "tag plain", "from " + job.source.replace(", ", " and ")));
@@ -1592,7 +1597,10 @@ function card(job, i, lines, pdf) {
   const listed = job.source ? listedParts(job) : null;
   if (listed && listed.where) mid.append(el("div", "where", listed.where));
   const fit = el("div", "fit");
-  fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", job.matched + " of " + job.total + " requirements met"), verdict(job.fit));
+  // No description was fetched: the score compares the resume with the job's title, nothing more. Say that
+  // instead of counting "requirements" and calling it a strong match.
+  if (job.title_only) fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", "from the title only"), el("span", "verdict plain", "title match"));
+  else fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", job.matched + " of " + job.total + " requirements met"), verdict(job.fit));
   top.append(el("span", "rank", String(i + 1).padStart(2, "0")), mid, fit);
   const meter = el("div", "meter"), bar = el("i");
   meter.append(bar);
@@ -1661,12 +1669,16 @@ function card(job, i, lines, pdf) {
   if (acts.childElementCount) c.append(acts);
 
   const d = el("details"), list = el("ul", "reqs");
-  d.append(el("summary", "", "line by line"));
+  d.append(el("summary", "", job.title_only ? "what this score is from" : "line by line"));
+  if (job.title_only) {
+    c.classList.add("titleonly");
+    d.append(el("p", "titlenote", "The description of this job could not be fetched, so these are not its requirements. The lines below are made from the job title, and the score only says how close your resume is to that title. Open the post to read what it really asks for."));
+  }
   for (const r of job.requirements) {
     const li = el("li", r.matched ? "" : "no");
     const right = el("div");
     const rq = el("div", "rq", r.text);
-    rq.append(el("span", "kind", r.kind));
+    rq.append(el("span", "kind", job.title_only ? "from the title" : r.kind));
     right.append(rq);
     right.append(r.matched ? el("div", "from", r.resume_line) : el("div", "from none", "nothing in the resume comes close"));
     li.append(el("span", "sc", Math.round(r.score * 100) + "%"), right);
@@ -1722,7 +1734,7 @@ async function match() {
 $("mgo").addEventListener("click", match);
 $("narrowclear").addEventListener("click", () => {
   $("fwithin").value = ""; $("fcat").value = ""; $("fmin").value = 0; $("fmin").dispatchEvent(new Event("input"));
-  $("fspons").checked = $("fcit").checked = $("fapplied").checked = false;
+  $("fspons").checked = $("fcit").checked = $("fdesc").checked = $("fapplied").checked = false;
   saveFilters();
   match();
 });

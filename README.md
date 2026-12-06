@@ -424,7 +424,7 @@ What building the list does (the workflow, or a run by hand):
 1. **Reads both lists.** Each list keeps a `listings.json` next to its README. That file is read first, and the README table is the fallback if the file cannot be read. Closed roles, hidden roles and other terms (last summer, fall, winter) are dropped.
 2. **Merges them.** A role that is on both lists is kept once and credited to both. Two records are the same role when they link to the same posting, or when the company and title are the same and they share a city. "NYC" and "New York, NY" count as one city.
 3. **Fetches each description.** The lists only hold a link. Most links point at a hiring system that has its own public feed, and the feed is asked instead of scraping the page: Greenhouse, Lever, Ashby, Workday, Oracle and SmartRecruiters. For any other site the page's `JobPosting` data is read (the block career sites put there for search engines). `--browser` adds a headless browser as a last try. vanshb03's links are short links, so they are followed first.
-4. **Keeps what it could not fetch.** A role with no description is still loaded, scored on its title alone, and marked "description not available" on the page.
+4. **Keeps what it could not fetch.** A role with no description is still loaded and scored on its title alone. The page marks it "description not available", shows its score as "from the title only" instead of counting requirements, and ranks it after every role that has a real description.
 5. **Loads the engine** through the bulk route, then removes the listed jobs this run did not bring, because they left the lists. Jobs you added by hand are never touched. A run that could not read either list, or whose jobs were mostly refused, removes nothing.
 
 A description is fetched once and kept in `data/live_cache/`, so the next run only asks for new roles. Requests to one site are spaced a second apart, and a failed fetch is tried again after three days.
@@ -438,6 +438,7 @@ A description is fetched once and kept in `data/live_cache/`, so the next run on
 | Minimum match | `"min_fit": 0.7` |
 | Hide roles that do not sponsor | `"hide_no_sponsorship": true` |
 | Hide U.S. citizen only roles | `"hide_citizen_only": true` |
+| Hide roles with no description | `"hide_title_only": true` |
 | Hide roles I marked applied | `"exclude": ["job id", ...]` |
 
 The answer says how many jobs the filters hid (`jobs_hidden`) and how many were under the minimum (`below_min_fit`).
@@ -588,7 +589,7 @@ Extra fields for `POST /v1/match`:
 | :--- | :--- |
 | `"retrieve"` | `"hybrid"`, `"dense"` or `"keyword"`: how the candidate jobs are picked |
 | `"candidates"` | 1 to 3000: how many jobs go on to scoring |
-| `"posted_within_hours"`, `"category"`, `"hide_no_sponsorship"`, `"hide_citizen_only"`, `"exclude"`, `"min_fit"` | The job-list filters, see [Live Internship List](#live-internship-list) |
+| `"posted_within_hours"`, `"category"`, `"hide_no_sponsorship"`, `"hide_citizen_only"`, `"hide_title_only"`, `"exclude"`, `"min_fit"` | The job-list filters, see [Live Internship List](#live-internship-list) |
 | `"debug": true` | Adds `candidate_ids` to the answer: the job ids in retrieval order |
 | `"dense_weight"`, `"keyword_weight"` | The merge weights for this request. Only read with `"debug": true` |
 

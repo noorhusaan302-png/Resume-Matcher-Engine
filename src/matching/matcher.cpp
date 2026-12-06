@@ -1038,7 +1038,12 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
         std::stable_sort(jm.reqs.begin(), jm.reqs.end(), [](const ReqMatch &a, const ReqMatch &b) { return a.score > b.score; });
         res.jobs.push_back(std::move(jm));
     }
-    std::stable_sort(res.jobs.begin(), res.jobs.end(), [](const JobMatch &a, const JobMatch &b) { return a.fit > b.fit; });
+    // A job with no fetched description is scored on its title alone, which says little: those go
+    // after every job that was scored on its real requirements, each group best first.
+    std::stable_sort(res.jobs.begin(), res.jobs.end(), [](const JobMatch &a, const JobMatch &b) {
+        if (a.meta.title_only != b.meta.title_only) return !a.meta.title_only;
+        return a.fit > b.fit;
+    });
     if ((int)res.jobs.size() > top_k) res.jobs.resize(top_k);
     res.seconds = now_s() - t0;
     res.t_score = res.seconds - res.t_embed - res.t_search - res.t_keyword - res.t_rerank;   // comparing lines, the scorer, sorting

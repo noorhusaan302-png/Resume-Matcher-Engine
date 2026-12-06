@@ -13,7 +13,7 @@
 //                             "candidates": N (how many go on to scoring), "debug": true (adds "candidate_ids";
 //                             with debug, "dense_weight" and "keyword_weight" set the fusion weights)
 //                             Filters: "posted_within_hours": N, "hide_no_sponsorship": true,
-//                             "hide_citizen_only": true, "category": "software" or a list
+//                             "hide_citizen_only": true, "hide_title_only": true, "category": "software" or a list
 //                             "exclude": [job ids] (hidden jobs are never candidates), "min_fit": 0..1
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
@@ -709,11 +709,11 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         }
         mo.filter.posted_after = (long long)time(nullptr) - (long long)(h.n * 3600);
     }
-    for (const char *key : {"hide_no_sponsorship", "hide_citizen_only"}) {
+    for (const char *key : {"hide_no_sponsorship", "hide_citizen_only", "hide_title_only"}) {
         const Json &v = j[key];
         if (v.is_null()) continue;
         if (!v.is_bool()) { send_error(fd, 400, std::string(key) + " must be true or false"); return; }
-        (key[5] == 'n' ? mo.filter.hide_no_sponsorship : mo.filter.hide_citizen_only) = v.b;
+        (key[5] == 'n' ? mo.filter.hide_no_sponsorship : key[5] == 'c' ? mo.filter.hide_citizen_only : mo.filter.hide_title_only) = v.b;
     }
     // "category": "software", or a list of them. Only jobs of those kinds are looked at.
     if (!j["category"].is_null()) {

@@ -62,15 +62,17 @@ struct JobMeta {
 struct JobFilter {
     long long posted_after = 0;            // unix seconds; 0 = no limit. A job with no known date is hidden when this is set.
     bool hide_no_sponsorship = false, hide_citizen_only = false;
+    bool hide_title_only = false;          // leave out jobs whose description could not be fetched
     std::vector<std::string> categories;   // empty = every kind. Otherwise only jobs whose category is in the list.
     std::unordered_set<std::string> exclude;   // job ids to leave out (the page sends the ones a person marked "applied")
-    bool any() const { return posted_after > 0 || hide_no_sponsorship || hide_citizen_only || !categories.empty() || !exclude.empty(); }
+    bool any() const { return posted_after > 0 || hide_no_sponsorship || hide_citizen_only || hide_title_only || !categories.empty() || !exclude.empty(); }
     bool allows(const std::string &id, const JobMeta &m) const { return !exclude.count(id) && allows(m); }
     bool allows(const JobMeta &m) const {
         if (!categories.empty() && std::find(categories.begin(), categories.end(), m.category) == categories.end()) return false;
         if (posted_after > 0 && m.posted < posted_after) return false;
         if (hide_no_sponsorship && m.no_sponsorship) return false;
         if (hide_citizen_only && m.citizen_only) return false;
+        if (hide_title_only && m.title_only) return false;
         return true;
     }
 };

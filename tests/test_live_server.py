@@ -168,6 +168,10 @@ try:
     check("hide no-sponsorship drops only that job", set(names) == set(JOBS) - {"nospons"} and m["jobs_hidden"] == 1, names)
     m, names = match(hide_citizen_only=True)
     check("hide citizen-only drops only that job", set(names) == set(JOBS) - {"citizen"} and m["jobs_hidden"] == 1, names)
+    m, names = match(hide_title_only=True)
+    check("hide roles with no description drops only the title-only job", set(names) == set(JOBS) - {"titled"} and m["jobs_hidden"] == 1, names)
+    m, names = match()
+    check("a job scored on its title alone is ranked after every job with a real description", names[-1] == "titled", names)
     m, names = match(hide_no_sponsorship=True, hide_citizen_only=True, posted_within_hours=48)
     check("all three filters together", set(names) == {"fresh", "titled", "weak"} and m["jobs_hidden"] == 5, names)
     m, names = match(hide_no_sponsorship=False, hide_citizen_only=False)
@@ -229,7 +233,7 @@ try:
     # ------------------------------------------------------------ bad filter values
     for what, extra in [("posted_within_hours as text", {"posted_within_hours": "2d"}), ("posted_within_hours of zero", {"posted_within_hours": 0}),
                         ("a negative window", {"posted_within_hours": -3}), ("a window over a year", {"posted_within_hours": 99999}),
-                        ("hide_no_sponsorship as text", {"hide_no_sponsorship": "true"}), ("hide_citizen_only as a number", {"hide_citizen_only": 1}),
+                        ("hide_no_sponsorship as text", {"hide_no_sponsorship": "true"}), ("hide_citizen_only as a number", {"hide_citizen_only": 1}), ("hide_title_only as text", {"hide_title_only": "yes"}),
                         ("min_fit over 1", {"min_fit": 70}), ("min_fit as text", {"min_fit": "0.7"}),
                         ("exclude as text", {"exclude": "abc"}), ("exclude with a number in it", {"exclude": ["abc", 5]}),
                         ("exclude with an id that is too long", {"exclude": ["x" * 40]}),
