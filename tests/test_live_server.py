@@ -150,7 +150,8 @@ try:
     check("no filter: all jobs are scored and none hidden", set(names) == set(JOBS) and base["jobs_hidden"] == 0 and base["below_min_fit"] == 0, names)
     check("a match carries the list fields", all("posted" in j and "source" in j and "no_sponsorship" in j for j in base["jobs"]))
     fit = {name_of[j["id"]]: j["fit"] for j in base["jobs"]}
-    check("jobs come best first", [j["fit"] for j in base["jobs"]] == sorted((j["fit"] for j in base["jobs"]), reverse=True))
+    order = lambda jobs: [(bool(j.get("title_only")), -j["fit"]) for j in jobs]      # jobs with a description first, each group best first
+    check("jobs come best first, the ones scored on a title alone after the rest", order(base["jobs"]) == sorted(order(base["jobs"])))
 
     # ------------------------------------------------------------ posted within
     m, names = match(posted_within_hours=48)
@@ -168,6 +169,10 @@ try:
     check("hide no-sponsorship drops only that job", set(names) == set(JOBS) - {"nospons"} and m["jobs_hidden"] == 1, names)
     m, names = match(hide_citizen_only=True)
     check("hide citizen-only drops only that job", set(names) == set(JOBS) - {"citizen"} and m["jobs_hidden"] == 1, names)
+    m, names = match(hide_title_only=True)
+    check("hide roles with no description drops only the title-only job", set(names) == set(JOBS) - {"titled"} and m["jobs_hidden"] == 1, names)
+    m, names = match()
+    check("a job scored on its title alone is ranked after every job with a real description", names[-1] == "titled", names)
     m, names = match(hide_no_sponsorship=True, hide_citizen_only=True, posted_within_hours=48)
     check("all three filters together", set(names) == {"fresh", "titled", "weak"} and m["jobs_hidden"] == 5, names)
     m, names = match(hide_no_sponsorship=False, hide_citizen_only=False)
@@ -217,7 +222,7 @@ try:
         expect = {k for k, v in fit.items() if v >= bar}
         check("min_fit keeps the jobs at or over the bar", set(names) == expect and 0 < len(expect) < len(JOBS), (names, bar))
         check("...and counts the ones under it", m["below_min_fit"] == len(JOBS) - len(expect), m["below_min_fit"])
-        check("...and what is left is still best first", [j["fit"] for j in m["jobs"]] == sorted((j["fit"] for j in m["jobs"]), reverse=True))
+        check("...and what is left is still best first", order(m["jobs"]) == sorted(order(m["jobs"])))
     m, names = match(min_fit=max(0.0, lo - 0.01))
     check("a bar under every score keeps every job", set(names) == set(JOBS) and m["below_min_fit"] == 0, names)
     if hi < 0.98:
@@ -229,7 +234,7 @@ try:
     # ------------------------------------------------------------ bad filter values
     for what, extra in [("posted_within_hours as text", {"posted_within_hours": "2d"}), ("posted_within_hours of zero", {"posted_within_hours": 0}),
                         ("a negative window", {"posted_within_hours": -3}), ("a window over a year", {"posted_within_hours": 99999}),
-                        ("hide_no_sponsorship as text", {"hide_no_sponsorship": "true"}), ("hide_citizen_only as a number", {"hide_citizen_only": 1}),
+                        ("hide_no_sponsorship as text", {"hide_no_sponsorship": "true"}), ("hide_citizen_only as a number", {"hide_citizen_only": 1}), ("hide_title_only as text", {"hide_title_only": "yes"}),
                         ("min_fit over 1", {"min_fit": 70}), ("min_fit as text", {"min_fit": "0.7"}),
                         ("exclude as text", {"exclude": "abc"}), ("exclude with a number in it", {"exclude": ["abc", 5]}),
                         ("exclude with an id that is too long", {"exclude": ["x" * 40]}),
