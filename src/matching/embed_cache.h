@@ -14,7 +14,9 @@
 
 class EmbedCache {
   public:
-    explicit EmbedCache(size_t capacity = 20000) : cap_(capacity) {}
+    // 60,000 lines: the live internship list alone is about 30,000 (1,400 posts), and a line that fell out of
+    // the cache has to go through the model again the next time the server starts.
+    explicit EmbedCache(size_t capacity = 60000) : cap_(capacity) {}
     ~EmbedCache() { if (file_) fclose(file_); }
 
     // Load entries saved earlier and keep the file open to append new ones.

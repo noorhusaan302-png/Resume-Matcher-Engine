@@ -1490,6 +1490,16 @@ function setApplied(job, on) {
     for (const id of ids.sort((a, b) => (d[a].t || 0) - (d[b].t || 0)).slice(0, ids.length - MAX_APPLIED)) delete d[id];
   try { localStorage.setItem(APPLIED_KEY, JSON.stringify(d)); return true; } catch (e) { return false; }
 }
+// The list fills and refreshes by itself on the server (--live), so the line is brought up to date now and then
+// without a reload. Only the count and the time: the page's own boxes are left alone.
+setInterval(() => {
+  if (document.hidden) return;
+  fetch("/stats").then(r => r.json()).then(s => { if (s && s.matcher) { drawLive(s.job_list); J.listed = s.job_list ? s.job_list.jobs : 0; liveNote(); } }).catch(() => {});
+}, 30000);
+function liveNote() {
+  const all = (J.jobs ? J.jobs.length : 0) + (J.listed || 0);
+  $("mnote").textContent = all ? "against " + all.toLocaleString() + (all === 1 ? " saved job" : " saved jobs") : "";
+}
 function drawAppliedCount() {
   const n = Object.keys(appliedMap()).length;
   $("appliedn").textContent = n ? "(" + n + ")" : "";

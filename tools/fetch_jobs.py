@@ -6,6 +6,8 @@ description from the company's hiring system, and loads the result into the engi
     python tools/fetch_jobs.py --push http://127.0.0.1:8080     # ...and load it into a running engine
     python tools/fetch_jobs.py --push http://127.0.0.1:8080 --every 6h   # keep doing that
     python tools/fetch_jobs.py --load data/live_jobs.json --push http://127.0.0.1:8080   # load a file written earlier
+    python tools/fetch_jobs.py --ready --push http://127.0.0.1:8080 --every 6h   # what ./engine --serve --live runs:
+                                                # take the list the repo's workflow already built (seconds, not an hour)
 
 Powered by the lists kept by SimplifyJobs (github.com/SimplifyJobs/Summer2027-Internships)
 and vanshb03 (github.com/vanshb03/Summer2027-Internships). This script only reads them.
@@ -37,6 +39,10 @@ SOURCES = {
         "page": "https://github.com/vanshb03/Summer2027-Internships",
     },
 }
+# The finished list that .github/workflows/fetch-jobs.yml publishes every 6 hours. Taking it costs one download;
+# building the same list here costs a request to every job's site.
+READY_URL = "https://raw.githubusercontent.com/noorhusaan302-png/Resume-Matcher-Engine/live-jobs/data/live_jobs.json"
+READY_MAX_AGE = 24 * 3600         # an older ready-made list is not trusted: the roles are fetched here instead
 USER_AGENT = "Resume-Matcher-Engine job fetcher (+https://github.com/noorhusaan302-png/Resume-Matcher-Engine)"
 CATEGORIES = ("software", "ai", "quant", "hardware", "product", "other")
 MAX_TEXT = 58000                 # the engine refuses a job text over 60,000 bytes
@@ -722,7 +728,10 @@ def push(base, jobs, now, log=print, chunk=100, wait=6 * 3600):
                 time.sleep(0.5)
         return refused
 
-    refused = upload(jobs)
+    try:
+        refused = upload(jobs)
+    except OSError as e:                                      # the engine went away in the middle of the upload
+        raise RuntimeError("lost the engine at %s during the upload (%s)" % (base, e))
     # A real description the engine cannot use (it found only boilerplate in it: 7 of 1,410 on the first real
     # run) is sent once more with the title as its text, so the role is still listed, marked title-only.
     again = []
@@ -734,17 +743,24 @@ def push(base, jobs, now, log=print, chunk=100, wait=6 * 3600):
             if len(result["reasons"]) < 5: result["reasons"].append(json.dumps(f)[:200])
     if again:
         result["retried_title_only"] = len(again)
-        for job, f in upload(again):
+        try:
+            left = upload(again)
+        except OSError as e:
+            raise RuntimeError("lost the engine at %s during the upload (%s)" % (base, e))
+        for job, f in left:
             result["failed"] += 1
             if len(result["reasons"]) < 5: result["reasons"].append(json.dumps(f)[:200])
     # A listed job this run did not bring carries an older "fetched" time. Only removed when the upload
     # went well: a run that fetched nothing must not empty the engine.
     if jobs and result["failed"] <= len(jobs) // 2:
-        code, after = _call(base, "/v1/jobs")
-        for j in after.get("data", []) if code == 200 else []:
-            if j.get("source") and j.get("fetched", 0) < int(now):
-                code, _ = _call(base, "/v1/jobs/" + j["id"], method="DELETE")
-                result["removed"] += code == 200
+        try:
+            code, after = _call(base, "/v1/jobs")
+            for j in after.get("data", []) if code == 200 else []:
+                if j.get("source") and j.get("fetched", 0) < int(now):
+                    code, _ = _call(base, "/v1/jobs/" + j["id"], method="DELETE")
+                    result["removed"] += code == 200
+        except OSError as e:
+            raise RuntimeError("lost the engine at %s while removing old roles (%s)" % (base, e))
     return result
 
 
@@ -787,13 +803,61 @@ def write_file(path, jobs, stats, now):
 def load_file(path):
     """A file write_file() wrote -> (jobs, the time of that run). Raises ValueError when it is something else."""
     with open(path, encoding="utf-8") as f:
-        d = json.load(f)
+        return parse_file(f.read())
+
+
+def parse_file(text):
+    """The text of a file write_file() wrote -> (jobs, the time of that run). Raises ValueError otherwise."""
+    d = json.loads(text)
     if not isinstance(d, dict) or not isinstance(d.get("jobs"), list) or not isinstance(d.get("updated"), int):
         raise ValueError("not a file written by fetch_jobs.py")
     jobs = [j for j in d["jobs"] if isinstance(j, dict) and isinstance(j.get("title"), str) and isinstance(j.get("text"), str)]
     if len(jobs) != len(d["jobs"]):
         raise ValueError("%d of its jobs have no title or text" % (len(d["jobs"]) - len(jobs)))
     return jobs, d["updated"]
+
+
+def ready_list(http, url, now, max_age=READY_MAX_AGE):
+    """The list somebody else already built (the repo's workflow) -> (jobs, its time, ""), or (None, 0, why not).
+    It is turned down when it cannot be had, is not such a file, is empty, or is older than max_age."""
+    status, _, body = http.get(url, accept="application/json")
+    if status != 200:
+        return None, 0, "the ready-made list answered %s" % (status or "nothing")
+    try:
+        jobs, at = parse_file(body)
+    except ValueError as e:
+        return None, 0, "the ready-made list cannot be read (%s)" % str(e)[:80]
+    if not jobs:
+        return None, 0, "the ready-made list is empty"
+    if now - at > max_age:
+        return None, 0, "the ready-made list is %.0f hours old" % ((now - at) / 3600)
+    if at > now + 3600:
+        return None, 0, "the ready-made list is dated in the future"
+    return jobs, at, ""
+
+
+def engine_has(base, at, n_jobs):
+    """Does the engine already hold the list of that time? (It keeps its jobs across a restart, so loading
+    the same list again would only cost time.) Any doubt, or an engine that cannot be asked, counts as no."""
+    try:
+        code, st = _call(base, "/stats", timeout=10)
+    except OSError:
+        return False
+    have = st.get("job_list") if code == 200 and isinstance(st, dict) else None
+    if not isinstance(have, dict):
+        return False
+    return have.get("updated") == int(at) and n_jobs > 0 and have.get("jobs", 0) >= 0.9 * n_jobs
+
+
+def pid_alive(pid):
+    """Is that process still there? Used by --while-pid, so a helper started by the engine stops with it."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, OSError):
+        return True
+    return True
 
 
 def parse_every(s):
@@ -803,12 +867,30 @@ def parse_every(s):
     return float(m.group(1)) * {"m": 60, "h": 3600, "d": 86400}[m.group(2)]
 
 
+def _sleep(seconds, pid=None, step=2.0, sleep=time.sleep):
+    """Waits that long. With a pid, looks every couple of seconds whether that process is still there
+    and gives up (returns False) once it is gone."""
+    if not pid:
+        sleep(seconds)
+        return True
+    left = seconds
+    while left > 0:
+        if not pid_alive(pid):
+            return False
+        sleep(min(step, left))
+        left -= step
+    return pid_alive(pid)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Read the GitHub internship lists and load the roles into the engine.")
     ap.add_argument("--out", default="data/live_jobs.json", help="where the job list is written")
     ap.add_argument("--cache", default="data/live_cache", help="folder that keeps each description after the first fetch ('' = none)")
     ap.add_argument("--push", metavar="URL", help="the engine to load the jobs into, e.g. http://127.0.0.1:8080")
     ap.add_argument("--load", metavar="FILE", help="do not fetch: read a job list this script wrote earlier (use with --push)")
+    ap.add_argument("--ready", action="store_true", help="take the list the repo's workflow already built; fetch here only if that fails or is over a day old")
+    ap.add_argument("--ready-url", default=READY_URL, metavar="URL", help="where the ready-made list is")
+    ap.add_argument("--while-pid", type=int, metavar="PID", help="stop when that process is gone (the engine passes its own)")
     ap.add_argument("--every", type=parse_every, metavar="6h", help="run again and again with this gap (m, h or d)")
     ap.add_argument("--days", type=int, default=30, help="only roles posted within this many days (0 = all)")
     ap.add_argument("--category", action="append", choices=CATEGORIES, help="only this kind of role (may be given more than once)")
@@ -844,6 +926,29 @@ def main(argv=None):
     except (AttributeError, ValueError): pass
     while True:
         now = time.time()
+        if args.while_pid and not pid_alive(args.while_pid):
+            return 0
+        if args.ready:
+            jobs, at, why = ready_list(Http(delay=0, tries=2), args.ready_url, now)
+            if jobs is not None:
+                stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
+                print("live jobs: took the ready-made list of %s: %d jobs, %d with a description" % (stamp, len(jobs), sum(1 for j in jobs if not j.get("title_only"))))
+                try:
+                    if args.push and engine_has(args.push, at, len(jobs)):
+                        print("live jobs: the engine already holds this list, nothing to load")
+                    elif args.push:
+                        r = push(args.push, jobs, at)
+                        print("live jobs: %d loaded, %d refused, %d old ones removed" % (r["added"], r["failed"], r["removed"]))
+                    ok = True
+                except RuntimeError as e:
+                    print("live jobs: stopped: %s" % e)
+                    ok = False
+                if not args.every:
+                    return 0 if ok else 1
+                if not _sleep(args.every, args.while_pid):
+                    return 0
+                continue
+            print("live jobs: %s, so the roles are fetched here (about an hour the first time)" % why)
         print("fetching the lists  (%s)" % time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)))
         try:
             jobs, stats = run(args, now=now)
@@ -864,7 +969,8 @@ def main(argv=None):
             return 0 if ok else 1
         print("  next run in %s" % (args.every >= 3600 and "%.1f h" % (args.every / 3600) or "%.0f min" % (args.every / 60)))
         sys.stdout.flush()
-        time.sleep(args.every)
+        if not _sleep(args.every, args.while_pid):
+            return 0
 
 
 if __name__ == "__main__":

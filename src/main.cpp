@@ -7,6 +7,8 @@
 //   ./engine --serve --qdrant http://127.0.0.1:6333    keep job vectors in Qdrant
 //   ./engine --serve --llm http://127.0.0.1:11434 --llm-model qwen2.5:7b   a local Ollama model gives the top 3
 //                                               jobs of each match a score and a one-sentence reason (--llm-top N)
+//   ./engine --serve --live                     keep the internship list loaded and fresh by itself (tools/fetch_jobs.py
+//                                               is started next to the server; --live-every 6h, --live-url URL)
 //   ./engine --serve --llm ... --llm-rag        the model reads only the resume lines the matcher retrieved for each
 //                                               requirement, and names the lines its answer rests on
 //   ./engine --serve --bulk-tries 4 --bulk-backoff-ms 1000   bulk uploads: tries per item, first wait
@@ -296,6 +298,9 @@ int main(int argc, char **argv) {
         else if (a == "--llm-top") so.llm_top = atoi(next());
         else if (a == "--llm-timeout") so.llm_timeout_s = atoi(next());
         else if (a == "--llm-rag") so.llm_rag = true;
+        else if (a == "--live") so.live = true;
+        else if (a == "--live-every") so.live_every = next();
+        else if (a == "--live-url") so.live_url = next();
         else if (a == "--bulk-dir") so.bulk_dir = next();
         else if (a == "--bulk-tries") so.bulk_tries = atoi(next());
         else if (a == "--bulk-backoff-ms") so.bulk_backoff_ms = atol(next());

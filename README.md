@@ -20,14 +20,14 @@ pip install torch transformers numpy regex
 
 python scripts/export_minilm.py     # downloads the model once (90 MB)
 make engine
-./engine --serve            # then open http://127.0.0.1:8080
+./engine --serve --live     # then open http://127.0.0.1:8080
 ```
 
 1. Drop a resume on the left box. PDF, Word, a screenshot, or pasted text all work. Each one you add shows as a small page icon; the one with the blue outline is the one that gets matched. A PDF is shown as the PDF itself.
 2. Add job posts on the right: drop the files (each becomes a job, named after its file), or press "add as text" to type a title, company and description.
 3. Press **Match**. On any job, press **View highlights**. Your resume opens full screen with the lines that answered the job marked in yellow. If the resume was a PDF, the marks are drawn on the PDF pages themselves. Click a mark and the panel on the right lists the requirements it answered. Esc closes it. "Missing keywords" lists what the job names and the resume does not. Open "line by line" to see every requirement with its score.
 
-To skip step 2 and match against the internships that are open right now, run `python tools/fetch_jobs.py --push http://127.0.0.1:8080` in a second terminal. It reads the SimplifyJobs and vanshb03 lists and loads them, and filters appear above the Match button. See [Live Internship List](#live-internship-list).
+`--live` fills the engine with the internships that are open right now and keeps them fresh, so step 2 is optional: the list comes from the SimplifyJobs and vanshb03 lists, and filters appear above the Match button. The first start needs a few minutes to read the 1,400 posts; the page shows the count going up. See [Live Internship List](#live-internship-list).
 
 Python is only used to download the model, to fetch the internship lists and to run the checks. The engine itself is C++.
 
@@ -401,12 +401,25 @@ Instead of pasting job posts, the engine can be kept full of the internships tha
 **Powered by** the lists kept by [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships). This project only reads them. The lists are their work, and the page links to both.
 
 ```bash
-./engine --serve &
-python tools/fetch_jobs.py --push http://127.0.0.1:8080              # once
-python tools/fetch_jobs.py --push http://127.0.0.1:8080 --every 6h   # keep it fresh
+./engine --serve --live
 ```
 
-What one run does:
+That is all a person runs. The jobs are already in the engine when somebody presses Match:
+
+- **The slow part happens somewhere else, on a timer.** Fetching 1,400 job descriptions takes about an hour, because every job site is asked politely. A GitHub Actions workflow (`.github/workflows/fetch-jobs.yml`) does that every 6 hours and publishes the finished list on the repo's `live-jobs` branch.
+- **The engine only downloads the finished list.** With `--live` the server starts a small helper next to itself (`tools/fetch_jobs.py --ready`). It takes the published list in one download, loads it, and looks again every 6 hours (`--live-every 2h` changes that). The helper stops when the server stops.
+- **A match never waits for a fetch.** The server answers from what is loaded. While a new list is being loaded, matches use the jobs that are already there, and the page's count updates by itself.
+- **It keeps what it has.** The engine saves its jobs and their embeddings, so a restart does not load the same list again. If the published list cannot be had or is over a day old, the helper builds the list itself, the slow way.
+
+Without `--live`, the same things can be run by hand:
+
+```bash
+python tools/fetch_jobs.py --ready --push http://127.0.0.1:8080     # take the published list (seconds)
+python tools/fetch_jobs.py --push http://127.0.0.1:8080             # build the list here (about an hour)
+python tools/fetch_jobs.py --push http://127.0.0.1:8080 --every 6h  # ...and keep doing it
+```
+
+What building the list does (the workflow, or a run by hand):
 
 1. **Reads both lists.** Each list keeps a `listings.json` next to its README. That file is read first, and the README table is the fallback if the file cannot be read. Closed roles, hidden roles and other terms (last summer, fall, winter) are dropped.
 2. **Merges them.** A role that is on both lists is kept once and credited to both. Two records are the same role when they link to the same posting, or when the company and title are the same and they share a city. "NYC" and "New York, NY" count as one city.
@@ -431,12 +444,7 @@ The answer says how many jobs the filters hid (`jobs_hidden`) and how many were 
 
 **Mark applied.** Every listed job has an Apply button and a "Mark applied" button. The marks are kept in the visitor's own browser (`localStorage`), so there is no account and nothing about them is stored on the server. That also means they do not follow you to another browser or device.
 
-**Without a server of your own.** `.github/workflows/fetch-jobs.yml` runs the script every 6 hours on GitHub's machines and puts `data/live_jobs.json` on a branch called `live-jobs` (one commit, replaced each run). Load it with:
-
-```bash
-git fetch origin live-jobs && git show origin/live-jobs:data/live_jobs.json > data/live_jobs.json
-python tools/fetch_jobs.py --load data/live_jobs.json --push http://127.0.0.1:8080
-```
+**The published list.** The workflow puts `data/live_jobs.json` on the `live-jobs` branch as one commit, replaced each run, so the repository does not grow. Its first run on GitHub took 60 minutes and published 1,409 jobs, 965 of them with a description. `--live` and `--ready` read that file; `--ready-url` points them at another copy.
 
 **What a real run looked like.** Measured on 6 December 2026 on a Colab machine (Tesla T4, 2-core CPU), against the real lists and the real hiring sites.
 
@@ -689,7 +697,7 @@ ALL PASSED
 
 `make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 34. All pass.
 
-The live list has three more. `test_fetch_jobs.py` runs 147 checks with no network: both list formats (the JSON file and the README tables, HTML rows and markdown rows), closed and malformed entries, the merge, every hiring system's link and answer, redirects, the cache, and what happens when a site is down, slow or answers rubbish. Its files in `tests/fixtures/` use the lists' real layout with made-up companies. `test_live_server.py` runs 74 on a real server: the fields are stored, survive a restart, wrong types are refused, and each filter alone and together, including that a hidden job never becomes a candidate. `test_fetch_push.py` runs 17 with the fetcher and the server together.
+The live list has three more. `test_fetch_jobs.py` runs 163 checks with no network: both list formats (the JSON file and the README tables, HTML rows and markdown rows), closed and malformed entries, the merge, every hiring system's link and answer, redirects, the cache, and what happens when a site is down, slow or answers rubbish. Its files in `tests/fixtures/` use the lists' real layout with made-up companies. `test_live_server.py` runs 74 on a real server: the fields are stored, survive a restart, wrong types are refused, and each filter alone and together, including that a hidden job never becomes a candidate. `test_fetch_push.py` runs 27 with the fetcher and the server together, including `--live` from start to stop: the list arrives with nobody running a command, a newer list is picked up at the next round, and the helper is gone when the server stops.
 
 The bulk actions on the page have their own check, `tests/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file. `tests/check_live_page.py` does the same for the live list: the filters, the tags on a card, Apply, and the applied marks (36 checks, including a second visitor and a phone-sized window).
 
@@ -710,6 +718,7 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 - **One user.** There is one saved job list and no login. GPT-2 requests run one at a time.
 - **The live list depends on other people's lists and sites.** If a list changes its file format, the README table is the fallback; if both change, the run stops and leaves the engine as it was. A description can only be fetched where a public feed or `JobPosting` data exists, so some roles are scored on the title alone and say so. The sponsorship and citizenship flags are the lists' own, not checked against the posting. The kind of role is the list's category where it gives one and a keyword guess from the title otherwise.
 - **A title-only score is weak.** It compares the resume with one line. Treat it as "this role exists", open the post, and read it.
+- **`--live` needs Python 3 on the machine** and the engine started from the repo folder, because the helper is a Python script. Without either, the server says so and runs as before. The first load on a laptop CPU takes minutes, since every line of every post goes through the model once; after that the embeddings are cached.
 - **The engine holds 3,000 jobs** in memory, and a match returns at most 50. The fetcher keeps roles posted in the last 30 days by default, which was about half of that when this was written.
 - **Applied marks are per browser.** Clearing site data removes them, and they are not shared between devices.
 - **Bulk has limits.** A batch holds up to 500 items and 8 MB, a running batch cannot be cancelled, and the model work still runs one item at a time. On the page, PDF files in bulk, the "server unreachable" message and the 8 MB message were not verified.
