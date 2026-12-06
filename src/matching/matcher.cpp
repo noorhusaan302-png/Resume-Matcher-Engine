@@ -11,6 +11,7 @@
 #include <set>
 #include <sstream>
 #include <thread>
+#include <unordered_set>
 
 // How the two signals are blended for one requirement, and how much each kind
 // of requirement counts toward the job's fit. These are judgment calls, not
@@ -635,11 +636,12 @@ std::vector<std::vector<float>> Matcher::embed_all(const std::vector<std::string
 // ---------------------------------------------------------------- jobs
 
 bool Matcher::add_job(const std::string &title, const std::string &company, const std::string &url,
-                      const std::string &text, Job &out, std::string &err) {
+                      const std::string &text, Job &out, std::string &err, const JobMeta &meta) {
     if (trim(title).empty()) { err = "title is required"; return false; }
     if (trim(text).empty()) { err = "text is required"; return false; }
     if (text.size() > MAX_JOB_TEXT) { err = "job text is too long (limit " + std::to_string(MAX_JOB_TEXT) + " characters)"; return false; }
     if (title.size() > 300 || company.size() > 300 || url.size() > 1000) { err = "title, company or url is too long"; return false; }
+    if (meta.location.size() > 300 || meta.source.size() > 100 || meta.category.size() > 40) { err = "location, source or category is too long"; return false; }
 
     std::vector<TextChunk> chunks = split_job(text);
     if (chunks.empty()) { err = "could not find any sentences in the job text"; return false; }
@@ -655,6 +657,10 @@ bool Matcher::add_job(const std::string &title, const std::string &company, cons
     job.company = trim(company);
     job.url = trim(url);
     job.text = text;
+    job.meta = meta;
+    job.meta.location = trim(meta.location);
+    job.meta.source = trim(meta.source);
+    job.meta.category = lower(trim(meta.category));
     job.id = job_id_for(job.title, job.company, text);
 
     std::vector<std::string> texts;
@@ -732,7 +738,17 @@ void Matcher::save_file() {                                 // caller holds mu_
         for (size_t i = 0; i < jobs_.size(); i++) {
             const Job &j = *jobs_[i];
             f << (i ? ",\n" : "\n") << "{\"title\":" << json_string(j.title) << ",\"company\":" << json_string(j.company)
-              << ",\"url\":" << json_string(j.url) << ",\"text\":" << json_string(j.text) << "}";
+              << ",\"url\":" << json_string(j.url) << ",\"text\":" << json_string(j.text);
+            const JobMeta &m = j.meta;                      // only what is set, so a hand-added job's line looks as before
+            if (!m.location.empty()) f << ",\"location\":" << json_string(m.location);
+            if (!m.source.empty()) f << ",\"source\":" << json_string(m.source);
+            if (!m.category.empty()) f << ",\"category\":" << json_string(m.category);
+            if (m.posted > 0) f << ",\"posted\":" << m.posted;
+            if (m.fetched > 0) f << ",\"fetched\":" << m.fetched;
+            if (m.no_sponsorship) f << ",\"no_sponsorship\":true";
+            if (m.citizen_only) f << ",\"citizen_only\":true";
+            if (m.title_only) f << ",\"title_only\":true";
+            f << "}";
         }
         f << "\n]\n";
     }
@@ -757,9 +773,18 @@ int Matcher::load_file(std::string &err) {
     for (const Json &e : j.a) {
         Job out;
         std::string jerr;
+        JobMeta meta;
+        if (e["location"].is_string()) meta.location = e["location"].s;
+        if (e["source"].is_string()) meta.source = e["source"].s;
+        if (e["category"].is_string()) meta.category = e["category"].s;
+        if (e["posted"].is_number() && e["posted"].n > 0) meta.posted = (long long)e["posted"].n;
+        if (e["fetched"].is_number() && e["fetched"].n > 0) meta.fetched = (long long)e["fetched"].n;
+        meta.no_sponsorship = e["no_sponsorship"].is_bool() && e["no_sponsorship"].b;
+        meta.citizen_only = e["citizen_only"].is_bool() && e["citizen_only"].b;
+        meta.title_only = e["title_only"].is_bool() && e["title_only"].b;
         if (e["title"].is_string() && e["text"].is_string() &&
             add_job(e["title"].s, e["company"].is_string() ? e["company"].s : "", e["url"].is_string() ? e["url"].s : "",
-                    e["text"].s, out, jerr))
+                    e["text"].s, out, jerr, meta))
             n++;
     }
     file_ = keep;
@@ -800,6 +825,15 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
 
     std::vector<std::shared_ptr<const Job>> all = jobs();
     res.jobs_total = (int)all.size();
+    // The request's filter (posted within, sponsorship, citizenship, kind of role, ids to leave out) comes first: a hidden job is not a
+    // candidate, so it can never take a place in the top `cap` from a job the person may apply to.
+    std::unordered_set<std::string> shown;
+    if (opt.filter.any()) {
+        all.erase(std::remove_if(all.begin(), all.end(), [&](const std::shared_ptr<const Job> &j) { return !opt.filter.allows(j->id, j->meta); }),
+                  all.end());
+        res.jobs_hidden = res.jobs_total - (int)all.size();
+        for (const auto &j : all) shown.insert(j->id);
+    }
     if (texts.empty()) { res.warning = "could not find any lines in the resume"; res.seconds = now_s() - t0; return res; }
 
     // Stage 1, retrieve: rank the jobs by meaning, by keywords, or by both, and keep the top `cap`.
@@ -816,7 +850,8 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
             std::map<std::string, float> votes;
             std::vector<std::vector<SearchHit>> hits;
             long calls_before = store_.search_calls();
-            dense_ok = store_.search_batch(rvecs, 24, hits, store_err);      // one round trip for the whole resume
+            // With a filter on, some of the nearest lines belong to hidden jobs, so ask for more of them.
+            dense_ok = store_.search_batch(rvecs, opt.filter.any() ? 96 : 24, hits, store_err);      // one round trip for the whole resume
             res.store_calls = (int)(store_.search_calls() - calls_before);
             if (dense_ok) {
                 for (const std::vector<SearchHit> &hs : hits)
@@ -833,7 +868,11 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
         std::vector<std::pair<std::string, float>> by_words;
         if (opt.retrieve != MatchOptions::Dense) {
             double t_kw0 = now_s();
-            by_words = keywords_.search(keyword_query(resume), (int)all.size());
+            by_words = keywords_.search(keyword_query(resume), res.jobs_total);
+            if (opt.filter.any())                              // the keyword index holds every job: drop the hidden ones
+                by_words.erase(std::remove_if(by_words.begin(), by_words.end(),
+                                              [&](const std::pair<std::string, float> &w) { return !shown.count(w.first); }),
+                               by_words.end());
             res.t_keyword = now_s() - t_kw0;
         }
 
@@ -940,7 +979,7 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     for (size_t ji = 0; ji < cand.size(); ji++) {
         const Job &job = *cand[ji];
         JobMatch jm;
-        jm.id = job.id; jm.title = job.title; jm.company = job.company; jm.url = job.url;
+        jm.id = job.id; jm.title = job.title; jm.company = job.company; jm.url = job.url; jm.meta = job.meta;
         std::set<std::string> job_have, job_missing;
         double sum = 0, wsum = 0;
         for (size_t ci = 0; ci < job.chunks.size(); ci++) {

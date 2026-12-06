@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""check_live_page.py - drives the live-job part of demo.html in a real browser against a
+real server: the "open internships" line with its credit, the filters, what a listed job
+adds to a card, and the "Mark applied" tracker that lives in the browser.
+
+Needs Python Playwright with Chromium. Start a server with an EMPTY job list first:
+
+    ./engine --serve --port 8093 --jobs /tmp/check_live_jobs.json --bulk-dir /tmp/check_live_bulk
+    python3 tools/check_live_page.py http://127.0.0.1:8093
+
+Options:  --shots DIR   where the screenshots go (default: a new temp folder)
+Exit code 0 = every check passed.
+"""
+import argparse, json, os, sys, tempfile, time, urllib.request
+
+from playwright.sync_api import sync_playwright
+
+DESKTOP = {"width": 1280, "height": 900}
+PHONE = {"width": 390, "height": 844}
+NOW = int(time.time())
+H, D = 3600, 86400
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    print("%-4s %s%s" % ("ok" if ok else "FAIL", name, ("   [" + str(detail)[:240] + "]") if detail != "" and not ok else ""))
+
+
+def post(base, path, body):
+    req = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.loads(r.read().decode())
+
+
+def job(title, company, skill, **meta):
+    text = ("%s is hiring an intern.\n\nRequirements\n- Experience with %s on Linux\n- Familiarity with testing and code review\n"
+            "- Knowledge of data structures\n" % (company, skill))
+    d = {"title": title, "company": company, "url": "https://example.com/apply/" + company.lower().replace(" ", "-"), "text": text}
+    d.update(meta)
+    return d
+
+
+JOBS = [
+    job("Inference Intern", "Fresh Labs", "C++ and CUDA", posted=NOW - 5 * H, fetched=NOW - 600, location="San Francisco, CA", source="SimplifyJobs, vanshb03", category="software"),
+    job("ML Intern", "Week AI", "Python and PyTorch", posted=NOW - 4 * D, fetched=NOW - 600, location="Austin, TX", source="vanshb03", category="ai"),
+    job("Backend Intern", "Old Networks", "Java and SQL", posted=NOW - 20 * D, fetched=NOW - 600, location="New York, NY; Remote", source="SimplifyJobs", category="software"),
+    job("GPU Intern", "Nospons Compute", "CUDA kernels", posted=NOW - 6 * H, fetched=NOW - 600, location="Seattle, WA", source="SimplifyJobs", category="hardware", no_sponsorship=True),
+    job("Kernel Intern", "Citizen Defense", "C and Linux drivers", posted=NOW - 7 * H, fetched=NOW - 600, location="Laurel, MD", source="vanshb03", category="software",
+        no_sponsorship=True, citizen_only=True),
+    dict(job("Software Engineer Intern", "Title Only Co", "x", posted=NOW - 2 * H, fetched=NOW - 600, location="Remote", source="vanshb03", category="software", title_only=True),
+         text="Software Engineer Intern at Title Only Co. Software engineering internship in Remote."),
+    job("Cache Intern", "Hand Added", "C and HTTP caching"),
+]
+RESUME = ("Sam Rivera\nsam@example.com\n\nSkills\nC++, Python, CUDA, Linux, SQL\n\nProjects\nInference engine\n"
+          "- Wrote a transformer inference engine in C++ with CUDA kernels on Linux\n- Built an HTTP caching proxy in C with tests and code review\n")
+
+
+def titles(page):
+    return page.eval_on_selector_all("#cards .card h2", "els => els.map(e => e.textContent)")
+
+
+def run_match(page):
+    page.click("#mgo")
+    page.wait_for_function("!document.getElementById('mgo').disabled && !document.getElementById('results').hidden", timeout=60000)
+    page.wait_for_timeout(150)
+    return titles(page)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("base")
+    ap.add_argument("--shots")
+    a = ap.parse_args()
+    base = a.base.rstrip("/")
+    shots = a.shots or tempfile.mkdtemp(prefix="live_page_")
+    os.makedirs(shots, exist_ok=True)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport=DESKTOP)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        # ---------------------------------------------------------------- no list loaded: nothing new shows
+        page.goto(base + "/")
+        page.wait_for_function("document.getElementById('backend').textContent.includes('live')", timeout=20000)
+        check("with no job list loaded the live bar stays hidden", page.is_hidden("#live"))
+
+        for j in JOBS:
+            post(base, "/v1/jobs", j)
+        page.reload()
+        page.wait_for_selector("#live:not([hidden])", timeout=20000)
+
+        # ---------------------------------------------------------------- the line above the filters
+        check("the bar says how many internships are open", page.inner_text("#livecount") == "6 open internships", page.inner_text("#livecount"))
+        check("...and when the list was last read", page.inner_text("#liveupd") == "updated 10 min ago", page.inner_text("#liveupd"))
+        links = page.eval_on_selector_all("#live .credit a", "els => els.map(e => [e.textContent, e.href, e.target, e.rel])")
+        check("the credit names both lists and links to them in a new tab",
+              links == [["SimplifyJobs", "https://github.com/SimplifyJobs/Summer2027-Internships", "_blank", "noopener noreferrer"],
+                        ["vanshb03", "https://github.com/vanshb03/Summer2027-Internships", "_blank", "noopener noreferrer"]], links)
+        check("'Powered by' is written out", "Powered by SimplifyJobs and vanshb03" in " ".join(page.inner_text("#live .credit").split()))
+        check("the jobs panel counts the listed jobs but lists only the hand-added one",
+              page.inner_text("#jobcount").strip() == "1 saved · 6 from the lists" and page.locator("#joblist li").count() == 1, page.inner_text("#jobcount"))
+
+        check("the note by the Match button counts every job that will be matched", page.inner_text("#mnote") == "against 7 saved jobs", page.inner_text("#mnote"))
+
+        # ---------------------------------------------------------------- matching, and what a card shows
+        page.fill("#resume", RESUME)
+        got = run_match(page)
+        check("no filter: every job is ranked", len(got) == 7, got)
+        card = page.locator("#cards .card", has_text="Fresh Labs")
+        check("a listed job shows where it is and how old the post is", card.locator(".where").inner_text() == "San Francisco, CA · posted 5 h ago", card.locator(".where").inner_text())
+        tags = card.locator(".tags").first.locator(".tag").all_inner_texts()
+        check("...a 'new' tag under 48 hours, and both lists it came from", tags == ["new", "from SimplifyJobs and vanshb03"], tags)
+        apply = card.locator("a.applybtn")
+        check("...an Apply link to the post, opened in a new tab", apply.get_attribute("href") == "https://example.com/apply/fresh-labs" and
+              apply.get_attribute("target") == "_blank" and "noopener" in apply.get_attribute("rel"))
+        t = page.locator("#cards .card", has_text="Citizen Defense").locator(".tags").first.locator(".tag").all_inner_texts()
+        check("a citizen-only job says so (and not also 'no sponsorship')", "U.S. citizens only" in t and "no sponsorship" not in t, t)
+        t = page.locator("#cards .card", has_text="Nospons Compute").locator(".tags").first.locator(".tag").all_inner_texts()
+        check("a no-sponsorship job says so", "no sponsorship" in t, t)
+        t = page.locator("#cards .card", has_text="Title Only Co").locator(".tags").first.locator(".tag").all_inner_texts()
+        check("a job with no fetched description is marked", "description not available" in t, t)
+        t = page.locator("#cards .card", has_text="Old Networks")
+        check("an old post has no 'new' tag", "new" not in t.locator(".tags").first.locator(".tag").all_inner_texts() and "posted 20 days ago" in t.locator(".where").inner_text())
+        hand = page.locator("#cards .card", has_text="Hand Added")
+        check("a hand-added job gets none of it: no Apply button, no Mark applied, no where line",
+              hand.locator(".applybtn").count() == 0 and hand.locator(".markbtn").count() == 0 and hand.locator(".where").count() == 0)
+        page.screenshot(path=os.path.join(shots, "live_desktop.png"), full_page=True)
+
+        # ---------------------------------------------------------------- filters
+        page.select_option("#fwithin", "48")
+        got = run_match(page)
+        check("posted within 48 hours", set(got) == {"Inference Intern", "GPU Intern", "Kernel Intern", "Software Engineer Intern"}, got)
+        check("...and the summary says how many the filters hid", "3 hidden by your filters" in page.inner_text("#meta"), page.inner_text("#meta"))
+        page.check("#fspons")
+        got = run_match(page)
+        check("hide no-sponsorship (which covers citizen-only roles too)", set(got) == {"Inference Intern", "Software Engineer Intern"}, got)
+        page.uncheck("#fspons"); page.check("#fcit")
+        got = run_match(page)
+        check("hide citizen-only", set(got) == {"Inference Intern", "GPU Intern", "Software Engineer Intern"}, got)
+        page.uncheck("#fcit"); page.select_option("#fwithin", "168"); page.select_option("#fcat", "ai")
+        got = run_match(page)
+        check("kind of role, with posted within 7 days", got == ["ML Intern"], got)
+        page.select_option("#fcat", "quant")
+        got = run_match(page)
+        check("filters that leave nothing say so plainly", got == [] and "Nothing passes your filters" in page.inner_text("#meta"), page.inner_text("#meta"))
+        page.select_option("#fcat", ""); page.select_option("#fwithin", "")
+        page.eval_on_selector("#fmin", "e => { e.value = 0.95; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); }")
+        check("the minimum-match slider shows its value", page.inner_text("#fminv") == "95%", page.inner_text("#fminv"))
+        page.eval_on_selector("#fmin", "e => { e.value = 0; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); }")
+        check("...and 'off' at zero", page.inner_text("#fminv") == "off")
+
+        # ---------------------------------------------------------------- the applied tracker
+        got = run_match(page)
+        card = page.locator("#cards .card", has_text="Fresh Labs")
+        btn = card.locator(".markbtn")
+        check("Mark applied starts unpressed", btn.inner_text().lower() == "mark applied" and btn.get_attribute("aria-pressed") == "false")
+        btn.click()
+        check("pressing it marks the card", btn.get_attribute("aria-pressed") == "true" and "applied" in btn.inner_text().lower() and
+              "applied" in (card.get_attribute("class") or ""), btn.inner_text())
+        check("...and the count next to the filter goes up", page.inner_text("#appliedn") == "(1)", page.inner_text("#appliedn"))
+        stored = page.evaluate("JSON.parse(localStorage.getItem('applied-jobs'))")
+        check("the mark is kept in this browser, with the job's name", len(stored) == 1 and list(stored.values())[0]["title"] == "Inference Intern" and
+              list(stored.values())[0]["company"] == "Fresh Labs", stored)
+        page.check("#fapplied")
+        got = run_match(page)
+        check("hide roles I marked applied", "Inference Intern" not in got and len(got) == 6, got)
+        page.reload()
+        page.wait_for_selector("#live:not([hidden])", timeout=20000)
+        check("after a reload the mark and the filter choice are still there", page.inner_text("#appliedn") == "(1)" and page.is_checked("#fapplied"))
+        page.uncheck("#fapplied")
+        page.fill("#resume", RESUME)
+        got = run_match(page)
+        btn = page.locator("#cards .card", has_text="Fresh Labs").locator(".markbtn")
+        check("the card comes back marked", len(got) == 7 and btn.get_attribute("aria-pressed") == "true")
+        btn.click()
+        check("pressing again takes the mark off", btn.get_attribute("aria-pressed") == "false" and page.inner_text("#appliedn") == "" and
+              page.evaluate("localStorage.getItem('applied-jobs')") == "{}")
+
+        # a second visitor (another browser profile) sees no marks: nothing went to the server
+        page.locator("#cards .card", has_text="Week AI").locator(".markbtn").click()
+        other = browser.new_context(viewport=DESKTOP)
+        p2 = other.new_page()
+        p2.goto(base + "/")
+        p2.wait_for_selector("#live:not([hidden])", timeout=20000)
+        check("another visitor has their own, empty, list of marks", p2.inner_text("#appliedn") == "" and p2.evaluate("localStorage.getItem('applied-jobs')") is None)
+        other.close()
+
+        # storage that holds rubbish must not break the page
+        page.evaluate("localStorage.setItem('applied-jobs', 'not json'); localStorage.setItem('live-filters', '[1,2')")
+        page.reload()
+        page.wait_for_selector("#live:not([hidden])", timeout=20000)
+        page.fill("#resume", RESUME)
+        got = run_match(page)
+        check("rubbish in the browser's storage is ignored", len(got) == 7 and page.inner_text("#appliedn") == "")
+
+        # ---------------------------------------------------------------- phone width
+        phone = browser.new_context(viewport=PHONE)
+        p3 = phone.new_page()
+        p3.goto(base + "/")
+        p3.wait_for_selector("#live:not([hidden])", timeout=20000)
+        p3.fill("#resume", RESUME)
+        run_match(p3)
+        wide = p3.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        check("on a phone nothing sticks out sideways", wide <= 1, wide)
+        p3.screenshot(path=os.path.join(shots, "live_phone.png"), full_page=True)
+        phone.close()
+
+        check("the page threw no script errors", errors == [], errors[:2])
+        browser.close()
+
+    print("\nscreenshots in %s" % shots)
+    bad = checks.count(False)
+    print("all passed" if not bad else "%d FAILED" % bad)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

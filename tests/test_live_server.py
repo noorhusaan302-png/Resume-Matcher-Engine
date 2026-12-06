@@ -1,0 +1,285 @@
+"""
+End-to-end check of what a job list adds: the extra fields on a job (posted date, location,
+source, the two flags), the filters on a match, min_fit, and the job_list block of /stats.
+
+    make engine
+    python tests/test_live_server.py
+
+Starts ./engine on its own port with its own job file, so it does not touch a running server.
+Needs minilm.bin (python scripts/export_minilm.py). Only Python's standard library.
+"""
+import json, os, shutil, signal, subprocess, sys, tempfile, time, urllib.error, urllib.request
+
+ENGINE = os.environ.get("ENGINE", "./engine")
+FLAGS = os.environ.get("ENGINE_FLAGS", "").split()
+PORT = 8098
+BASE = "http://127.0.0.1:%d" % PORT
+failed = 0
+work = tempfile.mkdtemp(prefix="live_e2e_")
+proc = None
+NOW = int(time.time())
+HOUR, DAY = 3600, 86400
+
+
+def call(path, body=None, method=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(BASE + path, data=data, method=method or ("POST" if data else "GET"),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.status, json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read().decode() or "{}")
+
+
+def check(name, ok, detail=""):
+    global failed
+    print("%-4s %s%s" % ("ok" if ok else "FAIL", name, ("   [" + str(detail) + "]") if detail and not ok else ""))
+    if not ok:
+        failed += 1
+
+
+def start():
+    global proc
+    proc = subprocess.Popen([ENGINE, *FLAGS, "--serve", "--port", str(PORT), "--jobs", work + "/jobs.json",
+                             "--bulk-dir", work + "/bulk"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for _ in range(300):
+        if proc.poll() is not None:
+            raise SystemExit("the server stopped: " + proc.stdout.read()[-300:])
+        try:
+            if urllib.request.urlopen(BASE + "/health", timeout=1).status == 200:
+                return
+        except OSError:
+            time.sleep(0.1)
+    raise SystemExit("the server did not start (is minilm.bin here? run: python scripts/export_minilm.py)")
+
+
+def stop():
+    global proc
+    if proc:
+        proc.send_signal(signal.SIGTERM)
+        proc.wait()
+        proc = None
+
+
+RESUME = """Sam Rivera
+sam@example.com
+
+Skills
+C++, Python, CUDA, Linux, SQL, Docker
+
+Projects
+Inference engine
+- Wrote a transformer inference engine in C++ with CUDA kernels for matrix multiply and attention
+- Cut latency with a key-value cache and batched requests on an NVIDIA GPU
+Caching proxy
+- Built an HTTP caching proxy in C with a thread pool and an LRU cache
+- Wrote SQL queries and a Python test suite for the request log
+"""
+
+
+def job(title, company, extra_line, **meta):
+    text = ("%s is hiring an intern.\n\nRequirements\n- Experience with C++ and Python on Linux\n"
+            "- Familiarity with GPU programming in CUDA\n- Knowledge of caching, HTTP and SQL\n- %s\n" % (company, extra_line))
+    d = {"title": title, "company": company, "url": "https://example.com/" + company.lower().replace(" ", "-"), "text": text}
+    d.update(meta)
+    return d
+
+
+JOBS = {
+    "fresh":   job("Inference Intern", "Fresh Labs", "Interest in transformer inference", posted=NOW - 5 * HOUR, fetched=NOW - 60,
+                   location="San Francisco, CA", source="SimplifyJobs", category="software"),
+    "week":    job("Systems Intern", "Week Systems", "Interest in thread pools", posted=NOW - 4 * DAY, fetched=NOW - 120,
+                   location="Austin, TX", source="vanshb03", category="AI"),
+    "old":     job("Backend Intern", "Old Networks", "Interest in request logs", posted=NOW - 20 * DAY, fetched=NOW - 120,
+                   location="New York, NY", source="SimplifyJobs", category="hardware"),
+    "nospons": job("GPU Intern", "Nospons Compute", "Interest in matrix multiply", posted=NOW - 6 * HOUR, fetched=NOW - 60,
+                   source="SimplifyJobs", no_sponsorship=True),
+    "citizen": job("Kernel Intern", "Citizen Defense", "Interest in attention kernels", posted=NOW - 7 * HOUR, fetched=NOW - 60,
+                   source="vanshb03", citizen_only=True),
+    "hand":    job("Cache Intern", "Hand Added", "Interest in LRU caches"),            # added by hand: no list fields
+    "titled":  dict(job("Software Engineer Intern", "Title Only Co", "x", posted=NOW - 2 * HOUR, source="vanshb03", title_only=True),
+                    text="Software Engineer Intern at Title Only Co. Software engineering internship."),
+    "weak":    dict(job("Pastry Intern", "Bakery Co", "x", posted=NOW - 3 * HOUR, source="SimplifyJobs"),
+                    text="Bakery Co is hiring.\n\nRequirements\n- Laminate croissant dough by hand\n- Decorate wedding cakes\n- Work the 4 am oven shift\n"),
+}
+
+try:
+    start()
+    ids = {}
+    for key, body in JOBS.items():
+        code, r = call("/v1/jobs", body)
+        check("job '%s' is accepted" % key, code == 200 and "id" in r, r)
+        ids[key] = r.get("id")
+    name_of = {v: k for k, v in ids.items()}
+
+    # ------------------------------------------------------------ the fields come back
+    code, r = call("/v1/jobs")
+    by = {name_of.get(j["id"]): j for j in r["data"]}
+    f = by["fresh"]
+    check("list fields are stored and returned", f["posted"] == NOW - 5 * HOUR and f["fetched"] == NOW - 60 and
+          f["location"] == "San Francisco, CA" and f["source"] == "SimplifyJobs" and f["no_sponsorship"] is False and
+          f["citizen_only"] is False and f["title_only"] is False and f["category"] == "software", f)
+    check("a category is stored in lower case", by["week"]["category"] == "ai", by["week"])
+    check("flags are stored", by["nospons"]["no_sponsorship"] is True and by["citizen"]["citizen_only"] is True and by["titled"]["title_only"] is True)
+    h = by["hand"]
+    check("a job added by hand has empty list fields", h["posted"] == 0 and h["fetched"] == 0 and h["location"] == "" and
+          h["source"] == "" and h["no_sponsorship"] is False, h)
+
+    # ------------------------------------------------------------ wrong types are refused, nothing half-stored
+    before = len(r["data"])
+    bad = [("posted as text", {"posted": "yesterday"}), ("posted in milliseconds", {"posted": NOW * 1000}),
+           ("a negative date", {"posted": -5}), ("a fractional date", {"posted": NOW + 0.5}),
+           ("a flag as text", {"no_sponsorship": "yes"}), ("location as a number", {"location": 7}),
+           ("a location that is too long", {"location": "x" * 400}), ("category as a list", {"category": ["software"]})]
+    for what, extra in bad:
+        code, r = call("/v1/jobs", job("Bad Intern", "Bad Co " + what, "x", **extra))
+        check("refused: " + what, code == 400 and "error" in r, (code, r))
+    code, r = call("/v1/jobs")
+    check("refused jobs were not stored", len(r["data"]) == before, len(r["data"]))
+
+    # ------------------------------------------------------------ no filter: every job can show
+    def match(**kw):
+        body = {"resume": RESUME, "top_k": 50}
+        body.update(kw)
+        code, m = call("/v1/match", body)
+        assert code == 200, m
+        return m, [name_of.get(j["id"]) for j in m["jobs"]]
+
+    base, names = match()
+    check("no filter: all jobs are scored and none hidden", set(names) == set(JOBS) and base["jobs_hidden"] == 0 and base["below_min_fit"] == 0, names)
+    check("a match carries the list fields", all("posted" in j and "source" in j and "no_sponsorship" in j for j in base["jobs"]))
+    fit = {name_of[j["id"]]: j["fit"] for j in base["jobs"]}
+    check("jobs come best first", [j["fit"] for j in base["jobs"]] == sorted((j["fit"] for j in base["jobs"]), reverse=True))
+
+    # ------------------------------------------------------------ posted within
+    m, names = match(posted_within_hours=48)
+    check("posted within 48 hours keeps only the new posts", set(names) == {"fresh", "nospons", "citizen", "titled", "weak"}, names)
+    check("...and says how many it hid", m["jobs_hidden"] == 3 and m["jobs_total"] == len(JOBS), (m["jobs_hidden"], m["jobs_total"]))
+    m, names = match(posted_within_hours=24 * 7)
+    check("posted within 7 days adds the 4-day-old post", set(names) == {"fresh", "nospons", "citizen", "titled", "weak", "week"}, names)
+    m, names = match(posted_within_hours=24 * 30)
+    check("posted within 30 days adds the 20-day-old post, never the undated one", set(names) == set(JOBS) - {"hand"}, names)
+    m, names = match(posted_within_hours=1)
+    check("a window with nothing in it gives an empty list, not an error", names == [] and m["jobs_hidden"] == len(JOBS), names)
+
+    # ------------------------------------------------------------ the two flags
+    m, names = match(hide_no_sponsorship=True)
+    check("hide no-sponsorship drops only that job", set(names) == set(JOBS) - {"nospons"} and m["jobs_hidden"] == 1, names)
+    m, names = match(hide_citizen_only=True)
+    check("hide citizen-only drops only that job", set(names) == set(JOBS) - {"citizen"} and m["jobs_hidden"] == 1, names)
+    m, names = match(hide_no_sponsorship=True, hide_citizen_only=True, posted_within_hours=48)
+    check("all three filters together", set(names) == {"fresh", "titled", "weak"} and m["jobs_hidden"] == 5, names)
+    m, names = match(hide_no_sponsorship=False, hide_citizen_only=False)
+    check("a filter set to false is off", set(names) == set(JOBS) and m["jobs_hidden"] == 0, names)
+
+    # ------------------------------------------------------------ category
+    m, names = match(category="software")
+    check("category as one name", set(names) == {"fresh"} and m["jobs_hidden"] == len(JOBS) - 1, names)
+    m, names = match(category=["software", "AI"])
+    check("category as a list, any case", set(names) == {"fresh", "week"}, names)
+    m, names = match(category=["hardware"], posted_within_hours=48)
+    check("category together with posted within", names == [], names)
+    m, names = match(category="marketing")
+    check("a category no job has gives an empty list", names == [] and m["jobs_hidden"] == len(JOBS), names)
+
+    # ------------------------------------------------------------ exclude (the page's "hide roles I applied to")
+    m, names = match(exclude=[ids["fresh"], ids["hand"]])
+    check("exclude leaves out exactly those jobs", set(names) == set(JOBS) - {"fresh", "hand"} and m["jobs_hidden"] == 2, names)
+    m, names = match(exclude=[ids["fresh"], "000000000000", ids["fresh"]])
+    check("exclude: an id nobody has, and the same id twice, do no harm", set(names) == set(JOBS) - {"fresh"} and m["jobs_hidden"] == 1, names)
+    m, names = match(exclude=[])
+    check("an empty exclude list changes nothing", set(names) == set(JOBS))
+    m, names = match(top_k=1, candidates=1, exclude=[i for k, i in ids.items() if k != "week"], debug=True)
+    check("exclude is applied before the candidate cut", names == ["week"] and m["candidate_ids"] == [ids["week"]], (names, m.get("candidate_ids")))
+
+    # ------------------------------------------------------------ filters do not change a score
+    m, names = match(hide_no_sponsorship=True, posted_within_hours=24 * 30)
+    same = all(abs(j["fit"] - fit[name_of[j["id"]]]) < 1e-6 for j in m["jobs"])
+    check("a job that passes the filter keeps exactly the score it had", same)
+
+    # ------------------------------------------------------------ a filter is applied before the candidate cut
+    m, names = match(top_k=1, candidates=1, hide_no_sponsorship=True, hide_citizen_only=True, debug=True)
+    check("with room for one candidate, a hidden job never takes it", len(names) == 1 and names[0] not in ("nospons", "citizen") and
+          all(name_of.get(i) not in ("nospons", "citizen") for i in m["candidate_ids"]), (names, m.get("candidate_ids")))
+    for how in ("dense", "keyword", "hybrid"):
+        m, names = match(top_k=3, candidates=3, retrieve=how, posted_within_hours=48, hide_no_sponsorship=True, hide_citizen_only=True, debug=True)
+        cands = [name_of.get(i) for i in m["candidate_ids"]]
+        check("retrieve=%s: candidates are only jobs the filter allows" % how, set(cands) <= {"fresh", "titled", "weak"} and set(names) <= {"fresh", "titled", "weak"}, cands)
+
+    # ------------------------------------------------------------ min_fit
+    # The bar is put between two real scores when the scores differ (real weights), and just under
+    # the lowest one otherwise, so the check never rests on a score that sits exactly on the bar.
+    lo, hi = min(fit.values()), max(fit.values())
+    if hi - lo > 0.02:
+        bar = (lo + hi) / 2
+        m, names = match(min_fit=bar)
+        expect = {k for k, v in fit.items() if v >= bar}
+        check("min_fit keeps the jobs at or over the bar", set(names) == expect and 0 < len(expect) < len(JOBS), (names, bar))
+        check("...and counts the ones under it", m["below_min_fit"] == len(JOBS) - len(expect), m["below_min_fit"])
+        check("...and what is left is still best first", [j["fit"] for j in m["jobs"]] == sorted((j["fit"] for j in m["jobs"]), reverse=True))
+    m, names = match(min_fit=max(0.0, lo - 0.01))
+    check("a bar under every score keeps every job", set(names) == set(JOBS) and m["below_min_fit"] == 0, names)
+    if hi < 0.98:
+        m, names = match(min_fit=hi + 0.01)
+        check("a bar over every score leaves nothing and counts them all", names == [] and m["below_min_fit"] == len(JOBS), names)
+    m, names = match(min_fit=0)
+    check("min_fit of 0 changes nothing", set(names) == set(JOBS))
+
+    # ------------------------------------------------------------ bad filter values
+    for what, extra in [("posted_within_hours as text", {"posted_within_hours": "2d"}), ("posted_within_hours of zero", {"posted_within_hours": 0}),
+                        ("a negative window", {"posted_within_hours": -3}), ("a window over a year", {"posted_within_hours": 99999}),
+                        ("hide_no_sponsorship as text", {"hide_no_sponsorship": "true"}), ("hide_citizen_only as a number", {"hide_citizen_only": 1}),
+                        ("min_fit over 1", {"min_fit": 70}), ("min_fit as text", {"min_fit": "0.7"}),
+                        ("exclude as text", {"exclude": "abc"}), ("exclude with a number in it", {"exclude": ["abc", 5]}),
+                        ("exclude with an id that is too long", {"exclude": ["x" * 40]}),
+                        ("category as a number", {"category": 3}), ("an empty category list", {"category": []}),
+                        ("a category list with a number in it", {"category": ["software", 4]})]:
+        body = {"resume": RESUME}
+        body.update(extra)
+        code, r = call("/v1/match", body)
+        check("refused: " + what, code == 400 and "error" in r, (code, r))
+
+    # ------------------------------------------------------------ /stats
+    code, s = call("/stats")
+    jl = s.get("job_list", {})
+    check("/stats counts the listed jobs by source", jl.get("jobs") == 7 and jl.get("sources") == {"SimplifyJobs": 4, "vanshb03": 3}, jl)
+    code, both = call("/v1/jobs", job("Both Intern", "Both Lists Co", "Interest in queues", posted=NOW - HOUR, fetched=NOW - 60, source="SimplifyJobs, vanshb03"))
+    code, s2 = call("/stats")
+    check("/stats: a job on both lists counts once in the total and once for each list", s2["job_list"]["jobs"] == 8 and
+          s2["job_list"]["sources"] == {"SimplifyJobs": 5, "vanshb03": 4}, s2["job_list"])
+    call("/v1/jobs/" + both["id"], method="DELETE")
+    check("/stats says when the list was last read and the newest post", jl.get("updated") == NOW - 60 and jl.get("newest_posted") == NOW - 2 * HOUR, jl)
+
+    # ------------------------------------------------------------ bulk upload takes the same fields
+    code, r = call("/v1/bulk/jobs", {"jobs": [job("Bulk Intern", "Bulk One", "Interest in schedulers", posted=NOW - HOUR, source="vanshb03", location="Remote"),
+                                              job("Bulk Intern", "Bulk Bad", "x", posted="soon")]})
+    check("bulk upload is accepted", code in (200, 202) and "id" in r, r)
+    bid = r["id"]
+    for _ in range(300):
+        code, st = call("/v1/bulk/" + bid)
+        if st.get("done", 0) + st.get("failed", 0) >= 2:
+            break
+        time.sleep(0.1)
+    check("bulk: the good job is stored, the one with a bad date fails with the reason", st.get("done") == 1 and st.get("failed") == 1 and
+          "unix seconds" in json.dumps(st), st)
+    code, r = call("/v1/jobs")
+    b = [j for j in r["data"] if j["company"] == "Bulk One"]
+    check("bulk: the fields arrive", len(b) == 1 and b[0]["posted"] == NOW - HOUR and b[0]["source"] == "vanshb03" and b[0]["location"] == "Remote", b)
+
+    # ------------------------------------------------------------ the fields survive a restart
+    stop()
+    start()
+    code, r = call("/v1/jobs")
+    by2 = {j["company"]: j for j in r["data"]}
+    keep = all(by2[JOBS[k]["company"]][fld] == by[k][fld] for k in JOBS for fld in
+               ("posted", "fetched", "location", "source", "category", "no_sponsorship", "citizen_only", "title_only"))
+    check("after a restart every job still has its fields", len(r["data"]) == len(JOBS) + 1 and keep, len(r["data"]))
+    m, names = match(posted_within_hours=48, hide_no_sponsorship=True, hide_citizen_only=True)
+    check("...and the filters still work", {name_of.get(j["id"]) for j in m["jobs"]} - {None} == {"fresh", "titled", "weak"}, names)
+finally:
+    stop()
+    shutil.rmtree(work, ignore_errors=True)
+
+print("\n%s" % ("all passed" if not failed else "%d FAILED" % failed))
+sys.exit(1 if failed else 0)

@@ -242,6 +242,34 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .matchbar .knob1{padding:18px 20px}
 .matchbar .actions{padding:18px 20px}
 .acts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px 20px 0}
+/* the live job list: its line above the filters, the filters, and what a listed job adds to a card */
+.live{border-top:1px solid var(--rule);padding:18px 20px}
+.livehead{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-family:var(--mono);font-size:.74rem;color:var(--muted)}
+.livehead b{color:var(--ink);font-weight:600}
+.livehead .dot{width:7px;height:7px;border-radius:50%;background:#3ecf8e;box-shadow:0 0 0 3px rgba(62,207,142,.18);align-self:center}
+.livehead .credit{margin-left:auto}
+.livehead a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--rule)}
+.livehead a:hover{color:var(--ink);border-color:var(--accent)}
+.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 20px;margin-top:16px}
+.filters label{display:block;font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.filters label output{float:right;color:var(--ink);letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+.filters select{display:block;width:100%;margin-top:8px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font:inherit;font-size:.82rem;letter-spacing:0;text-transform:none}
+.filters input[type=range]{display:block;width:100%;margin-top:14px}
+.checks{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:.84rem;color:var(--muted)}
+.checks label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.checks input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.checks .n{color:var(--faint);font-family:var(--mono);font-size:.72rem}
+@media (max-width:720px){.filters{grid-template-columns:1fr}.livehead .credit{margin-left:0}}
+.card .where{font-family:var(--mono);font-size:.74rem;color:var(--faint);margin-top:4px}
+.tag.new{background:var(--ok-soft);color:var(--ok)}
+.tag.warn{background:var(--mid-soft);color:var(--mid)}
+.tag.plain{background:none;border:1px solid var(--rule);color:var(--muted)}
+.applybtn{background:var(--accent);color:var(--bg);border:0;border-radius:10px;padding:9px 14px;font-family:var(--mono);font-weight:600;font-size:.69rem;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:box-shadow .2s}
+.applybtn:hover,.applybtn:focus-visible{box-shadow:0 0 0 3px var(--accent-soft)}
+.markbtn{background:none;color:var(--muted);border:1.5px solid var(--rule);border-radius:10px;padding:8px 12px;font-family:var(--mono);font-weight:600;font-size:.69rem;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+.markbtn:hover{color:var(--ink);border-color:var(--accent)}
+.markbtn[aria-pressed="true"]{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.card.applied{opacity:.72}
 .hlbtn{background:var(--bg);color:var(--gold);border:1.5px solid var(--gold);border-radius:10px;padding:8px 12px 8px 11px;font-family:var(--mono);font-weight:600;font-size:.69rem;letter-spacing:.08em;text-transform:uppercase;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background .2s,box-shadow .2s}
 .hlbtn::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold);opacity:.6;transition:opacity .2s}
 .hlbtn:hover:not(:disabled),.hlbtn:focus-visible{background:var(--gold-soft);box-shadow:0 0 0 3px var(--gold-soft);outline:none}
@@ -295,6 +323,10 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .reqs li.no .sc{color:var(--faint)}
 .reqs li.no .rq{color:var(--muted)}
 .llm{margin-top:14px;padding:10px 12px;border-left:2px solid var(--accent);background:var(--accent-soft);font-size:.9rem;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.llm .ev{flex-basis:100%;margin:2px 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--muted)}
+.llm .ev li{margin-top:4px;overflow-wrap:anywhere}
+.llm .ev q{color:var(--ink)}
+.llm .ev .lab{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-right:6px}
 .llm .kind{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
 .reqs .kind{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-left:8px;white-space:nowrap}
 .reqs .from{font-family:var(--mono);font-size:.76rem;color:var(--faint);margin-top:4px;overflow-wrap:anywhere}
@@ -425,6 +457,20 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 <div class="term matchbar" id="mpanel">
   <details class="readas" id="readas" hidden><summary id="readsum"></summary><dl id="readlist"></dl></details>
   <div class="knob1"><label for="thr">Counts as a match at <output id="thrv"></output></label><input id="thr" type="range" min="0.2" max="1" step="0.01" value="0.5"></div>
+  <div class="live" id="live" hidden>
+    <div class="livehead"><span class="dot" aria-hidden="true"></span><b id="livecount"></b><span id="liveupd"></span>
+      <span class="credit">Powered by <a href="https://github.com/SimplifyJobs/Summer2027-Internships" target="_blank" rel="noopener noreferrer">SimplifyJobs</a> and <a href="https://github.com/vanshb03/Summer2027-Internships" target="_blank" rel="noopener noreferrer">vanshb03</a></span></div>
+    <div class="filters">
+      <label>Posted within<select id="fwithin"><option value="">any time</option><option value="48">last 48 hours</option><option value="168">last 7 days</option><option value="720">last 30 days</option></select></label>
+      <label>Kind of role<select id="fcat"><option value="">all</option><option value="software">software</option><option value="ai">data, AI and ML</option><option value="hardware">hardware</option><option value="quant">quant</option><option value="product">product</option></select></label>
+      <label for="fmin">Minimum match <output id="fminv"></output><input id="fmin" type="range" min="0" max="0.95" step="0.05" value="0"></label>
+    </div>
+    <div class="checks">
+      <label><input id="fspons" type="checkbox"> Hide roles that do not sponsor</label>
+      <label><input id="fcit" type="checkbox"> Hide U.S. citizen only roles</label>
+      <label><input id="fapplied" type="checkbox"> Hide roles I marked applied <span class="n" id="appliedn"></span></label>
+    </div>
+  </div>
   <div class="actions">
     <button class="btn" id="mgo" type="button">Match</button>
     <span class="mnote" id="mnote"></span>
@@ -529,7 +575,8 @@ const $ = id => document.getElementById(id);
 
 // sliders
 for (const [id, out, fmt] of [["max", "maxv", v => v], ["temp", "tempv", v => (+v).toFixed(2)], ["topk", "topkv", v => v],
-                              ["thr", "thrv", v => Math.round(v * 100) + "%"]]) {
+                              ["thr", "thrv", v => Math.round(v * 100) + "%"],
+                              ["fmin", "fminv", v => +v ? Math.round(v * 100) + "%" : "off"]]) {
   const el = $(id);
   const show = () => {
     $(out).textContent = fmt(el.value);
@@ -577,6 +624,7 @@ fetch("/stats").then(r => r.json()).then(s => {
   document.querySelector(".tabs").hidden = !(s.matcher && s.gpt2);      // one view: no need for tabs
   show(view);
   if (s.matcher) loadJobs();
+  if (s.matcher) drawLive(s.job_list);
   if (s.matcher) readResume();
   if (s.matcher) loadBulk();
 }).catch(() => { $("backend").textContent = "the server is offline"; });
@@ -1054,7 +1102,8 @@ function drawJobs() {
   $("jform").hidden = !!jobs.length && !J.form;
   $("jmode").hidden = !jobs.length;
   $("jmode").textContent = J.form ? "hide the form" : "add as text";
-  $("mnote").textContent = jobs.length ? "against " + count(jobs.length, "saved job", "saved jobs") : "";
+  const all = jobs.length + (J.listed || 0);                 // the listed jobs are matched too, they are just not shown as tiles
+  $("mnote").textContent = all ? "against " + count(all, "saved job", "saved jobs") : "";
   box.textContent = "";
   for (const x of jobs) {
     const xd = J.docs[x.id];
@@ -1124,13 +1173,17 @@ async function loadJobs() {
   let jobs = [];
   try { jobs = (await api("/v1/jobs", "GET")).data; } catch (e) { $("jerr").textContent = e.message; return; }
   await jobDocsReady;
+  // Jobs that came from a job list (they have a source) can be a thousand and more: they are counted, not listed.
+  const listed = jobs.filter(j => j.source).length;
+  jobs = jobs.filter(j => !j.source);
   J.jobs = jobs;
+  J.listed = listed;
   for (const id of Object.keys(J.docs)) if (!jobs.some(j => j.id === id)) delete J.docs[id];    // files of jobs that are gone
   drawJobs();
   const list = $("joblist");
   list.textContent = "";
-  $("jobcount").textContent = jobs.length ? jobs.length + " saved" : "";
-  if (!jobs.length) { list.append(el("li", "empty", "No jobs saved yet.")); return; }
+  $("jobcount").textContent = [jobs.length ? jobs.length + " saved" : "", listed ? listed.toLocaleString() + " from the lists" : ""].filter(Boolean).join(" · ");
+  if (!jobs.length) { list.append(el("li", "empty", listed ? "No jobs of your own yet. The " + listed.toLocaleString() + " from the lists are matched too." : "No jobs saved yet.")); return; }
   for (const j of jobs) {
     const li = el("li");
     const t = el("span", "t", j.title);
@@ -1413,6 +1466,103 @@ function openViewer(job, lines, pdf, opener) {
   v.x.focus();
 }
 
+// ---------------------------------------------------------------- the live job list
+// Jobs that tools/fetch_jobs.py loaded carry a posted date, a location, the list they came from and two flags.
+// The filters above the Match button are sent with the match, so the server leaves hidden jobs out before it ranks.
+
+function ago(seconds) {
+  const s = Math.max(0, Date.now() / 1000 - seconds);
+  if (s < 90) return "just now";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 36 * 3600) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " days ago";
+}
+
+function drawLive(list) {
+  const on = !!(list && list.jobs > 0);
+  $("live").hidden = !on;
+  if (!on) return;
+  $("livecount").textContent = list.jobs.toLocaleString() + " open internships";
+  $("liveupd").textContent = list.updated ? "updated " + ago(list.updated) : "";
+  $("liveupd").title = list.updated ? new Date(list.updated * 1000).toLocaleString() : "";
+  drawAppliedCount();
+}
+
+// "Applied" marks live in this browser only (localStorage): no account, nothing sent to the server
+// except the ids to leave out when "hide roles I marked applied" is ticked.
+const APPLIED_KEY = "applied-jobs";
+const MAX_APPLIED = 3000;                    // as many ids as the server takes in "exclude"
+function appliedMap() {
+  try {
+    const d = JSON.parse(localStorage.getItem(APPLIED_KEY) || "{}");
+    return d && typeof d === "object" && !Array.isArray(d) ? d : {};
+  } catch (e) { return {}; }                 // storage is off or holds something else: start empty
+}
+function setApplied(job, on) {
+  const d = appliedMap();
+  if (on) d[job.id] = { t: Math.round(Date.now() / 1000), title: job.title, company: job.company || "" };
+  else delete d[job.id];
+  const ids = Object.keys(d);
+  if (ids.length > MAX_APPLIED)              // keep the newest marks
+    for (const id of ids.sort((a, b) => (d[a].t || 0) - (d[b].t || 0)).slice(0, ids.length - MAX_APPLIED)) delete d[id];
+  try { localStorage.setItem(APPLIED_KEY, JSON.stringify(d)); return true; } catch (e) { return false; }
+}
+function drawAppliedCount() {
+  const n = Object.keys(appliedMap()).length;
+  $("appliedn").textContent = n ? "(" + n + ")" : "";
+}
+
+// What the filters add to a match request. Nothing at all when no filter is set.
+function liveFilters() {
+  const f = {};
+  if ($("live").hidden) return f;
+  if ($("fwithin").value) f.posted_within_hours = +$("fwithin").value;
+  if ($("fcat").value) f.category = $("fcat").value;
+  if (+$("fmin").value > 0) f.min_fit = +$("fmin").value;
+  if ($("fspons").checked) f.hide_no_sponsorship = true;
+  if ($("fcit").checked) f.hide_citizen_only = true;
+  if ($("fapplied").checked) {
+    const ids = Object.keys(appliedMap()).filter(id => /^[0-9a-f]{1,32}$/.test(id)).slice(0, MAX_APPLIED);
+    if (ids.length) f.exclude = ids;
+  }
+  return f;
+}
+// The filters are remembered between visits (not the applied marks: those have their own key).
+const FILTER_KEY = "live-filters";
+function saveFilters() {
+  try {
+    localStorage.setItem(FILTER_KEY, JSON.stringify({ within: $("fwithin").value, cat: $("fcat").value, min: $("fmin").value,
+      spons: $("fspons").checked, cit: $("fcit").checked, applied: $("fapplied").checked }));
+  } catch (e) {}
+}
+(function restoreFilters() {
+  let f = null;
+  try { f = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch (e) {}
+  if (f && typeof f === "object") {
+    if (["", "48", "168", "720"].includes(f.within)) $("fwithin").value = f.within;
+    if (["", "software", "ai", "hardware", "quant", "product"].includes(f.cat)) $("fcat").value = f.cat;
+    if (+f.min >= 0 && +f.min <= 0.95) { $("fmin").value = f.min; $("fmin").dispatchEvent(new Event("input")); }
+    $("fspons").checked = f.spons === true; $("fcit").checked = f.cit === true; $("fapplied").checked = f.applied === true;
+  }
+  for (const id of ["fwithin", "fcat", "fmin", "fspons", "fcit", "fapplied"]) $(id).addEventListener("change", saveFilters);
+})();
+
+// The line under a listed job's company, and its tags.
+function listedParts(job) {
+  const where = [job.location, job.posted ? "posted " + ago(job.posted) : ""].filter(Boolean).join(" · ");
+  const row = el("div", "tags");
+  if (job.posted && Date.now() / 1000 - job.posted < 48 * 3600) row.append(el("span", "tag new", "new"));
+  if (job.citizen_only) row.append(el("span", "tag warn", "U.S. citizens only"));
+  else if (job.no_sponsorship) row.append(el("span", "tag warn", "no sponsorship"));
+  if (job.title_only) {
+    const t = el("span", "tag plain", "description not available");
+    t.title = "The job description could not be fetched, so this score is from the title alone. Open the post to read it.";
+    row.append(t);
+  }
+  if (job.source) row.append(el("span", "tag plain", "from " + job.source.replace(", ", " and ")));
+  return { where, row };
+}
+
 function card(job, i, lines, pdf) {
   const c = el("article", "card");
   c.style.animationDelay = Math.min(i, 8) * 60 + "ms";
@@ -1426,6 +1576,8 @@ function card(job, i, lines, pdf) {
   } else h.textContent = job.title;
   mid.append(h);
   if (job.company) mid.append(el("div", "co", job.company));
+  const listed = job.source ? listedParts(job) : null;
+  if (listed && listed.where) mid.append(el("div", "where", listed.where));
   const fit = el("div", "fit");
   fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", job.matched + " of " + job.total + " requirements met"), verdict(job.fit));
   top.append(el("span", "rank", String(i + 1).padStart(2, "0")), mid, fit);
@@ -1433,6 +1585,7 @@ function card(job, i, lines, pdf) {
   meter.append(bar);
   requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = Math.round(job.fit * 100) + "%"; }));
   c.append(top, meter);
+  if (listed && listed.row.childElementCount) c.append(listed.row);
   if (job.skills_have.length) c.append(tags("in the resume", job.skills_have));
   if (job.skills_missing.length) {
     const gap = tags("missing keywords", job.skills_missing, "miss");
@@ -1443,17 +1596,56 @@ function card(job, i, lines, pdf) {
   if (job.llm && job.llm.reason) {
     const op = el("div", "llm");
     op.append(el("span", "kind", "second opinion " + job.llm.score + "%"), el("span", "", job.llm.reason));
+    // With --llm-rag the model only read retrieved resume lines, and says which ones it used.
+    const cites = job.llm.cites || [], gaps = job.llm.gaps || [];
+    if (cites.length || gaps.length) {
+      const ev = el("ul", "ev");
+      for (const ct of cites) {
+        const li = el("li", ""), q = el("q", "", ct.text);
+        li.append(el("span", "lab", "from line " + (ct.line + 1)), q);
+        ev.append(li);
+      }
+      for (const g of gaps.slice(0, 3)) {
+        const li = el("li", "");
+        li.append(el("span", "lab", "not covered"), document.createTextNode(g));
+        ev.append(li);
+      }
+      if (gaps.length > 3) ev.append(el("li", "", "and " + (gaps.length - 3) + " more not covered"));
+      op.append(ev);
+    }
     c.append(op);
   }
 
+  const acts = el("div", "acts");
+  if (listed && /^https?:\/\//i.test(job.url)) {
+    const a = el("a", "applybtn", "Apply \u2197");
+    a.href = job.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    acts.append(a);
+  }
   if (lines && lines.length) {
-    const acts = el("div", "acts"), view = el("button", "hlbtn", "View highlights");
+    const view = el("button", "hlbtn", "View highlights");
     view.type = "button";
     view.setAttribute("aria-haspopup", "dialog");
     view.addEventListener("click", () => openViewer(job, lines, pdf, view));
     acts.append(view);
-    c.append(acts);
   }
+  if (listed) {
+    const mark = el("button", "markbtn"), draw = on => {
+      mark.textContent = on ? "Applied \u2713" : "Mark applied";
+      mark.setAttribute("aria-pressed", on ? "true" : "false");
+      c.classList.toggle("applied", on);
+    };
+    mark.type = "button";
+    draw(!!appliedMap()[job.id]);
+    mark.addEventListener("click", () => {
+      const on = mark.getAttribute("aria-pressed") !== "true";
+      if (!setApplied(job, on)) { mark.textContent = "could not save"; return; }    // storage is off (private window)
+      draw(on);
+      drawAppliedCount();
+    });
+    acts.append(mark);
+  }
+  if (acts.childElementCount) c.append(acts);
 
   const d = el("details"), list = el("ul", "reqs");
   d.append(el("summary", "", "line by line"));
@@ -1481,16 +1673,23 @@ async function match() {
   go.disabled = true;
   $("mbench").classList.add("running");
   try {
-    const r = await api("/v1/match", "POST", { resume, threshold: +$("thr").value, top_k: 25 });
+    const filters = liveFilters();
+    const r = await api("/v1/match", "POST", Object.assign({ resume, threshold: +$("thr").value, top_k: $("live").hidden ? 25 : 50 }, filters));
     const cards = $("cards");
     cards.textContent = "";
     $("results").hidden = false;
     if (!r.jobs_total) $("meta").textContent = "Add a job post on the right first.";
-    else {
+    else if (!r.jobs.length && (r.jobs_hidden || r.below_min_fit)) {
+      $("meta").textContent = "Nothing passes your filters: " + [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by them" : "",
+        r.below_min_fit ? r.below_min_fit + " under the minimum match" : ""].filter(Boolean).join(", ") + ". Loosen one and match again.";
+    } else {
       if (r.scoring === "trained") $("footm").textContent = "Each line gets a score from a small model trained on hand-labelled examples. It looks at how close the line is in meaning to the resume and whether the tools it names are there. A low score on one line is a prompt to look, not a verdict.";
       const cached = r.cache.misses === 0 ? "every line came from the cache" : r.cache.misses + " lines embedded, " + r.cache.hits + " from the cache";
       $("meta").textContent = r.resume_lines + " resume lines against " + r.jobs_total + (r.jobs_total === 1 ? " job" : " jobs") +
         " in " + (r.seconds < 1 ? Math.max(1, Math.round(r.seconds * 1000)) + " ms" : r.seconds.toFixed(1) + " s") + " · " + cached +
+        (r.jobs_hidden ? " · " + r.jobs_hidden.toLocaleString() + " hidden by your filters" : "") +
+        (r.below_min_fit ? " · " + r.below_min_fit + " under the minimum match" : "") +
+        (r.jobs_total > r.jobs.length && r.jobs.length >= 25 && !r.below_min_fit ? " · showing the best " + r.jobs.length : "") +
         (r.llm_jobs ? " · second opinion on the top " + r.llm_jobs + " from " + r.llm_model : "") +
         (r.warning ? " · " + r.warning : "");
     }

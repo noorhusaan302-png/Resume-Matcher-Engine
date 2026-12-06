@@ -45,6 +45,13 @@ Retrieval and the recall bench (details in the sections further down):
 | Qdrant requests per match | 24 before, 1 now |
 | Keyword step on 400 posts (2-core CPU) | 1.8 ms |
 | Checks in `make test_retrieval` | 49 |
+| Live list on a real run (6 Dec 2026) | 1,410 jobs from the last 30 days, 74% with a fetched description |
+| Loading those 1,410 jobs: T4 / 2-core CPU | 120 s / over 30 min the first time |
+| One match against the live list (T4) | about 180 ms |
+| CPU build against GPU build, same scores | 600 compared, largest difference 0.0001 |
+| RAG, qwen2.5:7b AUC: whole resume / retrieved lines | 0.994 / 0.977 (first version: 0.859) |
+| RAG, llama3.2:3b AUC: whole resume / retrieved lines | 0.940 / 0.878 (first version: 0.733) |
+| Checks: `test_fetch_jobs` / `test_live_server` / `test_fetch_push` | 147 / 74 / 17 |
 
 "Dense" means the meaning search. The bench numbers are from a Colab CPU run and are about quality. The Qdrant numbers are from a 2-core CPU machine, not the T4.
 
@@ -693,7 +700,42 @@ The resume is text from outside, and it ends up inside the prompt. Someone could
 The same resume against the same job gives the same answer, so asking twice only costs time. The second time takes 0 ms.
 
 **How is it tested without a model?**
-`tools/fake_ollama.py` is a small server that answers like Ollama and can be told to fail once, answer nonsense, or be slow. `test_llm_server.py` runs the engine against it and checks every case (21 checks).
+`tools/fake_ollama.py` is a small server that answers like Ollama and can be told to fail once, answer nonsense, or be slow. `test_llm_server.py` runs the engine against it and checks every case (34 checks).
+
+**What is RAG, and where is it here?**
+RAG is retrieval-augmented generation. Two steps: a search step retrieves the pieces of text that matter, then a language model writes its answer using those pieces. The point is that the model answers from evidence you picked, not from everything, and not from memory.
+The matcher already does the retrieval: for every requirement it finds the closest resume line and decides whether that line answers it. With `--llm-rag` the model is shown exactly those pairs (requirement, then the line that answers it with its line number, or "nothing found") and not the whole resume. See `build_rag_prompt` in `llm.cpp`.
+
+**What does the model send back in that mode?**
+Four things: the sentence, the score, `cites` (the line numbers its answer rests on, at most three) and `gaps` (the numbers of the requirements no line meets).
+
+**Why make it cite line numbers?**
+So the answer can be checked. A sentence alone has to be trusted. A sentence that points at line 7 can be opened and read. The page shows the cited lines under the sentence.
+
+**What stops the model citing a line that does not exist?**
+The engine keeps the list of lines it sent. `parse_rag_reply` drops any cited number that is not on that list, any repeat, and any requirement number outside 1 to the number sent. The model cannot cite what it was not shown. The test sends a fake reply citing line 999 and requirement 99 and checks both are gone.
+
+**What does RAG gain and lose here?**
+Gain: a shorter prompt (lines instead of a whole resume), an answer tied to evidence, and less room for text elsewhere in the resume to steer the model. Lose: the model only sees one line per requirement. If a requirement is met by two lines together, or the matcher retrieved the wrong line, the model cannot recover it. The quality of the answer is capped by the quality of the retrieval. That is true of every RAG system.
+
+**Is it better than giving the whole resume?**
+No, and that was measured (`tools/bench_rag.py`, real models on a T4). On 96 resume and job pairs, how well the model's score tells a job of the right track from a job of the wrong field (AUC): qwen2.5:7b got 0.994 reading the whole resume and 0.977 reading retrieved lines; llama3.2:3b got 0.940 and 0.878. The matcher alone is 0.993. So retrieved lines cost a little accuracy with the larger model and more with the small one. It is off by default.
+
+**Was it at least faster?**
+No. The prompt is shorter, but a language model spends most of its time writing, not reading, and in this mode it writes more: the cited lines and the list of gaps. 2.8 s against 1.5 s per job for the larger model.
+
+**Then what is it for?**
+An answer you can check. Each answer names the resume lines it rests on, and the engine only lets it name lines the matcher itself counted as answers. For a tool that tells a person why they fit a job, "trust me" and "see line 7" are different products.
+
+**The first version scored 0.859. What was wrong?**
+The evidence. For every requirement I showed the model the closest resume line, whether the matcher counted it as met or not. But "closest" always exists: for a nursing job against a backend resume, the closest line is still some line about software. Shown ten such lines, the model reasoned that the resume half fits. Wrong-field jobs got 30 out of 100 on average, and on resumes written in unusual words the AUC fell to 0.755.
+The fix was one line of logic: a resume line is evidence only where the matcher took it as an answer (score at or over the threshold). Otherwise the prompt says "nothing found". Wrong-field jobs dropped to 5 out of 100 and the AUC rose to 0.977.
+
+**What is the lesson to say out loud?**
+In RAG the retrieval step must be allowed to return nothing. A search that always returns its best guess turns "no evidence" into "weak evidence", and a language model is very good at building a story out of weak evidence. Also: I would not have known any of this from the tests. They all passed. Only the measurement showed the feature was worse than the thing it was meant to improve.
+
+**How was it measured without labelled real resumes?**
+With the recall bench data, which is in the repo: 48 made-up resumes and 120 made-up job posts in 12 families. For each of 16 resumes, six jobs are loaded: two of its own track (should score high) and four from two other software fields (should score low). The model scores all six, once per mode. AUC is the share of (right job, wrong job) pairs where the right job got the higher score. The limits: it is small, the labels come from the families and not from a person, and other-field jobs are easy negatives.
 
 ## Bulk uploads
 
@@ -852,6 +894,76 @@ Rules. Find the section headings (Education, Skills, Projects, Experience). Befo
 **Why rules and not a model?**
 Resumes follow a few layouts, so rules get most of them and every decision can be read in the code. The cost is that an unusual layout is read wrong, which is why anything it cannot place goes under "other" instead of being dropped.
 
+## The live internship list
+
+**What is it, in one breath?**
+A Python script, `tools/fetch_jobs.py`, reads two public internship lists on GitHub, gets each role's job description, and loads everything into the engine. The page then matches a resume against the roles that are open right now, with filters for how new the post is, sponsorship, citizenship and the kind of role. It is credited on the page: "Powered by SimplifyJobs and vanshb03".
+
+**Why two lists?**
+Each one misses roles the other has. When this was built, about 1,500 open Summer 2027 roles had been posted in the last 30 days across both, and only some were on both lists.
+
+**How are the lists read? Do you scrape the README?**
+No, not first. Both repos keep a `listings.json` beside the README: one object per role with the company, title, locations, link, posted time, whether it is still open, and a sponsorship field. That is data meant for programs, so it is read first. The README table is the fallback (`parse_readme`), for the day the JSON moves or breaks. The two READMEs are laid out differently: SimplifyJobs writes HTML rows (`<tr><td>`), vanshb03 writes markdown rows (`| a | b |`), and both use an arrow for "same company as the row above" and emoji for the flags. The parser handles both.
+
+**What did reading the real lists teach you that the plan did not?**
+Four things, all found by running it on the real files and not on my idea of them.
+1. SimplifyJobs' `listings.json` is over 12 MB. My first read stopped at 12 MB, cut the file in half, and the JSON did not parse. The fallback to the README caught it, which is the only reason I noticed.
+2. vanshb03's links are short links (`go.vansh.nyc/...`). The real posting is only known after following the redirect, so "same link" cannot be compared until then.
+3. The same role is "NYC" on one list and "New York, NY" on the other, so comparing locations as text kept both.
+4. The JSON still holds roles from last summer that nobody closed. "Summer" was not enough; the term has to be "Summer 2027".
+5. The first run against the real hiring sites crashed after about 600 roles. One site closed the connection half way through an answer, Python raised `IncompleteRead`, and that is not one of the network errors I was catching. Two fixes: that error now counts as "no answer, try again", and the loop that fetches descriptions catches anything unexpected for one role and moves on. The 600 descriptions already fetched were in the cache, so the second run started where the first one died.
+
+**How do you decide two records are the same role?**
+Two rules (`merge_lists`). They link to the same posting, compared by host and path with tracking parameters and `/apply` removed. Or the company and title are the same after cleaning ("Acme, Inc." and "ACME"; "Intern - Finance" and "Intern, Finance") and they share a city, or one of them names no city. Same company and title in two different cities stay two roles, because they are two postings. After descriptions are fetched there is a second pass: a short link that resolved to a posting already seen is merged then.
+
+**The lists only have links. Where does the job text come from?**
+From the hiring system behind the link. Most companies do not build their own careers site. They rent one: Greenhouse, Lever, Ashby, Workday, Oracle, SmartRecruiters. Each of those has a public JSON feed for a posting, the same one their own page loads. `feed_url` turns an apply link into the feed address with string work only, and `read_feed` pulls the description out of the answer. For example a Greenhouse link `job-boards.greenhouse.io/acme/jobs/123` becomes `boards-api.greenhouse.io/v1/boards/acme/jobs/123`.
+
+**Why feeds and not scraping the page?**
+A careers page is built by JavaScript, so the HTML that comes back is mostly empty. Scraping it needs a browser, is slow, and breaks when the design changes. The feed is one small request and gives clean text. It is also the polite way: one request per role, to an address made for it.
+
+**And for a site with no feed?**
+Career pages usually carry a block of `JobPosting` data (schema.org JSON-LD) so search engines can show the job. `_jsonld_description` reads that. If there is none, `--browser` renders the page in a headless browser as a last try. If everything fails the role is kept, scored on its title only, and marked "description not available". A role you cannot score well is still a role the person may want to see.
+
+**What makes it safe to run every 6 hours?**
+- A description is fetched once and kept in a cache folder, one small file per posting. The next run only asks for roles it has not seen.
+- Requests to one site are spaced a second apart, with a few tries and a growing wait on 429 and 5xx.
+- A failed fetch is remembered for three days, then tried again.
+- Every request has a timeout and a size limit, and no failure raises: a dead site gives "no description", not a crash.
+
+**What if GitHub or a list is down?**
+One list down: the other is used and the report says which failed. Both down, or both empty: the run stops and changes nothing. An empty list is treated as a failure, not as "every role closed", because wiping a thousand jobs on a network hiccup is the worst thing this script could do.
+
+**How do old roles leave the engine?**
+Every job carries `fetched`, the time of the run that brought it. After a run loads its jobs, any listed job with an older `fetched` was not on the lists this time, so it is deleted. A job added by hand has no source and is never touched. If more than half of a run's jobs were refused, nothing is deleted.
+
+**What did the engine need for this?**
+A job got a small `JobMeta`: location, source, category, posted, fetched, and three flags. A match got a `JobFilter`. The fields are saved in the jobs file, so they survive a restart.
+
+**Where is the filter applied, and why does the place matter?**
+Before retrieval. A match first picks about 150 candidate jobs out of everything, then scores only those. If the filter ran after that, the 150 could be full of jobs the person cannot apply to, and the reply would come back half empty even though good allowed jobs exist. So hidden jobs are removed from both rankings (meaning and keywords) before the cut. One detail: the vector search returns the nearest 24 job lines per resume line, and some belong to hidden jobs, so with a filter on it asks for 96.
+
+**Does a filter change a job's score?**
+No. A job that passes gets exactly the score it had. There is a test for that.
+
+**How does "minimum match" work?**
+The list comes back best first, so everything after the first job under the bar is dropped. It happens before the language model runs, so the model never reads a job the reply will not show.
+
+**How does "Mark applied" work without accounts?**
+The mark is saved in the visitor's browser with `localStorage`, keyed by job id. The server stores nothing about who applied where. When "hide roles I marked applied" is ticked, the page sends those ids as `exclude` and the engine leaves them out before picking candidates. The cost of having no accounts: marks do not follow you to another device, and clearing site data removes them.
+
+**Why not filter applied jobs in the page, after the answer comes back?**
+A match returns at most 50 jobs. If 30 of them were already applied to, the page would show 20. Sending the ids lets the engine fill all 50 places with jobs you have not applied to.
+
+**How does it stay fresh with nobody running it?**
+Two ways. On a real server, `--every 6h` makes the script loop. Without one, a GitHub Actions workflow (`fetch-jobs.yml`) runs it on a schedule (`cron: "17 */6 * * *"`), keeps the description cache between runs with `actions/cache`, and force-pushes the result to a branch that holds a single commit, so the repository does not grow by a few megabytes four times a day.
+
+**How is a script that talks to nine websites tested with no network?**
+The network is one small class with one method, `get(url)`. Every function that needs the network takes it as an argument, so the test hands in a fake that answers from a table. The parsing functions take text and return data, so they are tested with saved files that copy the lists' real layout with made-up companies. That is 147 checks in `test_fetch_jobs.py`, and it found real bugs before the first real run: a `locations` field that was a string got split into letters, and a tag inside a description ended the page's data block early in my own test page.
+
+**What is still weak?**
+The flags are the lists' word, not checked against the posting. The kind of role is a keyword guess when the list gives no category. A title-only score compares a resume with one line and means little. And the whole thing depends on other people's lists staying up and keeping their format.
+
 ## Tests on every push (CI)
 
 **What is CI?**
@@ -861,12 +973,13 @@ Continuous integration. Every time code is pushed to GitHub, a fresh computer in
 On every push to `main`, on every pull request, and by hand from the Actions tab (`workflow_dispatch`).
 
 **What are the two jobs?**
-1. **build**: needs no model, so it is fast. It builds the engine with `-Wall -Werror`, so a single compiler warning fails the build. It also builds `engine_emu`, the GPU kernels compiled as plain CPU loops, so the CUDA code is checked on a machine with no GPU. Then it runs `make test_retrieval` (keyword search, rank merge, batch search) and `make test_bulk` (queue, retries, failed list, restart).
+1. **build**: needs no model, so it is fast. It builds the engine with `-Wall -Werror`, so a single compiler warning fails the build. It also builds `engine_emu`, the GPU kernels compiled as plain CPU loops, so the CUDA code is checked on a machine with no GPU. Then it runs `make test_retrieval` (keyword search, rank merge, batch search), `make test_bulk` (queue, retries, failed list, restart) and `test_fetch_jobs.py` (the job fetcher, with no network).
 2. **model**: uses the real MiniLM weights. It installs CPU-only PyTorch, runs `export_minilm.py` to download MiniLM and write `minilm.bin`, then:
    - `verify_minilm.py`: the engine's tokens and embeddings must match PyTorch's.
    - Starts a real server and runs `test_server.py` against every route.
    - `test_bulk_server.py`: bulk uploads with refused writes and a `kill -9` in the middle.
    - `test_llm_server.py`: the language-model step against a stand-in model.
+   - `test_live_server.py` and `test_fetch_push.py`: the job-list fields, every filter, and the fetcher loading a real server.
    - `tools/bench_recall.py`: prints the recall table.
 
 **Why does the model job need `needs: build`?**
@@ -879,7 +992,7 @@ The weights are 90 MB, too big to keep in git. The export script downloads them 
 GitHub's free machines have no GPU. The CPU build is a much smaller download, and PyTorch is only used to export the model and to check the engine against it. The engine itself never uses PyTorch.
 
 **What does it not test?**
-The CUDA kernels on a real GPU (only the CPU emulation), Qdrant (no Qdrant server in CI), and the bulk page in a browser (`check_bulk_page.py` needs Playwright and is run by hand).
+The CUDA kernels on a real GPU (only the CPU emulation), Qdrant (no Qdrant server in CI), the pages in a browser (`check_bulk_page.py` and `check_live_page.py` need Playwright and are run by hand), and the real websites the fetcher talks to (its tests use saved files).
 
 **How long does it take?**
 The first run took about 4 minutes and passed.

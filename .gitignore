@@ -13,3 +13,8 @@ bulk/
 tests/test_bulk
 tests/test_work_queue
 tests/test_retrieval
+
+# what tools/fetch_jobs.py writes: the live job list and the descriptions it keeps
+/data/live_jobs.json
+/data/live_jobs.json.tmp
+/data/live_cache/
