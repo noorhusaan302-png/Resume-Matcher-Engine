@@ -88,17 +88,20 @@ def job(title, company, extra_line, **meta):
 
 JOBS = {
     "fresh":   job("Inference Intern", "Fresh Labs", "Interest in transformer inference", posted=NOW - 5 * HOUR, fetched=NOW - 60,
-                   location="San Francisco, CA", source="SimplifyJobs", category="software"),
+                   location="San Francisco, CA", source="SimplifyJobs", category="software",
+                   regions="us", levels="sophomore,junior", grad_from=202712, grad_to=202812, size="startup", facts=1),
     "week":    job("Systems Intern", "Week Systems", "Interest in thread pools", posted=NOW - 4 * DAY, fetched=NOW - 120,
-                   location="Austin, TX", source="vanshb03", category="AI"),
+                   location="Austin, TX", source="vanshb03", category="AI",
+                   regions="us,canada", remote=True, levels="grad", size="big", facts=1),
     "old":     job("Backend Intern", "Old Networks", "Interest in request logs", posted=NOW - 20 * DAY, fetched=NOW - 120,
-                   location="New York, NY", source="SimplifyJobs", category="hardware"),
+                   location="New York, NY", source="SimplifyJobs", category="hardware",
+                   regions="canada", grad_from=202905, size="mid", facts=1),
     "nospons": job("GPU Intern", "Nospons Compute", "Interest in matrix multiply", posted=NOW - 6 * HOUR, fetched=NOW - 60,
-                   source="SimplifyJobs", no_sponsorship=True),
+                   source="SimplifyJobs", no_sponsorship=True, regions="other", facts=1),
     "citizen": job("Kernel Intern", "Citizen Defense", "Interest in attention kernels", posted=NOW - 7 * HOUR, fetched=NOW - 60,
                    source="vanshb03", citizen_only=True),
     "hand":    job("Cache Intern", "Hand Added", "Interest in LRU caches"),            # added by hand: no list fields
-    "titled":  dict(job("Software Engineer Intern", "Title Only Co", "x", posted=NOW - 2 * HOUR, source="vanshb03", title_only=True),
+    "titled":  dict(job("Software Engineer Intern", "Title Only Co", "x", posted=NOW - 2 * HOUR, source="vanshb03", title_only=True, remote=True),
                     text="Software Engineer Intern at Title Only Co. Software engineering internship."),
     "weak":    dict(job("Pastry Intern", "Bakery Co", "x", posted=NOW - 3 * HOUR, source="SimplifyJobs"),
                     text="Bakery Co is hiring.\n\nRequirements\n- Laminate croissant dough by hand\n- Decorate wedding cakes\n- Work the 4 am oven shift\n"),
@@ -173,6 +176,49 @@ try:
     check("hide roles with no description drops only the title-only job", set(names) == set(JOBS) - {"titled"} and m["jobs_hidden"] == 1, names)
     m, names = match()
     check("a job scored on its title alone is ranked after every job with a real description", names[-1] == "titled", names)
+    # ------------------------------------------------------------ place, class year, graduation, company size
+    everyone = set(JOBS)
+    m, names = match(location="us")
+    check("location us: only jobs with a place in the United States", set(names) == {"fresh", "week"} and m["jobs_hidden"] == len(JOBS) - 2, names)
+    m, names = match(location="canada")
+    check("location canada: a job in both countries counts for both", set(names) == {"week", "old"}, names)
+    m, names = match(location="remote")
+    check("location remote: the remote jobs, with or without a region", set(names) == {"week", "titled"}, names)
+    m, names = match(level="sophomore")
+    check("level: a job that names years without yours is hidden, one that names none stays", set(names) == everyone - {"week"}, names)
+    m, names = match(level="grad")
+    check("level grad: the job for sophomores and juniors goes, the grad job stays", set(names) == everyone - {"fresh"}, names)
+    m, names = match(graduating=202812)
+    check("graduating: inside a job's window (its last month counts) stays, before another job's start goes", set(names) == everyone - {"old"}, names)
+    m, names = match(graduating=202705)
+    check("graduating: before the window", set(names) == everyone - {"fresh", "old"}, names)
+    m, names = match(graduating=203005)
+    check("graduating: after the window, and an open-ended window takes it", set(names) == everyone - {"fresh"}, names)
+    m, names = match(company_size="startup")
+    check("company size: only the jobs estimated that size", set(names) == {"fresh"}, names)
+    m, names = match(company_size="big", location="us", level="grad", graduating=202812)
+    check("the four together", set(names) == {"week"} and m["jobs_hidden"] == len(JOBS) - 1, names)
+    m, names = match(location="us", level="sophomore", company_size="startup", posted_within_hours=48, hide_no_sponsorship=True)
+    check("...and together with the older filters", set(names) == {"fresh"}, names)
+    j0 = next(j for j in base["jobs"] if name_of[j["id"]] == "fresh")
+    check("a match carries what the post says: place, years, graduation window, size", j0["regions"] == "us" and j0["remote"] is False and
+          j0["levels"] == "sophomore,junior" and j0["grad_from"] == 202712 and j0["grad_to"] == 202812 and j0["size"] == "startup", j0)
+    j0 = next(j for j in base["jobs"] if name_of[j["id"]] == "hand")
+    check("a job added by hand has them empty", j0["regions"] == "" and j0["levels"] == "" and j0["grad_from"] == 0 and j0["size"] == "", j0)
+    for what, body in (("a place that is not one", {"location": "mars"}), ("location as a list", {"location": ["us"]}), ("an empty location", {"location": ""}),
+                       ("a level that is not one", {"level": "sophmore"}), ("two levels", {"level": "junior,senior"}),
+                       ("graduating as a year", {"graduating": 2028}), ("graduating with month 13", {"graduating": 202813}),
+                       ("graduating as text", {"graduating": "202812"}), ("a size that is not one", {"company_size": "huge"})):
+        b = {"resume": RESUME}
+        b.update(body)
+        check("refused: " + what, call("/v1/match", b)[0] == 400)
+    for what, extra in (("regions with an unknown word", {"regions": "us,moon"}), ("levels with an unknown word", {"levels": "junior,wizard"}),
+                        ("two sizes", {"size": "mid,big"}), ("grad_from that is not a month", {"grad_from": 2028}), ("remote as text", {"remote": "yes"}),
+                        ("facts as text", {"facts": "1"})):
+        b = dict(job("Odd Intern", "Odd Co", "Interest in odd things", source="SimplifyJobs"))
+        b.update(extra)
+        check("a job is refused with " + what, call("/v1/jobs", b)[0] == 400)
+
     m, names = match(hide_no_sponsorship=True, hide_citizen_only=True, posted_within_hours=48)
     check("all three filters together", set(names) == {"fresh", "titled", "weak"} and m["jobs_hidden"] == 5, names)
     m, names = match(hide_no_sponsorship=False, hide_citizen_only=False)
@@ -254,6 +300,7 @@ try:
     check("/stats: a job on both lists counts once in the total and once for each list", s2["job_list"]["jobs"] == 8 and
           s2["job_list"]["sources"] == {"SimplifyJobs": 5, "vanshb03": 4}, s2["job_list"])
     call("/v1/jobs/" + both["id"], method="DELETE")
+    check("/stats: 'facts' is the oldest version among the listed jobs (one here has none)", jl.get("facts") == 0, jl)
     check("/stats says when the list was last read and the newest post", jl.get("updated") == NOW - 60 and jl.get("newest_posted") == NOW - 2 * HOUR, jl)
 
     # ------------------------------------------------------------ bulk upload takes the same fields
@@ -278,8 +325,11 @@ try:
     code, r = call("/v1/jobs")
     by2 = {j["company"]: j for j in r["data"]}
     keep = all(by2[JOBS[k]["company"]][fld] == by[k][fld] for k in JOBS for fld in
-               ("posted", "fetched", "location", "source", "category", "no_sponsorship", "citizen_only", "title_only"))
+               ("posted", "fetched", "location", "source", "category", "no_sponsorship", "citizen_only", "title_only",
+                "regions", "remote", "levels", "grad_from", "grad_to", "size"))
     check("after a restart every job still has its fields", len(r["data"]) == len(JOBS) + 1 and keep, len(r["data"]))
+    m, names = match(location="us", level="sophomore", graduating=202812)
+    check("...the new filters work on what was saved", {name_of.get(j["id"]) for j in m["jobs"]} - {None} == {"fresh"}, names)
     m, names = match(posted_within_hours=48, hide_no_sponsorship=True, hide_citizen_only=True)
     check("...and the filters still work", {name_of.get(j["id"]) for j in m["jobs"]} - {None} == {"fresh", "titled", "weak"}, names)
 finally:

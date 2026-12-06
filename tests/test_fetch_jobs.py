@@ -399,6 +399,84 @@ h2.get("https://one.example/a"); h2.get("https://two.example/a"); h2.get("https:
 check("http: the gap is per site: a second site does not wait, the same site does", len(waits) == 1 and 4 < waits[0] <= 5, waits)
 
 # ------------------------------------------------------------------ the cache
+# ---------------------------------------------------------------------------- job_facts: what a post says about who it is for
+import job_facts as jf
+
+def W(loc): return jf.where(loc)
+check("where: a city with a state is in the United States", W("Austin, TX") == (["us"], False) and W("Washington, DC") == (["us"], False))
+check("where: the lists' short names for US places are known", all(W(x) == (["us"], False) for x in ("NYC", "SF", "South SF", "LA", "United States", "California")))
+check("where: Canada by province or by name", W("Toronto, ON, Canada") == (["canada"], False) and W("Mississauga, Canada") == (["canada"], False) and W("Canada") == (["canada"], False))
+check("where: anywhere else is 'other'", W("London, UK; Singapore") == (["other"], False) and W("Paris, France") == (["other"], False))
+check("where: a job with several places is in each region", W("NYC; Toronto, ON, Canada; Remote in USA") == (["us", "canada"], True))
+check("where: 'Remote in Canada' is remote and in Canada", W("Remote in Canada") == (["canada"], True) and W("Remote in UK") == (["other"], True))
+check("where: plain 'Remote' is remote with no region; no text is nothing", W("Remote") == ([], True) and W("") == ([], False) and W(None) == ([], False))
+check("where: one place being remote does not make the others remote regions", W("SF; Remote") == (["us"], True))
+
+def Y(t): return jf.class_years(t)
+check("class years: a plain list", Y("Open to: Sophomores, Juniors, Seniors, Graduates, Grad Students") == ["sophomore", "junior", "senior", "grad"])
+check("class years: 'junior or senior' with a class word after it", Y("Junior or Senior classification preferred") == ["junior", "senior"] and
+      Y("Undergraduate Junior or Senior enrolled full time") == ["junior", "senior"])
+check("class years: 'rising' means the year below, for the whole list", Y("a rising Sophomore, Junior, or Senior") == ["freshman", "sophomore", "junior"] and
+      Y("Rising juniors and seniors are preferred.") == ["sophomore", "junior"] and Y("We welcome rising seniors graduating in Spring 2028") == ["junior"])
+check("class years: 'entering their senior year' is a junior now", Y("students who will be entering their senior year") == ["junior"])
+check("class years: 'or higher' adds the years above", Y("a standing of a sophomore or higher") == ["sophomore", "junior", "senior"])
+check("class years: standing, year and level make junior/senior a class year", Y("Junior-level standing preferred.") == ["junior"] and
+      Y("Senior standing, preferred") == ["senior"] and Y("completed at least one semester of Sophomore year") == ["sophomore"])
+check("class years: senior and junior as job ranks are not class years", Y("mentored by senior engineers and present to senior executives") == [] and
+      Y("The Junior Software Engineer Intern will be mentored by Senior staff") == [] and Y("Junior Data Science Consultant starting salary") == [])
+check("class years: the paired form carries 'rising' over", Y("A rising junior (graduating 2029) or senior (graduating 2028) in a U.S. college") == ["sophomore", "junior"])
+check("class years: penultimate or final year", Y("penultimate or final year ideal, though all years are welcome") == ["junior", "senior"])
+check("class years: only a PhD or master's named leaves grad students", Y("Currently pursuing a Ph.D. in Machine Learning") == ["grad"] and
+      Y("Currently enrolled in a Master's Degree program") == ["grad"])
+check("class years: a bachelor's and a master's named is no limit", Y("Pursuing a Bachelor's or Master's degree in Computer Science") == [])
+check("class years: only a bachelor's named is every undergraduate year", Y("Enrolled in a bachelor's degree program") == ["freshman", "sophomore", "junior", "senior"])
+check("class years: a grad student named next to class years is added", Y("rising junior, senior, or graduate student pursuing a degree") == ["sophomore", "junior", "grad"])
+check("class years: a post that says nothing gives nothing", Y("Python and SQL. Strong communication.") == [] and Y("") == [] and Y(None) == [])
+
+def GW(t): return jf.grad_window(t)
+check("graduation: between two months", GW("Current student graduating between December 2027 to May 2028") == (202712, 202805) and
+      GW("Graduating December 2027 – August 2028.") == (202712, 202808))
+check("graduation: seasons are read as their usual months", GW("Must be graduating between spring 2027 and summer 2028") == (202705, 202808) and
+      GW("Graduating in Fall/Winter 2027 or Spring/Summer 2028.") == (202712, 202805))
+check("graduation: two dates in either order are one window", GW("Graduation date of Spring 2028 or Fall 2027") == (202712, 202805))
+check("graduation: 'or later' and 'after' leave the end open", GW("expected graduation date of December 2027 or later.") == (202712, 0) and
+      GW("expected graduation date after August 2027.") == (202708, 0))
+check("graduation: 'by', 'or earlier' and 'no later than' leave the start open", GW("graduating and obtaining their degree by June of 2028.") == (0, 202806) and
+      GW("graduation date of Spring 2028 or earlier") == (0, 202805) and GW("graduating no later than June 2028") == (0, 202806))
+check("graduation: a bare year is the whole year", GW("Must be planning on graduating in 2028. This should be your final internship") == (202801, 202812) and
+      GW("You have a graduation year date of 2027 or 2028") == (202701, 202812) and GW("Class of 2029 preferred") == (202901, 202912))
+check("graduation: one month is that month", GW("You must be a student graduating in May of 2028.") == (202805, 202805))
+check("graduation: several statements are joined", GW("A rising junior (graduating 2029) or senior (graduating 2028)") == (202801, 202912) and
+      GW("graduating in 2028. Recent graduates (December 2026 or May 2027) are also eligible.") == (202612, 202812))
+check("graduation: the internship's own dates and 'graduate program' are not graduation dates",
+      GW("Available May - August 2027. Enrolled in a graduate degree program.") == (0, 0) and GW("our 2028 Graduate Programme") == (0, 0) and GW("") == (0, 0))
+check("graduation: a date in the next sentence is not picked up", GW("Graduation is not required. The internship runs June 2027 to August 2027.") == (0, 0))
+
+def S(company, url="", text=""): return jf.company_size(company, url, text)
+check("size: a well-known large employer is big whatever the link", S("NVIDIA", "https://jobs.lever.co/x/1") == "big" and S("Amazon") == "big" and
+      S("Keysight Technologies", "") == "big" and S("Garmin International") == "big")
+check("size: a stated headcount decides", S("Acme", "", "We are 12,000 employees strong.") == "big" and S("Acme", "", "Our 800 employees ship daily.") == "mid" and
+      S("Acme", "", "more than 45k team members") == "big")
+check("size: Fortune 500 or a stock ticker is big", S("Acme", "", "A Fortune 500 company.") == "big" and S("Acme", "", "Acme (NYSE: ACM) builds things.") == "big")
+check("size: funding words mean a startup", S("Acme", "", "We just raised our Series B.") == "startup" and S("Acme", "", "We are a venture-backed company.") == "startup" and
+      S("Acme", "", "We're an early-stage startup.") == "startup")
+check("size: 'the pace of a start-up' said by anyone is not enough", S("Acme", "https://acme.wd1.myworkdayjobs.com/x", "the entrepreneurial mindset of a start-up") == "big")
+check("size: with nothing said, the hiring system is the hint", S("Acme", "https://jobs.ashbyhq.com/acme/1") == "startup" and S("Acme", "https://jobs.lever.co/acme/1") == "startup" and
+      S("Acme", "https://job-boards.greenhouse.io/acme/jobs/1") == "mid" and S("Acme", "https://acme.wd5.myworkdayjobs.com/x/job/1") == "big" and
+      S("Acme", "https://careers.acme.com/jobs/1") == "big")
+check("size: a short link or no link says nothing", S("Acme", "https://go.vansh.nyc/abc") == "" and S("Acme", "") == "" and S("", "") == "")
+
+f = jf.facts({"title": "SWE Intern", "company": "Acme", "url": "https://jobs.ashbyhq.com/acme/1", "location": "Austin, TX; Remote in USA", "source": "SimplifyJobs",
+              "text": "Requirements\n- Rising juniors graduating between December 2027 and May 2028\n- Python"})
+check("facts: everything in one go, with the version", f == {"regions": "us", "remote": True, "levels": "sophomore", "grad_from": 202712, "grad_to": 202805,
+                                                             "size": "startup", "facts": jf.FACTS}, f)
+f = jf.facts({"title": "Junior Analyst Intern", "company": "Acme", "url": "", "location": "", "title_only": True, "text": "Junior Analyst Intern. Seniors graduating 2028."})
+check("facts: a title-only job says nothing about students", f["levels"] == "" and f["grad_from"] == 0 and f["grad_to"] == 0 and f["regions"] == "" and f["size"] == "", f)
+old = [{"title": "A", "text": "x", "source": "SimplifyJobs", "location": "NYC"}, {"title": "B", "text": "x", "source": "SimplifyJobs", "location": "NYC", "facts": jf.FACTS, "regions": "kept"},
+       {"title": "Mine", "text": "x"}]
+n = jf.add_facts(old)
+check("add_facts: fills in the listed jobs that have none, leaves the rest", n == 1 and old[0]["regions"] == "us" and old[1]["regions"] == "kept" and "facts" not in old[2], old)
+
 work = tempfile.mkdtemp(prefix="fetch_jobs_")
 try:
     c = fj.Cache(os.path.join(work, "cache"))
@@ -433,6 +511,7 @@ try:
     jobs, st = fj.build(merged, http, cache, NOW, days=30, log=log.append)
     J = {(j["company"], j["title"]): j for j in jobs}
     check("build: the 45-day-old role is left out by --days 30", ("Oldpost Systems", "Backend Intern") not in J and st["too_old"] == 1, st)
+    check("build: every job carries its facts", all(j.get("facts") == jf.FACTS and "regions" in j and "size" in j and "levels" in j for j in jobs))
     check("build: jobs come newest first", [j.get("posted", 0) for j in jobs] == sorted((j.get("posted", 0) for j in jobs), reverse=True))
     o = J[("Orbit Forge", "Software Engineer Intern")]
     check("build: a job has everything the engine takes", o["url"] == ASH_URL and "- Profile GPU kernels" in o["text"] and o["location"] == "Tukwila, WA" and

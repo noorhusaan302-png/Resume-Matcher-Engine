@@ -748,6 +748,13 @@ void Matcher::save_file() {                                 // caller holds mu_
             if (m.no_sponsorship) f << ",\"no_sponsorship\":true";
             if (m.citizen_only) f << ",\"citizen_only\":true";
             if (m.title_only) f << ",\"title_only\":true";
+            if (!m.regions.empty()) f << ",\"regions\":" << json_string(m.regions);
+            if (m.remote) f << ",\"remote\":true";
+            if (!m.levels.empty()) f << ",\"levels\":" << json_string(m.levels);
+            if (m.grad_from > 0) f << ",\"grad_from\":" << m.grad_from;
+            if (m.grad_to > 0) f << ",\"grad_to\":" << m.grad_to;
+            if (!m.size.empty()) f << ",\"size\":" << json_string(m.size);
+            if (m.facts > 0) f << ",\"facts\":" << m.facts;
             f << "}";
         }
         f << "\n]\n";
@@ -782,6 +789,13 @@ int Matcher::load_file(std::string &err) {
         meta.no_sponsorship = e["no_sponsorship"].is_bool() && e["no_sponsorship"].b;
         meta.citizen_only = e["citizen_only"].is_bool() && e["citizen_only"].b;
         meta.title_only = e["title_only"].is_bool() && e["title_only"].b;
+        if (e["regions"].is_string()) meta.regions = e["regions"].s;
+        meta.remote = e["remote"].is_bool() && e["remote"].b;
+        if (e["levels"].is_string()) meta.levels = e["levels"].s;
+        if (e["grad_from"].is_number() && e["grad_from"].n > 0) meta.grad_from = (int)e["grad_from"].n;
+        if (e["grad_to"].is_number() && e["grad_to"].n > 0) meta.grad_to = (int)e["grad_to"].n;
+        if (e["size"].is_string()) meta.size = e["size"].s;
+        if (e["facts"].is_number() && e["facts"].n > 0) meta.facts = (int)e["facts"].n;
         if (e["title"].is_string() && e["text"].is_string() &&
             add_job(e["title"].s, e["company"].is_string() ? e["company"].s : "", e["url"].is_string() ? e["url"].s : "",
                     e["text"].s, out, jerr, meta))

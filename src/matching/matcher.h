@@ -56,6 +56,22 @@ struct JobMeta {
     long long posted = 0, fetched = 0;     // unix seconds; 0 = not known
     bool no_sponsorship = false, citizen_only = false;
     bool title_only = false;               // the description could not be fetched: the text is only the title
+    // What tools/job_facts.py read from the post. Empty or 0 = the post does not say (or nobody looked).
+    std::string regions;                   // where it is, comma separated: "us", "canada", "other"
+    bool remote = false;
+    std::string levels;                    // the students it is open to: "freshman", "sophomore", "junior", "senior", "grad"
+    int grad_from = 0, grad_to = 0;        // graduation dates it accepts, YYYYMM; 0 = no limit on that side
+    std::string size;                      // an estimate: "startup", "mid", "big"
+    int facts = 0;                         // version of the rules those came from; 0 = none of them were read
+    static bool in_list(const std::string &list, const std::string &item) {       // is `item` one of the comma separated words?
+        for (size_t a = 0; a <= list.size();) {
+            size_t b = list.find(',', a);
+            if (b == std::string::npos) b = list.size();
+            if (list.compare(a, b - a, item) == 0 && b - a == item.size()) return true;
+            a = b + 1;
+        }
+        return false;
+    }
 };
 
 // Which jobs a match may look at. A job the filter hides is never a candidate and never scored.
@@ -63,9 +79,14 @@ struct JobFilter {
     long long posted_after = 0;            // unix seconds; 0 = no limit. A job with no known date is hidden when this is set.
     bool hide_no_sponsorship = false, hide_citizen_only = false;
     bool hide_title_only = false;          // leave out jobs whose description could not be fetched
+    std::string place;                     // "us", "canada" or "remote": only jobs there. A job with no known place is hidden.
+    std::string level;                     // a student's year: jobs that name years without this one are hidden
+    int graduating = 0;                    // YYYYMM: jobs whose graduation window leaves it out are hidden
+    std::string size;                      // "startup", "mid" or "big": only jobs of companies estimated that size
     std::vector<std::string> categories;   // empty = every kind. Otherwise only jobs whose category is in the list.
     std::unordered_set<std::string> exclude;   // job ids to leave out (the page sends the ones a person marked "applied")
-    bool any() const { return posted_after > 0 || hide_no_sponsorship || hide_citizen_only || hide_title_only || !categories.empty() || !exclude.empty(); }
+    bool any() const { return posted_after > 0 || hide_no_sponsorship || hide_citizen_only || hide_title_only || !categories.empty() || !exclude.empty() ||
+                              !place.empty() || !level.empty() || graduating > 0 || !size.empty(); }
     bool allows(const std::string &id, const JobMeta &m) const { return !exclude.count(id) && allows(m); }
     bool allows(const JobMeta &m) const {
         if (!categories.empty() && std::find(categories.begin(), categories.end(), m.category) == categories.end()) return false;
@@ -73,6 +94,11 @@ struct JobFilter {
         if (hide_no_sponsorship && m.no_sponsorship) return false;
         if (hide_citizen_only && m.citizen_only) return false;
         if (hide_title_only && m.title_only) return false;
+        if (!place.empty() && !(place == "remote" ? m.remote : JobMeta::in_list(m.regions, place))) return false;
+        // A post that names no class year, or no graduation date, is open to everyone as far as it says.
+        if (!level.empty() && !m.levels.empty() && !JobMeta::in_list(m.levels, level)) return false;
+        if (graduating > 0 && ((m.grad_from > 0 && graduating < m.grad_from) || (m.grad_to > 0 && graduating > m.grad_to))) return false;
+        if (!size.empty() && m.size != size) return false;
         return true;
     }
 };

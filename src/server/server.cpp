@@ -13,7 +13,8 @@
 //                             "candidates": N (how many go on to scoring), "debug": true (adds "candidate_ids";
 //                             with debug, "dense_weight" and "keyword_weight" set the fusion weights)
 //                             Filters: "posted_within_hours": N, "hide_no_sponsorship": true,
-//                             "hide_citizen_only": true, "hide_title_only": true, "category": "software" or a list
+//                             "hide_citizen_only": true, "hide_title_only": true, "category": "software" or a list,
+//                             "location": "us", "level": "sophomore", "graduating": 202812, "company_size": "startup"
 //                             "exclude": [job ids] (hidden jobs are never candidates), "min_fit": 0..1
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
@@ -492,6 +493,25 @@ void handle_embeddings(Server &sv, int fd, const std::string &body) {
     send_json(fd, 200, out);
 }
 
+// Is `s` one word of the comma separated `allowed` (or, with `many`, a comma separated list of such words, or "")?
+static bool words_allowed(const std::string &s, const std::string &allowed, bool many) {
+    if (s.empty()) return true;
+    if (s.size() > 80 || (!many && s.find(',') != std::string::npos)) return false;
+    for (size_t a = 0; a <= s.size();) {
+        size_t b = s.find(',', a);
+        if (b == std::string::npos) b = s.size();
+        if (b == a || !JobMeta::in_list(allowed, s.substr(a, b - a))) return false;
+        a = b + 1;
+    }
+    return true;
+}
+// A month written as YYYYMM, 2000 to 2100.
+static bool is_year_month(double n) {
+    if (n != (double)(int)n) return false;
+    int v = (int)n;
+    return v >= 200001 && v <= 210012 && v % 100 >= 1 && v % 100 <= 12;
+}
+
 // The fields a job list adds to a post (tools/fetch_jobs.py). All optional. Returns false with `err` set
 // when one has the wrong type; a field that is absent keeps its default.
 bool read_job_meta(const Json &j, JobMeta &m, std::string &err) {
@@ -518,6 +538,33 @@ bool read_job_meta(const Json &j, JobMeta &m, std::string &err) {
         if (!v.is_bool()) { err = "no_sponsorship, citizen_only and title_only must be true or false"; return false; }
         (key[0] == 'n' ? m.no_sponsorship : key[0] == 'c' ? m.citizen_only : m.title_only) = v.b;
     }
+    // What tools/job_facts.py read from the post: where it is, which students it is for, how big the company is.
+    struct Words { const char *key; std::string *to; const char *allowed; bool many; };
+    for (const Words &w : {Words{"regions", &m.regions, "us,canada,other", true}, Words{"levels", &m.levels, "freshman,sophomore,junior,senior,grad", true},
+                           Words{"size", &m.size, "startup,mid,big", false}}) {
+        const Json &v = j[w.key];
+        if (v.is_null()) continue;
+        if (!v.is_string() || !words_allowed(v.s, w.allowed, w.many)) {
+            err = std::string(w.key) + " must be " + (w.many ? "a comma separated list of: " : "one of: ") + w.allowed;
+            return false;
+        }
+        *w.to = v.s;
+    }
+    for (const char *key : {"grad_from", "grad_to"}) {
+        const Json &v = j[key];
+        if (v.is_null()) continue;
+        if (!v.is_number() || !(v.n == 0 || is_year_month(v.n))) { err = "grad_from and grad_to must be a month as YYYYMM, or 0"; return false; }
+        (key[5] == 'f' ? m.grad_from : m.grad_to) = (int)v.n;
+    }
+    if (!j["remote"].is_null()) {
+        if (!j["remote"].is_bool()) { err = "remote must be true or false"; return false; }
+        m.remote = j["remote"].b;
+    }
+    if (!j["facts"].is_null()) {
+        const Json &v = j["facts"];
+        if (!v.is_number() || v.n != (double)(int)v.n || v.n < 0 || v.n > 100000) { err = "facts must be a small whole number"; return false; }
+        m.facts = (int)v.n;
+    }
     return true;
 }
 
@@ -527,7 +574,10 @@ std::string meta_json(const JobMeta &m) {
            json_string(m.category) + ",\"posted\":" +
            std::to_string(m.posted) + ",\"fetched\":" + std::to_string(m.fetched) + ",\"no_sponsorship\":" +
            (m.no_sponsorship ? "true" : "false") + ",\"citizen_only\":" + (m.citizen_only ? "true" : "false") +
-           ",\"title_only\":" + (m.title_only ? "true" : "false");
+           ",\"title_only\":" + (m.title_only ? "true" : "false") + ",\"regions\":" + json_string(m.regions) +
+           ",\"remote\":" + (m.remote ? "true" : "false") + ",\"levels\":" + json_string(m.levels) +
+           ",\"grad_from\":" + std::to_string(m.grad_from) + ",\"grad_to\":" + std::to_string(m.grad_to) +
+           ",\"size\":" + json_string(m.size);
 }
 
 // One job as JSON. `full` adds every line the post was cut into.
@@ -714,6 +764,23 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         if (v.is_null()) continue;
         if (!v.is_bool()) { send_error(fd, 400, std::string(key) + " must be true or false"); return; }
         (key[5] == 'n' ? mo.filter.hide_no_sponsorship : key[5] == 'c' ? mo.filter.hide_citizen_only : mo.filter.hide_title_only) = v.b;
+    }
+    // "location": "us", "canada" or "remote". "level": the student's year. "company_size": "startup", "mid", "big".
+    struct Pick { const char *key; std::string *to; const char *allowed; };
+    for (const Pick &p : {Pick{"location", &mo.filter.place, "us,canada,remote"}, Pick{"level", &mo.filter.level, "freshman,sophomore,junior,senior,grad"},
+                          Pick{"company_size", &mo.filter.size, "startup,mid,big"}}) {
+        const Json &v = j[p.key];
+        if (v.is_null()) continue;
+        if (!v.is_string() || v.s.empty() || !words_allowed(v.s, p.allowed, false)) {
+            send_error(fd, 400, std::string(p.key) + " must be one of: " + p.allowed);
+            return;
+        }
+        *p.to = v.s;
+    }
+    // "graduating": the student's graduation month as YYYYMM. Jobs whose stated window leaves it out are hidden.
+    if (!j["graduating"].is_null()) {
+        if (!j["graduating"].is_number() || !is_year_month(j["graduating"].n)) { send_error(fd, 400, "graduating must be a month as YYYYMM, like 202812"); return; }
+        mo.filter.graduating = (int)j["graduating"].n;
     }
     // "category": "software", or a list of them. Only jobs of those kinds are looked at.
     if (!j["category"].is_null()) {
@@ -935,21 +1002,24 @@ void handle_bulk_jobs(Server &sv, int fd, const std::string &body) {
     for (const Json &e : j["jobs"].a) {
         BulkInput in;
         if (e.is_object()) {
-            // Only the fields that are used are kept, and the id is a hash of them:
-            // the same post always gets the same id, however the rest of the request looks.
-            std::string title = text_field(e, "title"), company = text_field(e, "company"), text = text_field(e, "text");
-            in.id = bulk_hash(title + "\x1f" + company + "\x1f" + text);
+            // Only the fields that are used are kept, and the id is a hash of them (below): the same post with the
+            // same list fields always gets the same id, however the rest of the request looks. The list fields
+            // count too: a list read again later carries a new "fetched" time, and that has to reach the job, or
+            // the loader would take the job for one that left the lists and remove it.
+            std::string title = text_field(e, "title");
             in.label = title.empty() ? "(no title)" : first_line(title);
             in.payload = "{";
             bool first = true;
             for (const char *key : {"title", "company", "url", "text", "location", "source", "category", "posted", "fetched",
-                                    "no_sponsorship", "citizen_only", "title_only"}) {
+                                    "no_sponsorship", "citizen_only", "title_only", "regions", "remote", "levels", "grad_from", "grad_to",
+                                    "size", "facts"}) {
                 if (!e.has(key)) continue;
                 in.payload += std::string(first ? "" : ",") + json_string(key) + ":" +
                               (e[key].is_string() ? json_string(clean_utf8(e[key].s)) : json_dump(e[key]));
                 first = false;
             }
             in.payload += "}";
+            in.id = bulk_hash(in.payload);
         } else {
             in.payload = json_dump(e);                              // not an object: it will fail with a clear reason
             in.id = bulk_hash(in.payload);
@@ -1069,7 +1139,7 @@ std::string stats_json(Server &sv) {
         // The jobs that came from a job list: how many per list, and when the list was last read.
         std::map<std::string, int> per_source;
         long long updated = 0, newest = 0;
-        int listed = 0;
+        int listed = 0, facts = 0;
         for (const std::shared_ptr<const Job> &j : sv.matcher->jobs()) {
             if (j->meta.source.empty()) continue;
             listed++;
@@ -1086,9 +1156,10 @@ std::string stats_json(Server &sv) {
             }
             updated = std::max(updated, j->meta.fetched);
             newest = std::max(newest, j->meta.posted);
+            facts = listed == 1 ? j->meta.facts : std::min(facts, j->meta.facts);       // the oldest rules any listed job was read with
         }
         o += ",\"job_list\":{\"jobs\":" + std::to_string(listed) + ",\"updated\":" + std::to_string(updated) +
-             ",\"newest_posted\":" + std::to_string(newest) + ",\"sources\":{";
+             ",\"newest_posted\":" + std::to_string(newest) + ",\"facts\":" + std::to_string(facts) + ",\"sources\":{";
         bool first = true;
         for (const auto &p : per_source) {
             o += (first ? "" : ",") + json_string(p.first) + ":" + std::to_string(p.second);

@@ -42,13 +42,16 @@ def job(title, company, skill, **meta):
 
 
 JOBS = [
-    job("Inference Intern", "Fresh Labs", "C++ and CUDA", posted=NOW - 5 * H, fetched=NOW - 600, location="San Francisco, CA", source="SimplifyJobs, vanshb03", category="software"),
-    job("ML Intern", "Week AI", "Python and PyTorch", posted=NOW - 4 * D, fetched=NOW - 600, location="Austin, TX", source="vanshb03", category="ai"),
-    job("Backend Intern", "Old Networks", "Java and SQL", posted=NOW - 20 * D, fetched=NOW - 600, location="New York, NY; Remote", source="SimplifyJobs", category="software"),
-    job("GPU Intern", "Nospons Compute", "CUDA kernels", posted=NOW - 6 * H, fetched=NOW - 600, location="Seattle, WA", source="SimplifyJobs", category="hardware", no_sponsorship=True),
+    job("Inference Intern", "Fresh Labs", "C++ and CUDA", posted=NOW - 5 * H, fetched=NOW - 600, location="San Francisco, CA", source="SimplifyJobs, vanshb03", category="software",
+        regions="us", levels="sophomore,junior", grad_from=202712, grad_to=202812, size="startup", facts=1),
+    job("ML Intern", "Week AI", "Python and PyTorch", posted=NOW - 4 * D, fetched=NOW - 600, location="Austin, TX", source="vanshb03", category="ai", regions="us", levels="grad", size="big", facts=1),
+    job("Backend Intern", "Old Networks", "Java and SQL", posted=NOW - 20 * D, fetched=NOW - 600, location="New York, NY; Remote", source="SimplifyJobs", category="software",
+        regions="us", remote=True, grad_from=202905, size="mid", facts=1),
+    job("GPU Intern", "Nospons Compute", "CUDA kernels", posted=NOW - 6 * H, fetched=NOW - 600, location="Vancouver, BC, Canada", source="SimplifyJobs", category="hardware", no_sponsorship=True,
+        regions="canada", size="big", facts=1),
     job("Kernel Intern", "Citizen Defense", "C and Linux drivers", posted=NOW - 7 * H, fetched=NOW - 600, location="Laurel, MD", source="vanshb03", category="software",
         no_sponsorship=True, citizen_only=True),
-    dict(job("Software Engineer Intern", "Title Only Co", "x", posted=NOW - 2 * H, fetched=NOW - 600, location="Remote", source="vanshb03", category="software", title_only=True),
+    dict(job("Software Engineer Intern", "Title Only Co", "x", posted=NOW - 2 * H, fetched=NOW - 600, location="Remote", source="vanshb03", category="software", title_only=True, remote=True),
          text="Software Engineer Intern at Title Only Co. Software engineering internship in Remote."),
     job("Cache Intern", "Hand Added", "C and HTTP caching"),
 ]
@@ -113,7 +116,11 @@ def main():
         card = page.locator("#cards .card", has_text="Fresh Labs")
         check("a listed job shows where it is and how old the post is", card.locator(".where").inner_text() == "San Francisco, CA · posted 5 h ago", card.locator(".where").inner_text())
         tags = card.locator(".tags").first.locator(".tag").all_inner_texts()
-        check("...a 'new' tag under 48 hours, and both lists it came from", tags == ["new", "from SimplifyJobs and vanshb03"], tags)
+        check("...a 'new' tag under 48 hours, and both lists it came from", tags[0] == "new" and tags[-1] == "from SimplifyJobs and vanshb03", tags)
+        check("...and what the post says about who it is for: class years, graduation dates, and the company's estimated size",
+              tags[1:-1] == ["for sophomores, juniors", "graduating Dec 2027 to Dec 2028", "startup or small company"], tags)
+        t2 = page.locator("#cards .card", has_text="Old Networks").locator(".tags").first.locator(".tag").all_inner_texts()
+        check("...an open-ended graduation window reads 'or later'", "graduating May 2029 or later" in t2 and "mid-size company" in t2, t2)
         apply = card.locator("a.applybtn")
         check("...an Apply link to the post, opened in a new tab", apply.get_attribute("href") == "https://example.com/apply/fresh-labs" and
               apply.get_attribute("target") == "_blank" and "noopener" in apply.get_attribute("rel"))
@@ -158,6 +165,34 @@ def main():
         page.wait_for_function("document.getElementById('narrow').hidden && document.querySelectorAll('#cards .card').length === 7", timeout=60000)
         check("'Show everything' clears the filters, matches again and forgets them",
               page.input_value("#fwithin") == "" and json.loads(page.evaluate("localStorage.getItem('live-filters')"))["within"] == "")
+        # place, company size, class year, graduation
+        def only(sel, value):
+            for other in ("#floc", "#fsize", "#flevel", "#fgrad"):
+                page.select_option(other, value if other == sel else "")
+            return set(run_match(page))
+        everyone = {"Inference Intern", "ML Intern", "Backend Intern", "GPU Intern", "Kernel Intern", "Software Engineer Intern", "Cache Intern"}
+        check("location: United States", only("#floc", "us") == {"Inference Intern", "ML Intern", "Backend Intern"})
+        check("location: Canada", only("#floc", "canada") == {"GPU Intern"})
+        check("location: remote", only("#floc", "remote") == {"Backend Intern", "Software Engineer Intern"})
+        check("company: startups and small", only("#fsize", "startup") == {"Inference Intern"})
+        check("company: large", only("#fsize", "big") == {"ML Intern", "GPU Intern"})
+        check("I am a sophomore: the grad-only role goes, roles that name no year stay", only("#flevel", "sophomore") == everyone - {"ML Intern"})
+        check("I am a grad student: the role for sophomores and juniors goes", only("#flevel", "grad") == everyone - {"Inference Intern"})
+        opts = page.eval_on_selector_all("#fgrad option", "els => els.map(e => e.textContent)")
+        check("I graduate: May, August and December of this year and the next five", opts[0] == "any time" and len(opts) == 19 and "December 2028" in opts, opts[:5])
+        check("I graduate December 2028: inside one role's dates, before another's", only("#fgrad", "202812") == everyone - {"Backend Intern"})
+        check("I graduate May 2030: after the first role's dates, inside the open-ended one", only("#fgrad", "203005") == everyone - {"Inference Intern"})
+        page.select_option("#fgrad", ""); page.select_option("#floc", "us"); page.select_option("#flevel", "sophomore"); page.select_option("#fsize", "startup")
+        check("the new filters together", set(run_match(page)) == {"Inference Intern"})
+        page.reload()
+        page.wait_for_selector("#live:not([hidden])", timeout=20000)
+        check("...and they are remembered after a reload", page.input_value("#floc") == "us" and page.input_value("#flevel") == "sophomore" and page.input_value("#fsize") == "startup")
+        page.fill("#resume", RESUME)
+        run_match(page)
+        page.click("#narrowclear")
+        page.wait_for_function("document.getElementById('narrow').hidden && document.querySelectorAll('#cards .card').length === 7", timeout=60000)
+        check("'Show everything' clears them too", [page.input_value(x) for x in ("#floc", "#fsize", "#flevel", "#fgrad")] == ["", "", "", ""])
+
         page.select_option("#fwithin", "48")
         got = run_match(page)
         check("posted within 48 hours", set(got) == {"Inference Intern", "GPU Intern", "Kernel Intern", "Software Engineer Intern"}, got)

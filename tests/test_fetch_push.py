@@ -102,6 +102,11 @@ def listed():
         return json.loads(r.read().decode())["data"]
 
 
+def stats():
+    with urllib.request.urlopen(BASE + "/stats", timeout=30) as r:
+        return json.loads(r.read().decode())
+
+
 def records(drop=()):
     """The two saved lists, with their dates moved so that 'now' is really now."""
     shift = NOW - 1796500000
@@ -131,6 +136,8 @@ try:
     check("push: a job arrives with its fields", o["source"] == "SimplifyJobs, vanshb03" and o["location"] == "Tukwila, WA" and o["category"] == "software" and
           o["fetched"] == NOW and o["posted"] > NOW - 2 * 86400 and o["title_only"] is False and o["requirements"] >= 3 and
           o["url"].startswith("https://jobs.ashbyhq.com/orbit-forge/"), o)
+    check("push: the facts read from the post arrive too (place, company size)", o["regions"] == "us" and o["size"] == "startup" and
+          L[("Reyes Beverage", "Data Science Intern")]["regions"] == "us", o)
     check("push: flags arrive", L[("Granite Dynamics", "Security Technical Intern")]["citizen_only"] is True and
           L[("Reyes Beverage", "Data Science Intern")]["no_sponsorship"] is True and L[("Reyes Beverage", "Data Science Intern")]["location"] == "Niles, IL; Irvine, CA")
     t = L[("Fiverings Capital", "Quantitative Trading Intern")]
@@ -199,6 +206,29 @@ try:
     got = {(j["company"], j["title"]) for j in m["jobs"]}
     expect = {k for k, j in L2.items() if j["source"] and j["posted"] and not j["no_sponsorship"] and j["category"] != "other"}
     check("a match over the loaded list honours the filters", got == expect and len(got) > 0 and m["jobs_hidden"] == len(L2) - len(expect), (got ^ expect, m["jobs_hidden"]))
+
+    # The same list read again later, nothing in it changed but the time: every job has to stay. (The engine
+    # used to take such a batch for one it already had, leave the old time on the jobs, and the loader then
+    # removed them all as "left the lists".)
+    n_before = len([j for j in listed() if j["source"]])
+    again_at = later + 240
+    r = fj.push(BASE, [dict(j, fetched=again_at) for j in jobs2], again_at, log=quiet)
+    still = [j for j in listed() if j["source"]]
+    check("push: an unchanged list pushed again at a later time keeps every job, with the new time",
+          r["removed"] <= 1 and len(still) >= n_before - 1 and len(still) == len(jobs2) and all(j["fetched"] == again_at for j in still), (r, n_before, len(still)))
+
+    # A list built before the place and class-year fields existed: the engine holds its time, but not the fields.
+    import job_facts
+    bare = [{k: v for k, v in j.items() if k not in ("regions", "remote", "levels", "grad_from", "grad_to", "size", "facts")} for j in jobs2]
+    bare = [dict(j, fetched=later + 300) for j in bare]
+    was, job_facts.add_facts = job_facts.add_facts, lambda jobs: 0            # push as an older fetcher would have
+    try: fj.push(BASE, bare, later + 300, log=quiet)
+    finally: job_facts.add_facts = was
+    check("engine_has: jobs without the newer fields do not count as held, so the list is loaded again",
+          fj.engine_has(BASE, later + 300, len(bare)) is False and stats()["job_list"]["facts"] == 0, stats()["job_list"])
+    fj.push(BASE, [dict(j) for j in bare], later + 300, log=quiet)            # the same list from today's fetcher: push fills them in
+    check("...and after that load they are there, and the list counts as held", fj.engine_has(BASE, later + 300, len(bare)) is True and
+          stats()["job_list"]["facts"] == job_facts.FACTS and any(j["regions"] == "us" for j in listed() if j["source"]), stats()["job_list"])
 
     # ------------------------------------------------------------ ./engine --serve --live: nobody runs anything
     # The server starts the loader itself. Here the "ready-made list" is a file served by a small local web
@@ -290,19 +320,19 @@ try:
           "so the roles are fetched here" in out.stdout and len([j for j in listed() if j["source"]]) >= 10, out.stdout[-400:] + out.stderr[-300:])
 
     # Ctrl-C while it waits for the next run: it leaves without a Python error on the screen.
-    proc = subprocess.Popen([sys.executable, "tools/fetch_jobs.py", "--push", BASE, "--every", "6h", "--only", "SimplifyJobs",
+    helper = subprocess.Popen([sys.executable, "tools/fetch_jobs.py", "--push", BASE, "--every", "6h", "--only", "SimplifyJobs",
                              "--source-file", "SimplifyJobs=" + os.path.join(FIX, "simplify_listings.json"), "--no-descriptions", "--days", "0",
                              "--out", os.path.join(work, "ctrlc.json"), "--cache", ""], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ROOT)
     seen = ""
     t0 = time.time()
-    while "next run in" not in seen and time.time() - t0 < 120 and proc.poll() is None:
-        seen += proc.stdout.readline()
-    proc.send_signal(signal.SIGINT)
-    try: out, err = proc.communicate(timeout=20)
+    while "next run in" not in seen and time.time() - t0 < 120 and helper.poll() is None:
+        seen += helper.stdout.readline()
+    helper.send_signal(signal.SIGINT)
+    try: out, err = helper.communicate(timeout=20)
     except subprocess.TimeoutExpired:
-        proc.kill(); out, err = proc.communicate()
-    check("Ctrl-C while waiting for the next run: it stops at once, with no traceback", "next run in" in seen and proc.returncode == 130 and
-          "Traceback" not in err and "KeyboardInterrupt" not in err, (proc.returncode, err[-300:]))
+        helper.kill(); out, err = helper.communicate()
+    check("Ctrl-C while waiting for the next run: it stops at once, with no traceback", "next run in" in seen and helper.returncode == 130 and
+          "Traceback" not in err and "KeyboardInterrupt" not in err, (helper.returncode, err[-300:]))
 finally:
     stop()
     subprocess.run(["pkill", "-f", "fetch_jobs.py --ready --push " + BASE])
