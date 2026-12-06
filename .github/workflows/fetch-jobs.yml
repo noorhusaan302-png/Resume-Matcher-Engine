@@ -23,7 +23,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,8 +38,14 @@ jobs:
           restore-keys: live-cache-
       - name: Check the fetcher (no network needed)
         run: python tests/test_fetch_jobs.py
+      # Some career sites only show the post after their scripts ran. Those are opened in a headless
+      # browser, for at most 40 minutes a run; what is left over is tried by the next runs.
+      - name: Install the headless browser
+        run: |
+          pip install --quiet playwright
+          python -m playwright install --with-deps chromium
       - name: Read the lists and fetch the descriptions
-        run: python tools/fetch_jobs.py --days 30 --delay 1
+        run: python tools/fetch_jobs.py --days 30 --delay 1 --browser --browser-minutes 40
       - name: Put data/live_jobs.json on the live-jobs branch
         run: |
           set -e

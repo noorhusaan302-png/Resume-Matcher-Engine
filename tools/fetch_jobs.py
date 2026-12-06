@@ -475,21 +475,72 @@ def read_feed(system, body, key=""):
     return ""
 
 
-def browser_text(url, timeout=30):
-    """The page as a headless browser shows it. For career sites that build the page with scripts."""
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as pw:
-        b = pw.chromium.launch()
+# A page a browser was sent away from, or a post that is gone, is long enough to pass for a description. These say it is not one.
+NOT_A_POST = ("verify you are human", "verifying you are human", "are you a robot", "unusual traffic", "access denied", "captcha",
+              "enable javascript", "javascript is disabled", "just a moment", "request blocked", "page not found", "404 not found",
+              "no longer available", "no longer accepting", "position has been filled", "job has expired", "job not found",
+              "this job is closed", "sign in to continue", "log in to continue")
+
+
+def looks_like_post(text, title=""):
+    """Is this page text the job post we asked for? Not a bot check, a gone post or some other page: none of the
+    tell-tale phrases, and (when the title is known) at least half of the title's longer words are in it."""
+    low = text.lower()
+    if any(p in low[:3000] for p in NOT_A_POST):
+        return False
+    words = {w for w in re.findall(r"[a-z]{4,}", title.lower())}
+    if words and sum(w in low for w in words) * 2 < len(words):
+        return False
+    return True
+
+
+class Browser:
+    """One headless browser for the whole run, for career sites that only show the post after their scripts ran.
+    Call it with a link to get the page's text. It stops trying once `budget` seconds have gone into it, so a run
+    with hundreds of slow sites still ends: active() says whether it will still try."""
+
+    def __init__(self, budget=1800, timeout=20, clock=time.time):
+        self.budget, self.timeout, self.clock = budget, timeout, clock
+        self.spent, self.calls, self._pw, self._b = 0.0, 0, None, None
+
+    def active(self):
+        return self.spent < self.budget
+
+    def _open(self):
+        from playwright.sync_api import sync_playwright
+        self._pw = sync_playwright().start()
+        self._b = self._pw.chromium.launch()
+
+    def __call__(self, url):
+        if not self.active():
+            return ""
+        self.calls += 1
+        t0 = self.clock()
         try:
-            page = b.new_page(user_agent=USER_AGENT)
-            page.goto(url, wait_until="networkidle", timeout=timeout * 1000)
-            found = _jsonld_description(page.content())
-            return found or (page.inner_text("main") if page.query_selector("main") else page.inner_text("body"))
+            if self._b is None: self._open()
+            ctx = self._b.new_context(user_agent=USER_AGENT)
+            try:
+                page = ctx.new_page()
+                page.route("**/*", lambda r: r.abort() if r.request.resource_type in ("image", "media", "font") else r.continue_())
+                page.goto(url, wait_until="domcontentloaded", timeout=self.timeout * 1000)
+                try: page.wait_for_load_state("networkidle", timeout=8000)      # scripts that never go quiet are not waited for
+                except Exception: pass
+                found = _jsonld_description(page.content())
+                return found or (page.inner_text("main") if page.query_selector("main") else page.inner_text("body"))
+            finally:
+                ctx.close()
         finally:
-            b.close()
+            self.spent += self.clock() - t0
+
+    def close(self):
+        for thing, how in ((self._b, "close"), (self._pw, "stop")):
+            try:
+                if thing is not None: getattr(thing, how)()
+            except Exception: pass
+        self._b = self._pw = None
 
 
-def describe(url, http, feeds=None, browser=None):
+def describe(url, http, feeds=None, browser=None, title=""):
     """-> (final link, description, how). how is the system's name, "page", "browser", or "" when nothing worked.
     `feeds` remembers a whole-board answer (Ashby sends every job of a company at once) for the rest of the run."""
     feeds = {} if feeds is None else feeds
@@ -523,12 +574,12 @@ def describe(url, http, feeds=None, browser=None):
     text = _jsonld_description(page) if page else ""
     if len(text) >= MIN_DESCRIPTION:
         return final, text[:MAX_TEXT], "page"
-    if browser:
+    if browser and getattr(browser, "active", lambda: True)():
         try:
             text = " ".join((browser(final) or "").split(" ")).strip()
         except Exception:
             text = ""
-        if len(text) >= MIN_DESCRIPTION:
+        if len(text) >= MIN_DESCRIPTION and looks_like_post(text, title):
             return final, text[:MAX_TEXT], "browser"
     return final, "", ""
 
@@ -545,7 +596,8 @@ class Cache:
     def _path(self, url):
         return os.path.join(self.folder, hashlib.sha1(url_key(url).encode()).hexdigest()[:20] + ".json")
 
-    def get(self, url, now):
+    def get(self, url, now, browser=False):
+        """`browser`: this run has a browser. A failure kept by a run that had none is then worth another try."""
         if not self.folder: return None
         try:
             with open(self._path(url), encoding="utf-8") as f:
@@ -556,13 +608,15 @@ class Cache:
             return None
         if not d["text"] and now - d.get("at", 0) > NEGATIVE_TTL:   # a failure is tried again after a while
             return None
+        if not d["text"] and browser and not d.get("browser"):
+            return None
         return d
 
-    def put(self, url, final, text, how, now):
+    def put(self, url, final, text, how, now, browser=False):
         if not self.folder: return
         tmp = self._path(url) + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"url": url, "final": final, "text": text, "how": how, "at": int(now)}, f)
+            json.dump({"url": url, "final": final, "text": text, "how": how, "at": int(now), "browser": bool(browser)}, f)
         os.replace(tmp, self._path(url))
 
 
@@ -623,18 +677,19 @@ def build(records, http, cache, now, days=30, categories=None, limit=0, descript
     for i, r in enumerate(chosen):
         final, text, how = r["url"], "", ""
         if descriptions:
-            hit = cache.get(r["url"], now)
+            will = bool(browser) and getattr(browser, "active", lambda: True)()      # a browser, with time left
+            hit = cache.get(r["url"], now, will)
             if hit is not None:
                 final, text, how = hit["final"] or r["url"], hit["text"], hit.get("how", "")
                 stats["from_cache"] += 1
             else:
                 try:
-                    final, text, how = describe(r["url"], http, feeds, browser)
+                    final, text, how = describe(r["url"], http, feeds, browser, r["title"])
                 except Exception as e:                        # one odd site must not end a run of a thousand roles
                     final, text, how = r["url"], "", ""
                     stats["errors"] = stats.get("errors", 0) + 1
                     log("  %s: %s (kept with its title only)" % (r["url"][:80], repr(e)[:120]))
-                cache.put(r["url"], final, text, how, now)
+                cache.put(r["url"], final, text, how, now, will)
                 stats["fetched"] += 1
                 if (stats["fetched"]) % 25 == 0: log("  %d descriptions fetched (%d of %d roles)" % (stats["fetched"], i + 1, len(chosen)))
         title_only = len(text) < MIN_DESCRIPTION
@@ -784,9 +839,15 @@ def run(args, http=None, log=print, now=None):
     if not any(lists):
         raise RuntimeError("no list could be read, so nothing was changed")
     records = merge_lists(lists)
-    browser = browser_text if args.browser else None
-    jobs, stats = build(records, http, Cache(args.cache), now, args.days, set(args.category) if args.category else None,
-                        args.limit, not args.no_descriptions, browser, log)
+    browser = Browser(budget=args.browser_minutes * 60) if args.browser else None
+    try:
+        jobs, stats = build(records, http, Cache(args.cache), now, args.days, set(args.category) if args.category else None,
+                            args.limit, not args.no_descriptions, browser, log)
+    finally:
+        if browser: browser.close()
+    if browser:
+        stats["browser_pages"] = browser.calls
+        log("  the browser opened %d pages in %.0f min%s" % (browser.calls, browser.spent / 60, "" if browser.active() else " and ran out of time: the rest is tried on the next run"))
     stats.update({"sources": read, "merged": len(records), "shared_by_both": sum(len(l) for l in lists) - len(records)})
     return jobs, stats
 
@@ -900,6 +961,7 @@ def main(argv=None):
     ap.add_argument("--delay", type=float, default=1.0, help="seconds between two requests to the same site")
     ap.add_argument("--no-descriptions", action="store_true", help="do not fetch descriptions (every role is title only)")
     ap.add_argument("--browser", action="store_true", help="try a headless browser when nothing else gives a description (needs playwright)")
+    ap.add_argument("--browser-minutes", type=float, default=30, help="with --browser: stop opening pages after this many minutes in one run")
     ap.add_argument("--source-file", action="append", default=[], metavar="NAME=PATH", help="read a list from a saved file instead of GitHub")
     args = ap.parse_args(argv)
     if args.load:
@@ -974,4 +1036,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:                 # Ctrl-C (also when the engine that started us is stopped that way): leave quietly
+        sys.exit(130)

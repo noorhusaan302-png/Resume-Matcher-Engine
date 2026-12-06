@@ -288,6 +288,21 @@ try:
                           "--out", os.path.join(work, "fallback.json"), "--cache", ""], capture_output=True, text=True, timeout=120, cwd=ROOT)
     check("--ready with no list to be had: it says why and builds the list itself", out.returncode == 0 and "the ready-made list answered" in out.stdout and
           "so the roles are fetched here" in out.stdout and len([j for j in listed() if j["source"]]) >= 10, out.stdout[-400:] + out.stderr[-300:])
+
+    # Ctrl-C while it waits for the next run: it leaves without a Python error on the screen.
+    proc = subprocess.Popen([sys.executable, "tools/fetch_jobs.py", "--push", BASE, "--every", "6h", "--only", "SimplifyJobs",
+                             "--source-file", "SimplifyJobs=" + os.path.join(FIX, "simplify_listings.json"), "--no-descriptions", "--days", "0",
+                             "--out", os.path.join(work, "ctrlc.json"), "--cache", ""], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ROOT)
+    seen = ""
+    t0 = time.time()
+    while "next run in" not in seen and time.time() - t0 < 120 and proc.poll() is None:
+        seen += proc.stdout.readline()
+    proc.send_signal(signal.SIGINT)
+    try: out, err = proc.communicate(timeout=20)
+    except subprocess.TimeoutExpired:
+        proc.kill(); out, err = proc.communicate()
+    check("Ctrl-C while waiting for the next run: it stops at once, with no traceback", "next run in" in seen and proc.returncode == 130 and
+          "Traceback" not in err and "KeyboardInterrupt" not in err, (proc.returncode, err[-300:]))
 finally:
     stop()
     subprocess.run(["pkill", "-f", "fetch_jobs.py --ready --push " + BASE])
