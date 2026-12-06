@@ -438,7 +438,27 @@ git fetch origin live-jobs && git show origin/live-jobs:data/live_jobs.json > da
 python tools/fetch_jobs.py --load data/live_jobs.json --push http://127.0.0.1:8080
 ```
 
-LIVE_NUMBERS_GO_HERE
+**What a real run looked like.** Measured on 6 December 2026 on a Colab machine (Tesla T4, 2-core CPU), against the real lists and the real hiring sites.
+
+| | |
+| :--- | :--- |
+| Open Summer 2027 roles, SimplifyJobs / vanshb03 | 3,713 / 2,167 |
+| After merging (on both lists) | 4,355 (1,526) |
+| Posted in the last 30 days | 1,488 roles, which became 1,410 jobs once the same post in several cities was joined |
+| Jobs with a fetched description | 1,040 of 1,410 (74%) |
+| Where the descriptions came from | Workday 357, the page's `JobPosting` data 292, Greenhouse 166, Oracle 85, Ashby 84, Lever 57, SmartRecruiters 38 |
+| Title only | 370. The biggest groups: Workday 88, UltiPro 33, BambooHR 32, iCIMS 26, Workable 18 |
+| Middle description length | 4,775 characters |
+| Marked no sponsorship / U.S. citizens only | 58 / 31 |
+| Time to fetch, first run | about 25 roles a minute at one request a second per site, so about an hour. Later runs only fetch new roles |
+| Loading the 1,410 jobs, T4 | 120 s: 11.7 jobs a second, 29,582 lines through the model |
+| Loading them, 2-core CPU | about 0.7 jobs a second (977 jobs after 1,424 s), so over half an hour the first time |
+| One match against the list, T4 | about 180 ms, with or without filters, 50 jobs returned |
+| CPU build against GPU build | 600 job scores compared, largest difference 0.0001 |
+
+Two things that run changed. The script crashed after about 600 roles when one site cut an answer off half way; that is now a retry, and one bad site can no longer end a run. And the loader gave up on the 2-core CPU after its 30-minute wait; it now waits as long as a first load needs and says how far it is. Both have tests.
+
+REFUSED_NOTE_GOES_HERE
 
 ---
 

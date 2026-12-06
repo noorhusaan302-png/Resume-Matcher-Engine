@@ -165,6 +165,18 @@ try:
     r = fj.push(BASE, [], later + 120, log=quiet)
     check("a run with no jobs at all removes nothing", r["removed"] == 0 and len(listed()) == len(L2), r)
 
+    # a real description in which the engine finds nothing to score (only boilerplate) is listed by its title
+    boiler = ("We are an equal opportunity employer and all qualified applicants are welcome.\nWe offer health insurance and paid time off.\n"
+              "Reasonable accommodation is available on request.\nThis role is subject to a background check.\n")
+    odd = dict(jobs2[0], title="Research Fellow Intern", company="Boilerplate Only Co", text=boiler, title_only=False, fetched=later + 180,
+               url="https://example.com/fellow")
+    r = fj.push(BASE, [dict(j, fetched=later + 180) for j in jobs2] + [odd], later + 180, log=quiet)
+    got = [j for j in listed() if j["company"] == "Boilerplate Only Co"]
+    check("a description with nothing to score in it is loaded with its title instead, marked title-only", r["retried_title_only"] == 1 and r["failed"] == 0 and
+          len(got) == 1 and got[0]["title_only"] is True and got[0]["title"] == "Research Fellow Intern" and got[0]["url"] == "https://example.com/fellow", (r, got))
+    check("...and nothing else was removed because of it", r["removed"] == 0 and len(listed()) == len(L2) + 1, (r["removed"], len(listed())))
+    L2 = {(j["company"], j["title"]): j for j in listed()}
+
     try:
         fj.push("http://127.0.0.1:1", jobs2, later, log=quiet)
         ok = False

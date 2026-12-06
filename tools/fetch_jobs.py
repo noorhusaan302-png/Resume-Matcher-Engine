@@ -693,30 +693,50 @@ def push(base, jobs, now, log=print, chunk=100, wait=6 * 3600):
         raise RuntimeError("cannot reach the engine at %s (%s)" % (base, e))
     if code != 200:
         raise RuntimeError("the engine at %s answered %s to GET /v1/jobs" % (base, code))
-    result = {"added": 0, "failed": 0, "duplicates": 0, "removed": 0, "reasons": []}
-    batches = []
-    for i in range(0, len(jobs), chunk):
-        code, r = _call(base, "/v1/bulk/jobs", {"jobs": jobs[i:i + chunk]})
-        if code not in (200, 202) or "id" not in r:
-            raise RuntimeError("the engine refused a batch: %s %s" % (code, json.dumps(r)[:200]))
-        batches.append(r["id"])
-    deadline, told = time.time() + wait, time.time()
-    for n, bid in enumerate(batches):
-        while True:
-            code, st = _call(base, "/v1/bulk/" + bid)
-            if time.time() - told > 60:                       # a slow first load should not look like a hang
-                told = time.time()
-                log("  engine: about %d of %d jobs loaded so far" % (n * chunk + (st.get("done", 0) + st.get("failed", 0) if code == 200 else 0), len(jobs)))
-            if code == 200 and st.get("state") == "finished":
-                result["added"] += st.get("done", 0)
-                result["duplicates"] += st.get("duplicates", 0)      # the same post twice in one batch: it ran once
-                result["failed"] += st.get("failed", 0)
-                for f in (st.get("failed_items") or [])[:5]:
-                    result["reasons"].append(json.dumps(f)[:200])
-                break
-            if time.time() > deadline:
-                raise RuntimeError("the engine did not finish the upload within %d s" % wait)
-            time.sleep(0.5)
+    result = {"added": 0, "failed": 0, "duplicates": 0, "removed": 0, "reasons": [], "retried_title_only": 0}
+
+    def upload(batch_jobs):
+        """Sends the jobs in batches and waits. -> the jobs the engine refused, each with the reason."""
+        batches, refused = [], []
+        for i in range(0, len(batch_jobs), chunk):
+            code, r = _call(base, "/v1/bulk/jobs", {"jobs": batch_jobs[i:i + chunk]})
+            if code not in (200, 202) or "id" not in r:
+                raise RuntimeError("the engine refused a batch: %s %s" % (code, json.dumps(r)[:200]))
+            batches.append((r["id"], batch_jobs[i:i + chunk]))
+        deadline, told = time.time() + wait, time.time()
+        for n, (bid, part) in enumerate(batches):
+            while True:
+                code, st = _call(base, "/v1/bulk/" + bid)
+                if time.time() - told > 60:                   # a slow first load should not look like a hang
+                    told = time.time()
+                    log("  engine: about %d of %d jobs loaded so far" % (n * chunk + (st.get("done", 0) + st.get("failed", 0) if code == 200 else 0), len(batch_jobs)))
+                if code == 200 and st.get("state") == "finished":
+                    result["added"] += st.get("done", 0)
+                    result["duplicates"] += st.get("duplicates", 0)      # the same post twice in one batch: it ran once
+                    for f in st.get("failed_items") or []:
+                        i = f.get("index")
+                        refused.append((part[i] if isinstance(i, int) and 0 <= i < len(part) else None, f))
+                    break
+                if time.time() > deadline:
+                    raise RuntimeError("the engine did not finish the upload within %d s" % wait)
+                time.sleep(0.5)
+        return refused
+
+    refused = upload(jobs)
+    # A real description the engine cannot use (it found only boilerplate in it: 7 of 1,410 on the first real
+    # run) is sent once more with the title as its text, so the role is still listed, marked title-only.
+    again = []
+    for job, f in refused:
+        if job is not None and not job.get("title_only") and "no requirements to score" in str(f.get("error", "")):
+            again.append(dict(job, text=title_only_text({"title": job["title"], "category": job.get("category", "other")}), title_only=True))
+        else:
+            result["failed"] += 1
+            if len(result["reasons"]) < 5: result["reasons"].append(json.dumps(f)[:200])
+    if again:
+        result["retried_title_only"] = len(again)
+        for job, f in upload(again):
+            result["failed"] += 1
+            if len(result["reasons"]) < 5: result["reasons"].append(json.dumps(f)[:200])
     # A listed job this run did not bring carries an older "fetched" time. Only removed when the upload
     # went well: a run that fetched nothing must not empty the engine.
     if jobs and result["failed"] <= len(jobs) // 2:
