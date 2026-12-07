@@ -578,7 +578,7 @@ std::string meta_json(const JobMeta &m) {
            ",\"title_only\":" + (m.title_only ? "true" : "false") + ",\"regions\":" + json_string(m.regions) +
            ",\"remote\":" + (m.remote ? "true" : "false") + ",\"levels\":" + json_string(m.levels) +
            ",\"grad_from\":" + std::to_string(m.grad_from) + ",\"grad_to\":" + std::to_string(m.grad_to) +
-           ",\"size\":" + json_string(m.size);
+           ",\"size\":" + json_string(m.size) + ",\"incomplete\":" + (m.incomplete ? "true" : "false");
 }
 
 // One job as JSON. `full` adds every line the post was cut into.
@@ -852,7 +852,8 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         o += "{\"id\":" + json_string(m.id) + ",\"title\":" + json_string(m.title) + ",\"company\":" +
              json_string(m.company) + ",\"url\":" + json_string(m.url) + meta_json(m.meta) + ",\"fit\":" + json_number(m.fit, 4) +
              ",\"matched\":" + std::to_string(m.matched) + ",\"total\":" + std::to_string(m.total) +
-             ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" + json_list(m.skills_missing);
+             ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" + json_list(m.skills_missing) +
+             ",\"keywords_missing\":" + json_list(m.terms_missing) + ",\"keywords_weak\":" + json_list(m.terms_weak);
         if (i < opinions.size()) o += ",\"llm\":" + llm_json(opinions[i]);
         o += ",\"requirements\":[";
         for (size_t k = 0; k < m.reqs.size(); k++) {
@@ -973,7 +974,8 @@ BulkOutcome run_bulk_item(Server &sv, const std::string &kind, const std::string
         o += "{\"id\":" + json_string(m.id) + ",\"title\":" + json_string(m.title) + ",\"company\":" + json_string(m.company) +
              ",\"fit\":" + json_number(m.fit, 4) + ",\"matched\":" + std::to_string(m.matched) + ",\"total\":" +
              std::to_string(m.total) + ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" +
-             json_list(m.skills_missing) + (i < opinions.size() ? ",\"llm\":" + llm_json(opinions[i]) : "") + "}";
+             json_list(m.skills_missing) + ",\"keywords_missing\":" + json_list(m.terms_missing) +
+             (i < opinions.size() ? ",\"llm\":" + llm_json(opinions[i]) : "") + "}";
     }
     o += "]";
     if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);

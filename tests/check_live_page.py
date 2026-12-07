@@ -121,11 +121,7 @@ def main():
         check("the job added by hand comes first, in a group of its own, above the listed ones",
               own_titles(page) == ["Cache Intern"] and [h.lower() for h in heads] == ["your job", "from the internship lists"] and
               page.evaluate("document.querySelector('#cards .card').classList.contains('own')"), (own_titles(page), heads))
-        nm = page.locator("#cards .card", has_text="Hand Added").locator(".notmet")
-        unmet_n = page.locator("#cards .card", has_text="Hand Added").locator(".fit span").first.inner_text()
-        check("a card names the requirements that were not met, without a click (or has no such list when all were met)",
-              (nm.count() == 1 and nm.locator("li").count() >= 1 and "not met (" in nm.locator(".lab").inner_text().lower()) or
-              (nm.count() == 0 and unmet_n.split(" of ")[0] == unmet_n.split(" of ")[1].split(" ")[0]), unmet_n)
+        check("no card carries a 'not met' list any more", page.locator("#cards .notmet").count() == 0)
         card = page.locator("#cards .card", has_text="Fresh Labs")
         check("a listed job shows where it is and how old the post is", card.locator(".where").inner_text() == "San Francisco, CA · posted 5 h ago", card.locator(".where").inner_text())
         tags = card.locator(".tags").first.locator(".tag").all_inner_texts()
@@ -156,7 +152,7 @@ def main():
         tcard.screenshot(path=os.path.join(shots, "title_only_card.png"))
         page.check("#fdesc")
         g2 = run_match(page)
-        check("'Hide roles with no description' takes it out", len(g2) == 5 and page.locator("#cards .card", has_text="Title Only Co").count() == 0, g2)
+        check("'Hide roles with no full description' takes it out", len(g2) == 5 and page.locator("#cards .card", has_text="Title Only Co").count() == 0, g2)
         page.uncheck("#fdesc")
         run_match(page)
         t = page.locator("#cards .card", has_text="Old Networks")
@@ -296,27 +292,37 @@ def main():
         page.wait_for_function("document.getElementById('livecount').textContent === '46 open internships' && document.getElementById('liveupd').textContent.startsWith('updated')", timeout=120000)
         check("the one line counts the jobs as they arrive and goes back to 'updated' when the load is over", True)
 
-        # ---------------------------------------------------------------- the "not met" list on a card
+        # ---------------------------------------------------------------- missing keywords explain a score under 100%
         info = page.evaluate("""() => {
           const req = (text, matched) => ({ text, kind: "required", matched, score: matched ? 0.9 : 0.2, resume_line: matched ? "a line" : "" });
-          const long = "Communicate effectively across multiple stakeholders ".repeat(6).trim();
-          const job = { id: "x", title: "Made Up Intern", company: "Nowhere", url: "", fit: 0.4, matched: 1, total: 7, skills_have: [], skills_missing: [],
-                        requirements: [req("Experience with C++", true), req("Ship code daily", false), req(long, false), req("Third gap", false),
-                                       req("Fourth gap", false), req("Fifth gap", false), req("Sixth gap", false)] };
-          const c = card(job, 0, [], null);
+          const base = { id: "x", title: "Made Up Intern", company: "Nowhere", url: "", fit: 0.4, matched: 1, total: 3, skills_have: ["C++"],
+                         requirements: [req("Experience with C++", true), req("Understanding of threat modeling", false), req("Docker in production", false)] };
+          const rows = c => [...c.querySelectorAll(".tags.gap")].map(r => [r.querySelector(".lab").textContent, [...r.querySelectorAll(".tag")].map(t => t.textContent)]);
           document.getElementById("results").hidden = false;
-          document.getElementById("cards").append(c);
-          const all = card(Object.assign({}, job, { requirements: [req("Experience with C++", true)], matched: 1, total: 1 }), 0, [], null);
-          const t = card(Object.assign({}, job, { title_only: true, source: "SimplifyJobs" }), 0, [], null);
-          return { lab: c.querySelector(".notmet .lab").textContent, items: [...c.querySelectorAll(".notmet li")].map(e => e.textContent),
-                   more: c.querySelector(".notmet .more").textContent, none: all.querySelector(".notmet") === null, title: t.querySelector(".notmet") === null };
+          const both = card(Object.assign({}, base, { skills_missing: ["Docker"], keywords_missing: ["threat modeling", "Docker"], keywords_weak: [] }), 0, [], null);
+          document.getElementById("cards").append(both);
+          const derived = card(Object.assign({}, base, { skills_missing: [], keywords_missing: ["threat modeling"], keywords_weak: [] }), 0, [], null);
+          const weak = card(Object.assign({}, base, { fit: 0.9, skills_missing: [], keywords_missing: [], keywords_weak: ["threat modeling"] }), 0, [], null);
+          const full = card(Object.assign({}, base, { fit: 1, matched: 3, skills_missing: [], keywords_missing: [], keywords_weak: [] }), 0, [], null);
+          const old = card(Object.assign({}, base, { skills_missing: ["Docker"] }), 0, [], null);            // an answer without the new fields
+          const inc = card(Object.assign({}, base, { incomplete: true, source: "SimplifyJobs", skills_missing: [], keywords_missing: ["threat modeling"] }), 0, [], null);
+          return { both: rows(both), derived: rows(derived), weak: rows(weak), full: rows(full), old: rows(old), notmet: both.querySelector(".notmet") === null,
+                   incFit: inc.querySelector(".fit").innerText, incTags: [...inc.querySelector(".tags").querySelectorAll(".tag")].map(t => t.textContent),
+                   incNote: (inc.querySelector(".titlenote") || {}).textContent || "", incClass: inc.classList.contains("incomplete") };
         }""")
-        check("not met: the card lists the unmet requirements, the first four in full", info["lab"] == "not met (6)" and len(info["items"]) == 4 and
-              info["items"][0] == "Ship code daily" and info["items"][2] == "Third gap", info)
-        check("...a very long one is cut with an ellipsis, and the rest are counted", info["items"][1].endswith("…") and len(info["items"][1]) <= 170 and
-              info["more"] == 'and 2 more under "line by line"', info)
-        check("...no list when everything was met, and none on a title-only job", info["none"] and info["title"], info)
-        page.locator("#cards .card", has_text="Made Up Intern").screenshot(path=os.path.join(shots, "not_met_card.png"))
+        check("missing keywords: named skills first, then the words of unmet requirements, nothing twice",
+              info["both"] == [["missing keywords", ["Docker", "threat modeling"]]], info["both"])
+        check("...a job that names no missing skill still says what is missing", info["derived"] == [["missing keywords", ["threat modeling"]]], info["derived"])
+        check("...when the resume has every word, the row reads 'weakest on'", info["weak"] == [["weakest on", ["threat modeling"]]], info["weak"])
+        check("...a full match has no such row, and an answer without the new fields still works",
+              info["full"] == [] and info["old"] == [["missing keywords", ["Docker"]]], (info["full"], info["old"]))
+        check("...and the card has no 'not met' list", info["notmet"])
+        fit = " ".join(info["incFit"].split()).lower()
+        check("an incomplete description says so: no 'requirements met', no verdict, a tag and a note",
+              "from 3 lines of the post" in fit and "partial description" in fit and "requirements met" not in fit and "match" not in fit.replace("partial description", "")
+              and "description incomplete" in info["incTags"] and "says little" in info["incNote"] and info["incClass"], (fit, info["incTags"]))
+        check("the filter is worded for both kinds", "no full description" in page.inner_text("label:has(#fdesc)"))
+        page.locator("#cards .card", has_text="Made Up Intern").screenshot(path=os.path.join(shots, "missing_keywords_card.png"))
 
         check("the page threw no script errors", errors == [], errors[:2])
         browser.close()

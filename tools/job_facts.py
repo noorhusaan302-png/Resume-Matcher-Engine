@@ -17,7 +17,7 @@ Only Python's standard library is needed.
 import re
 from urllib.parse import urlparse
 
-FACTS = 1                                    # raise when the rules change, so engines load the list again
+FACTS = 2                                    # raise when the rules change, so engines load the list again
 
 # ---------------------------------------------------------------------------- where the job is
 
@@ -112,6 +112,26 @@ def _class_words(text):
         if sure:
             runs.append((m.start(), m.end(), names))
     return runs
+
+
+# A title that names the degree level: "Software Engineer Intern (MS/PhD)", "PhD Research Intern", "MBA Intern".
+# "Research Scientist Intern" is a doctoral role wherever it appeared on the lists.
+_TITLE_GRAD = (r"\bph\.?\s?d\b|\bdoctoral\b|\bpostdoc|\bmaster'?s\b|\bmaster’s\b|\bmaster\s+of\b|\bm\.?s\.?\s*/\s*ph\.?d|\(\s*m\.?s\.?\s*\)|"
+               r"\bms\s+intern|\bb\.?s\.?\s*/\s*m\.?s\b|"
+               r"\bmba\b|\bgraduate\s+(?:student|intern|research|level)|\bgrad\s+(?:student|intern)|\bresearch\s+scientist\b")
+_TITLE_UNDER = r"\bundergrad(?:uate)?s?\b|\bbachelor'?s?\b|\bbachelor’s\b|\bb\.?s\.?\s*/\s*m\.?s|\(\s*b\.?s\.?\s*\)|\bbs\s+intern"
+
+
+def title_years(title):
+    """What a job title alone says about the degree level -> a list in LEVELS order, [] when it says nothing.
+    "(MS/PhD)" -> grad. "Undergraduate Intern" -> the four undergraduate years. "BS/MS" -> all five."""
+    t = title or ""
+    grad = bool(re.search(_TITLE_GRAD, t, flags=re.I))
+    under = bool(re.search(_TITLE_UNDER, t, flags=re.I))
+    if grad and under: return list(LEVELS)
+    if grad: return ["grad"]
+    if under: return list(_UNDERGRAD)
+    return []
 
 
 def class_years(text):
@@ -308,11 +328,17 @@ def company_size(company, url="", text=""):
 
 def facts(job):
     """A job as fetch_jobs builds it -> the extra fields the engine filters on. A title-only job has no real
-    text, so nothing about students is read from it."""
+    text, so nothing about students is read from its text; its title is still read."""
     text = "" if job.get("title_only") else job.get("text", "")
     regions, remote = where(job.get("location", ""))
     lo, hi = grad_window(text)
-    return {"regions": ",".join(regions), "remote": remote, "levels": ",".join(class_years(text)), "grad_from": lo, "grad_to": hi,
+    # The title wins when it names a degree level: it is the one line every post has, and the one a
+    # half-fetched description cannot get wrong. Otherwise what the description says.
+    # Some sites only put it in the link ("...Engineering-Intern--MS-PhD-_JR-25612").
+    slug = urlparse(job.get("url", "") or "").path.rsplit("/", 1)[-1].replace("-", " ").replace("_", " ")
+    in_link = ["grad"] if re.search(r"\bms\s+phd\b|\bphd\b|\bph\s+d\b", slug, flags=re.I) else []
+    levels = title_years(job.get("title", "")) or in_link or class_years(text)
+    return {"regions": ",".join(regions), "remote": remote, "levels": ",".join(levels), "grad_from": lo, "grad_to": hi,
             "size": company_size(job.get("company", ""), job.get("url", ""), text), "facts": FACTS}
 
 

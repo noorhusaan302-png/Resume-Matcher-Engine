@@ -339,6 +339,99 @@ try:
     check("...the new filters work on what was saved", {name_of.get(j["id"]) for j in m["jobs"]} - {None} == {"fresh"}, names)
     m, names = match(posted_within_hours=48, hide_no_sponsorship=True, hide_citizen_only=True)
     check("...and the filters still work", {name_of.get(j["id"]) for j in m["jobs"]} - {None} == {"fresh", "titled", "weak"}, names)
+
+    # ------------------------------------------------------------ honest scores: filler, thin descriptions, missing keywords
+    def add(title, text, **meta):
+        d = {"title": title, "company": "Probe Co", "text": text}
+        d.update(meta)
+        code, r = call("/v1/jobs", d)
+        assert code == 200, r
+        return r["id"]
+    def only(job_id, **kw):
+        others = [j["id"] for j in call("/v1/jobs")[1]["data"] if j["id"] != job_id]
+        body = {"resume": RESUME, "top_k": 5, "exclude": others}
+        body.update(kw)
+        code, m = call("/v1/match", body)
+        assert code == 200 and len(m["jobs"]) == 1, m
+        return m["jobs"][0]
+
+    # Lines every posting of a company carries are not requirements.
+    filler = [
+        "This posting is for an existing vacancy.",
+        "You will also be eligible for Intern benefits.",
+        "What we need to see:",
+        "Our internship hourly rates are a standard pay determined based on the position and your location.",
+        "The expected wage range for a new hire into this position is $22 to $41.",
+        "NVIDIA uses AI tools in its recruiting processes.",
+        "Probe Co's mission is to give people the power to build community.",
+        "It is unlawful in Massachusetts to require a lie detector test as a condition of employment.",
+        "Cumulative 3.0/4.0 GPA or higher",
+        "Other duties as assigned.",
+        "Prior SAP or manufacturing experience is not required.",
+        "After you submit your application, a request for letters may be sent to your references.",
+        "Applications for this job will be accepted at least until November 29, 2026.",
+        "Learn more at www.example.com and on LinkedIn.",
+    ]
+    real = ["Experience with C++ and Python on Linux", "Familiarity with GPU programming in CUDA",
+            "Coursework in data processing or software engineering. Prior industry experience is not required."]
+    jid = add("Filler Intern", "Probe Co builds things.\n\nRequirements\n" + "\n".join("- " + l for l in real[:2] + filler + real[2:]) + "\n")
+    got = only(jid)
+    texts = [q["text"] for q in got["requirements"]]
+    check("filler: legal notices, pay, benefits, how-to-apply, mission statements and headings are not requirements",
+          texts and not any(any(f[:25] in t for f in filler) for t in texts), texts)
+    check("...and the real requirements around them still are, including one that only ends with 'is not required'",
+          got["total"] == 3 and all(any(r[:30] in t for t in texts) for r in real), texts)
+    check("...a line that says something is NOT required names no missing keyword", "SAP" not in got["skills_missing"], got["skills_missing"])
+
+    # A scrap of a description: no qualifications section and a few lines.
+    thin = add("Research Scientist Intern - Thin", "We are seeking candidates to improve transformer inference on GPUs.\n"
+               "The team builds a C++ engine with CUDA kernels.\nYou will write Python test tooling.\n", source="SimplifyJobs", posted=NOW - HOUR)
+    full = add("Full Intern", "Requirements\n- Experience with Kubernetes\n- Knowledge of Terraform\n", source="SimplifyJobs", posted=NOW - HOUR)
+    listing = {j["id"]: j for j in call("/v1/jobs")[1]["data"]}
+    check("incomplete: a post with no qualifications section and a few lines is marked", listing[thin]["incomplete"] is True)
+    check("...a short post that has a real requirements section is not, nor is a title-only job",
+          listing[full]["incomplete"] is False and listing[ids["titled"]]["incomplete"] is False and listing[ids["fresh"]]["incomplete"] is False)
+    m, names = match(top_k=50)
+    order = [(2 if j.get("title_only") else 1 if j.get("incomplete") else 0, -j["fit"]) for j in m["jobs"]]
+    check("ranking: full descriptions first, then incomplete ones, then title-only, each group best first",
+          order == sorted(order) and {g for g, _ in order} == {0, 1, 2}, order)
+    check("...a match says so on the job", next(j for j in m["jobs"] if j["id"] == thin)["incomplete"] is True)
+    m2, _ = match(top_k=50, hide_title_only=True)
+    shown = {j["id"] for j in m2["jobs"]}
+    check("'hide roles with no full description' hides the incomplete one and the title-only one", thin not in shown and ids["titled"] not in shown and full in shown)
+
+    # Missing keywords have to explain a score under 100%.
+    gap = add("Gap Intern", "Requirements\n- Understanding of vulnerability management and threat modeling\n"
+              "- Experience with C++ and Python on Linux\n- Familiarity with consumer protection regulations\n")
+    j = only(gap, threshold=1.0)                       # at this bar nothing is "met": every line has to say what it lacks
+    kw = j["keywords_missing"]
+    check("missing keywords: for an unmet line that names no skill, its phrases the resume does not have",
+          any("vulnerability" in k or "threat model" in k for k in kw) and any("consumer protection" in k or "regulation" in k for k in kw), kw)
+    check("...as short phrases, not single filler words, and nothing the resume has",
+          all(2 <= len(k) <= 40 for k in kw) and not any(k in ("experience", "understanding", "familiarity", "c++", "python", "linux") for k in kw), kw)
+    check("...and no more than six", len(kw) <= 6, kw)
+    for mm in (m, match(top_k=50, threshold=0.99)[0], match(top_k=50, threshold=1.0)[0]):
+        bad = [x["title"] for x in mm["jobs"] if not x.get("title_only") and round(x["fit"] * 100) < 100 and x["matched"] < x["total"]
+               and not (x["skills_missing"] or x["keywords_missing"] or x["keywords_weak"])]
+        check("every job with an unmet requirement shows what is missing (%d jobs)" % len(mm["jobs"]), bad == [], bad)
+    check("a title-only job gets no derived keywords", all(not x["keywords_missing"] and not x["keywords_weak"] for x in m["jobs"] if x.get("title_only")))
+
+    # Fixed mistakes in the named keywords.
+    lex = add("Lexicon Intern", "Requirements\n- Join networking events and networking with leadership\n- Use the Visual Studio compiler and debugger\n"
+              "- Reports in Adobe Analytics\n- Experience with deep learning and algorithms\n- Statistical inference for experiments\n"
+              "- Use GitHub Copilot daily\n- Posix system calls in C\n")
+    sk = set(next(x for x in call("/v1/jobs")[1]["data"] if x["id"] == lex)["skills"])
+    check("keywords: 'networking events', a 'compiler' in passing, 'Adobe Analytics', 'statistical inference' and 'GitHub Copilot' are not skills",
+          not ({"networking", "compilers", "Adobe Creative Suite", "inference", "Git"} & sk), sk)
+    check("...'posix system calls' counts as operating systems", "operating systems" in sk, sk)
+    r2 = RESUME + "\nCoursework: Data Structures\nBuilt models in PyTorch\n"
+    others = [x["id"] for x in call("/v1/jobs")[1]["data"] if x["id"] != lex]
+    code, m3 = call("/v1/match", {"resume": r2, "top_k": 5, "exclude": others})
+    j3 = m3["jobs"][0]
+    check("keywords: PyTorch on a resume covers 'deep learning', Data Structures covers 'algorithms'",
+          "deep learning" in j3["skills_have"] and "algorithms" in j3["skills_have"] and not ({"deep learning", "algorithms"} & set(j3["skills_missing"])),
+          (j3["skills_have"], j3["skills_missing"]))
+    check("...and a keyword is never listed twice", len(j3["skills_have"]) == len(set(j3["skills_have"])) and len(j3["skills_missing"]) == len(set(j3["skills_missing"])))
 finally:
     stop()
     shutil.rmtree(work, ignore_errors=True)

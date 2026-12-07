@@ -39,6 +39,8 @@ struct TextChunk {
 std::vector<TextChunk> split_resume(const std::string &text);
 std::vector<TextChunk> split_job(const std::string &text);
 std::vector<std::string> find_skills(const std::string &text);    // canonical names, in lexicon order
+// The words of a requirement line that the resume text does not have, most telling first (see matcher.cpp).
+std::vector<std::string> words_not_in_resume(const std::string &line, const std::string &resume, const Bm25Index &index);
 
 struct JobChunk {
     uint64_t id = 0;
@@ -63,6 +65,9 @@ struct JobMeta {
     int grad_from = 0, grad_to = 0;        // graduation dates it accepts, YYYYMM; 0 = no limit on that side
     std::string size;                      // an estimate: "startup", "mid", "big"
     int facts = 0;                         // version of the rules those came from; 0 = none of them were read
+    // Worked out by the engine from the text, never taken from a request or saved: the post has no qualifications
+    // section and only a few lines to score (the intro paragraph of a page, say). Its score says little.
+    bool incomplete = false;
     static bool in_list(const std::string &list, const std::string &item) {       // is `item` one of the comma separated words?
         for (size_t a = 0; a <= list.size();) {
             size_t b = list.find(',', a);
@@ -94,7 +99,7 @@ struct JobFilter {
         if (posted_after > 0 && m.posted < posted_after) return false;
         if (hide_no_sponsorship && m.no_sponsorship) return false;
         if (hide_citizen_only && m.citizen_only) return false;
-        if (hide_title_only && m.title_only) return false;
+        if (hide_title_only && (m.title_only || m.incomplete)) return false;       // no description, or only a scrap of one
         if (!place.empty() && !(place == "remote" ? m.remote : JobMeta::in_list(m.regions, place))) return false;
         // A post that names no class year, or no graduation date, is open to everyone as far as it says.
         if (!level.empty() && !m.levels.empty() && !JobMeta::in_list(m.levels, level)) return false;
@@ -127,6 +132,10 @@ struct JobMatch {
     float fit = 0;                         // 0..1, weighted average over the requirements
     int matched = 0, total = 0;
     std::vector<std::string> skills_have, skills_missing;
+    // Words of the requirements that were not met and that the resume does not have: what a score under 100% is
+    // missing when no named skill explains it. terms_weak: when even that finds nothing, the words of the
+    // weakest requirement (they are in the resume, the line as a whole still matched poorly).
+    std::vector<std::string> terms_missing, terms_weak;
     std::vector<ReqMatch> reqs;            // strongest first
 };
 
