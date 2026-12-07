@@ -203,7 +203,7 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .verdict.part{background:var(--mid-soft);color:var(--mid)}
 .verdict.weak{background:var(--bad-soft);color:var(--bad)}
 .verdict.plain{background:none;border:1px solid var(--rule);color:var(--muted)}
-.card.titleonly .fit b{color:var(--muted)}
+.card.titleonly .fit b,.card.incomplete .fit b{color:var(--muted)}
 .titlenote{font-size:.86rem;color:var(--muted);margin:0 0 12px}
 .fit .verdict{display:table;margin:7px 0 0 auto;font-size:.64rem}
 .fit .verdict.strong{color:var(--ok)}.fit .verdict.part{color:var(--mid)}.fit .verdict.weak{color:var(--bad)}
@@ -214,11 +214,6 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .tag{border-radius:999px;padding:3px 10px;background:var(--accent-soft);color:var(--accent)}
 .tag.miss{background:none;border:1px dashed var(--bad);color:var(--bad)}
 .tags.gap .lab{color:var(--bad)}
-.notmet{padding:14px 20px 0;font-size:.86rem;color:var(--muted)}
-.notmet .lab{display:block;font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--bad);margin-bottom:6px}
-.notmet ul{margin:0;padding-left:18px}
-.notmet li{margin:3px 0;line-height:1.45}
-.notmet .more{display:block;margin-top:6px;font-family:var(--mono);font-size:.72rem;color:var(--faint)}
 .grouphead{font-family:var(--mono);font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin:26px 0 12px}
 .grouphead:first-child{margin-top:0}
 .term .bar .right{display:flex;align-items:center;gap:14px}
@@ -497,7 +492,7 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
     <div class="checks">
       <label><input id="fspons" type="checkbox"> Hide roles that do not sponsor</label>
       <label><input id="fcit" type="checkbox"> Hide U.S. citizen only roles</label>
-      <label><input id="fdesc" type="checkbox"> Hide roles with no description</label>
+      <label title="Hides roles whose description could not be fetched, and roles where only a few lines of it could."><input id="fdesc" type="checkbox"> Hide roles with no full description</label>
       <label><input id="fapplied" type="checkbox"> Hide roles I marked applied <span class="n" id="appliedn"></span></label>
     </div>
   </div>
@@ -1230,6 +1225,13 @@ $("jadd").addEventListener("click", async () => {
   $("jadd").disabled = false;
 });
 
+// The keywords a card shows as missing: named skills first, then the words of unmet requirements.
+function missingOf(job) {
+  const words = [...(job.skills_missing || [])];
+  for (const w of job.keywords_missing || []) if (!words.includes(w)) words.push(w);
+  if (words.length) return { words, weak: false };
+  return { words: [...(job.keywords_weak || [])], weak: true };
+}
 function tags(label, names, cls) {
   const row = el("div", "tags");
   row.append(el("span", "lab", label));
@@ -1359,9 +1361,10 @@ function openViewer(job, lines, pdf, opener) {
   v.side.textContent = "";
 
   // ---- the panel on the right
-  if (job.skills_missing.length) {
-    const sec = el("div", "vsec"), h = el("h3", "gap", "Missing keywords"), row = el("div", "tags");
-    for (const s of job.skills_missing) row.append(el("span", "tag miss", s));
+  const gone = missingOf(job);
+  if (gone.words.length) {
+    const sec = el("div", "vsec"), h = el("h3", "gap", gone.weak ? "Weakest on" : "Missing keywords"), row = el("div", "tags");
+    for (const s of gone.words) row.append(el("span", "tag miss", s));
     sec.append(h, row);
     v.side.append(sec);
   }
@@ -1606,6 +1609,11 @@ function listedParts(job) {
     t.title = "The job description could not be fetched, so this score is from the title alone. Open the post to read the real requirements.";
     row.append(t);
   }
+  if (job.incomplete) {
+    const t = el("span", "tag plain", "description incomplete");
+    t.title = "Only a few lines of this post could be read and none of them is a qualifications list, so the score says little. Open the post to read what it asks for.";
+    row.append(t);
+  }
   // What the post itself says about who it is for, and an estimate of the company's size.
   if (job.levels) {
     const names = { freshman: "freshmen", sophomore: "sophomores", junior: "juniors", senior: "seniors", grad: "grad students" };
@@ -1649,6 +1657,7 @@ function card(job, i, lines, pdf) {
   // No description was fetched: the score compares the resume with the job's title, nothing more. Say that
   // instead of counting "requirements" and calling it a strong match.
   if (job.title_only) fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", "from the title only"), el("span", "verdict plain", "title match"));
+  else if (job.incomplete) fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", "from " + job.total + (job.total === 1 ? " line" : " lines") + " of the post"), el("span", "verdict plain", "partial description"));
   else fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", job.matched + " of " + job.total + " requirements met"), verdict(job.fit));
   top.append(el("span", "rank", String(i + 1).padStart(2, "0")), mid, fit);
   const meter = el("div", "meter"), bar = el("i");
@@ -1657,22 +1666,16 @@ function card(job, i, lines, pdf) {
   c.append(top, meter);
   if (listed && listed.row.childElementCount) c.append(listed.row);
   if (job.skills_have.length) c.append(tags("in the resume", job.skills_have));
-  if (job.skills_missing.length) {
-    const gap = tags("missing keywords", job.skills_missing, "miss");
+  // What a score under 100% is missing: the skills the job names and the resume does not, then the words of the
+  // requirements that were not met. When the resume has all the words and a line still matched poorly, the
+  // row says "weakest on" and names that line's words.
+  const gone = missingOf(job);
+  if (gone.words.length) {
+    const gap = tags(gone.weak ? "weakest on" : "missing keywords", gone.words, "miss");
     gap.classList.add("gap");
-    gap.title = "This job names these and the resume does not. Add the ones you really have.";
+    gap.title = gone.weak ? "The resume has these words, but its lines answer this part of the job least well."
+                          : "This job names these and the resume does not. Add the ones you really have.";
     c.append(gap);
-  }
-  // "3 of 8 requirements met" has to say which 5 were not, without a click. The first few in full, the rest by count.
-  const unmet = job.title_only ? [] : job.requirements.filter(q => !q.matched);
-  if (unmet.length) {
-    const box = el("div", "notmet"), list = el("ul"), show = 4;
-    box.append(el("span", "lab", "not met (" + unmet.length + ")"));
-    for (const q of unmet.slice(0, show)) list.append(el("li", "", q.text.length > 170 ? q.text.slice(0, 167).trimEnd() + "…" : q.text));
-    box.append(list);
-    if (unmet.length > show) box.append(el("span", "more", "and " + (unmet.length - show) + " more under \"line by line\""));
-    box.title = "Requirements of this job that no line of the resume answers well enough.";
-    c.append(box);
   }
   if (job.llm && job.llm.reason) {
     const op = el("div", "llm");
@@ -1730,6 +1733,10 @@ function card(job, i, lines, pdf) {
 
   const d = el("details"), list = el("ul", "reqs");
   d.append(el("summary", "", job.title_only ? "what this score is from" : "line by line"));
+  if (job.incomplete && !job.title_only) {
+    c.classList.add("incomplete");
+    d.append(el("p", "titlenote", "Only these few lines of the post could be read, and none of them is a list of qualifications. The score compares your resume with them and says little about the job. Open the post to read what it really asks for."));
+  }
   if (job.title_only) {
     c.classList.add("titleonly");
     d.append(el("p", "titlenote", "The description of this job could not be fetched, so these are not its requirements. The lines below are made from the job title, and the score only says how close your resume is to that title. Open the post to read what it really asks for."));

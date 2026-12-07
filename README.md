@@ -25,7 +25,7 @@ make engine
 
 1. Drop a resume on the left box. PDF, Word, a screenshot, or pasted text all work. Each one you add shows as a small page icon; the one with the blue outline is the one that gets matched. A PDF is shown as the PDF itself.
 2. Add job posts on the right: drop the files (each becomes a job, named after its file), or press "add as text" to type a title, company and description.
-3. Press **Match**. On any job, press **View highlights**. Your resume opens full screen with the lines that answered the job marked in yellow. If the resume was a PDF, the marks are drawn on the PDF pages themselves. Click a mark and the panel on the right lists the requirements it answered. Esc closes it. "Missing keywords" lists what the job names and the resume does not. Open "line by line" to see every requirement with its score.
+3. Press **Match**. On any job, press **View highlights**. Your resume opens full screen with the lines that answered the job marked in yellow. If the resume was a PDF, the marks are drawn on the PDF pages themselves. Click a mark and the panel on the right lists the requirements it answered. Esc closes it. "Missing keywords" lists what the job names and the resume does not: named skills first, then the phrases of the requirements that were not met. Every card with a score under 100% has that row. Open "line by line" to see every requirement with its score.
 
 `--live` fills the engine with the internships that are open right now and keeps them fresh, so step 2 is optional: the list comes from the SimplifyJobs and vanshb03 lists, and filters appear above the Match button. The first start needs a few minutes to read the 1,400 posts; the page shows the count going up. See [Live Internship List](#live-internship-list).
 
@@ -425,6 +425,7 @@ What building the list does (the workflow, or a run by hand):
 2. **Merges them.** A role that is on both lists is kept once and credited to both. Two records are the same role when they link to the same posting, or when the company and title are the same and they share a city. "NYC" and "New York, NY" count as one city.
 3. **Fetches each description.** The lists only hold a link. Most links point at a hiring system that has its own public feed, and the feed is asked instead of scraping the page: Greenhouse, Lever, Ashby, Workday, Oracle and SmartRecruiters. For any other site the page's `JobPosting` data is read (the block career sites put there for search engines). `--browser` adds a headless browser as a last try, for sites that only show the post after their scripts ran; the scheduled run uses it, for at most 40 minutes a run. What the browser brings back is only kept when it reads like the post: not a bot check or a "no longer available" page, and it has to name the job's title. vanshb03's links are short links, so they are followed first.
 4. **Keeps what it could not fetch.** A role with no description is still loaded and scored on its title alone. The page marks it "description not available", shows its score as "from the title only" instead of counting requirements, and ranks it after every role that has a real description.
+5. **Says when a description is only a scrap.** Some pages give up their intro paragraph and nothing else. A post with no qualifications section and fewer than 8 lines to score is marked "description incomplete", shows "from N lines of the post" where the requirement count would be, and ranks between the full descriptions and the title-only ones. 37 of the 956 described roles of 6 December 2026 are like that, most of them research internships at Meta and Microsoft.
 5. **Loads the engine** through the bulk route, then removes the listed jobs this run did not bring, because they left the lists. Jobs you added by hand are never touched. A run that could not read either list, or whose jobs were mostly refused, removes nothing.
 
 A description is fetched once and kept in `data/live_cache/`, so the next run only asks for new roles. Requests to one site are spaced a second apart, and a failed fetch is tried again after three days.
@@ -438,7 +439,7 @@ A description is fetched once and kept in `data/live_cache/`, so the next run on
 | Minimum match | `"min_fit": 0.7` |
 | Hide roles that do not sponsor | `"hide_no_sponsorship": true` |
 | Hide U.S. citizen only roles | `"hide_citizen_only": true` |
-| Hide roles with no description | `"hide_title_only": true` |
+| Hide roles with no full description (title only, or incomplete) | `"hide_title_only": true` |
 | Hide roles I marked applied | `"exclude": ["job id", ...]` |
 | Location: United States, Canada, remote | `"location": "us"` (`us`, `canada`, `remote`) |
 | I am a freshman, sophomore, junior, senior, grad student | `"level": "sophomore"` |
@@ -448,7 +449,7 @@ A description is fetched once and kept in `data/live_cache/`, so the next run on
 **Where those last four come from.** `tools/job_facts.py` reads them from each post when the list is built or loaded; nothing is looked up anywhere.
 
 - **Location** is the list's own location text. A role with several places counts for each of their countries. A role with no place is hidden when this filter is on.
-- **Class year** is what the post names: "sophomores, juniors and seniors", "junior standing", "sophomore or higher". "Rising juniors" are counted as this year's sophomores, because the filter asks what you are now. "Senior engineers" and "Junior Developer" are job ranks and are not counted. A post that only names a master's or PhD is for grad students. A post that names no year is shown to everyone.
+- **Class year** is what the post names: "sophomores, juniors and seniors", "junior standing", "sophomore or higher". "Rising juniors" are counted as this year's sophomores, because the filter asks what you are now. "Senior engineers" and "Junior Developer" are job ranks and are not counted. A post that only names a master's or PhD is for grad students. A degree level in the title wins over the text: "(MS/PhD)", "PhD Intern", "MBA Intern", "Undergraduate ... Intern", and "Research Scientist Intern", which was a doctoral role wherever it appeared. Some sites only put it in the link, so the link is read too. A post that names no year is shown to everyone.
 - **Graduation** is the window the post states after words like "graduating" or "graduation date": "between December 2027 and May 2028", "May 2028 or later", "by June 2028", "in 2028". A post that states none is shown to everyone.
 - **Company size is an estimate**, and the page says so. In order: a built-in list of well-known large employers; what the post says about the company (a headcount, "Fortune 500", a stock ticker, "Series B"); and last the hiring system behind the link, because small companies and large ones buy different ones. It will be wrong for some companies.
 
@@ -458,7 +459,15 @@ The answer says how many jobs the filters hid (`jobs_hidden`) and how many were 
 
 **Your own jobs come first.** A job you add yourself (pasted or uploaded) is matched apart from the listed ones and shown above them in its own group, and the list filters do not apply to it. Otherwise it would sink among a thousand listed roles. The page does this with two requests: `"jobs_from": "own"` and `"jobs_from": "lists"`.
 
-**What was not met.** Each card lists the requirements the resume did not answer ("not met"), the first four in full, so "3 of 8 requirements met" says which five were not without opening "line by line".
+**What a score is made of, and what it is missing.** Three things were wrong with the numbers on real postings, found by running the engine's own line splitter over all 1,401 roles of 6 December 2026:
+
+- **Filler was scored as requirements.** "This posting is for an existing vacancy", pay and benefits notices, export-control and equal-opportunity paragraphs, "What we need to see:", mission statements, how to apply. About 13% of all scored lines were of this kind (2,553 of 19,896). They counted as requirements nobody meets and pulled every score of those companies down. They are now recognised and left out; so is a line that says something is *not* required.
+- **A score under 100% did not say why.** The "missing keywords" row only knew named skills (Docker, AWS). A job that asks for "threat modeling" or "production-ready code" showed 54% with nothing next to it. Now, for each requirement that was not met and names no skill, the card shows the phrases of it the resume does not have, at most six, taken from the qualifications and responsibilities sections. When the resume has every word and a line still matched poorly, the row reads "weakest on".
+- **Some named keywords were wrong.** "Networking events" counted as networking, "security clearance" as security, "Adobe Analytics" as Adobe Creative Suite, "statistical inference" as inference, a "compiler" mentioned in passing as compilers, "GitHub Copilot" as Git. Those are fixed. PyTorch or LLM work on a resume now covers "deep learning", and Data Structures covers "algorithms".
+
+The derived phrases are picked by rules, not by a model: a run of content words that ends at a verb, a small word or a comma, ranked by how few postings use them. They are right most of the time and odd some of the time.
+
+These changes alter which lines are scored, so the quality numbers above (recall, the scorer's AUC, the RAG comparison) were measured before them and have not been re-measured.
 
 **Mark applied.** Every listed job has an Apply button and a "Mark applied" button. The marks are kept in the visitor's own browser (`localStorage`), so there is no account and nothing about them is stored on the server. That also means they do not follow you to another browser or device.
 

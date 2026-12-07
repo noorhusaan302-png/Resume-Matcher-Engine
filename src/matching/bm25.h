@@ -30,6 +30,7 @@ class Bm25Index {
     // Jobs sharing at least one word with the query, best first (ties: job id).
     std::vector<std::pair<std::string, float>> search(const std::string &query, int k) const;
     size_t size() const;
+    int doc_count(const std::string &word) const;      // how many jobs have that word (as keyword_tokens writes it)
 
   private:
     struct Doc { std::vector<std::pair<std::string, int>> terms; int len = 0; };   // word -> times it occurs

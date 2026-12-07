@@ -433,6 +433,24 @@ check("class years: only a bachelor's named is every undergraduate year", Y("Enr
 check("class years: a grad student named next to class years is added", Y("rising junior, senior, or graduate student pursuing a degree") == ["sophomore", "junior", "grad"])
 check("class years: a post that says nothing gives nothing", Y("Python and SQL. Strong communication.") == [] and Y("") == [] and Y(None) == [])
 
+def TY(t): return jf.title_years(t)
+check("title: a degree level in the title is read", TY("MLOps Software Engineering Intern (MS/PhD)") == ["grad"] and TY("PhD Intern, AI") == ["grad"] and
+      TY("MBA Marketing Intern") == ["grad"] and TY("Master's Intern") == ["grad"] and TY("Graduate Student Intern - Logistics") == ["grad"])
+check("title: 'Research Scientist Intern' is a doctoral role", TY("Research Scientist Intern - LLM Memory and Skills") == ["grad"])
+check("title: 'Undergraduate' in the title is the four undergraduate years", TY("Undergraduate Software Engineer Intern") == ["freshman", "sophomore", "junior", "senior"])
+check("title: BS/MS, or undergraduate and graduate together, is everyone", TY("BS/MS Hardware Intern") == list(jf.LEVELS) and
+      TY("Undergraduate / Graduate Research Assistant Intern") == list(jf.LEVELS))
+check("title: words that only look like one are left alone", TY("Master Data Intern") == [] and TY("Systems Intern") == [] and TY("Research Intern") == [] and
+      TY("Software Engineer Intern") == [] and TY("") == [] and TY(None) == [])
+f = jf.facts({"title": "Research Scientist Intern - Robotics", "company": "Acme", "url": "", "location": "NYC", "source": "SimplifyJobs",
+              "text": "We are seeking candidates. Open to sophomores and juniors."})
+check("facts: the title's degree level wins over the text", f["levels"] == "grad", f)
+f = jf.facts({"title": "MLOps Software Engineer Intern", "company": "Acme", "location": "NYC", "source": "SimplifyJobs", "text": "Python.",
+              "url": "https://acme.wd1.myworkdayjobs.com/careers/job/San-Jose/MLOps-Software-Engineering-Intern--MS-PhD-_JR-25612"})
+check("facts: a degree level that is only in the link is read from there", f["levels"] == "grad", f)
+f = jf.facts({"title": "PhD Research Intern", "company": "Acme", "url": "", "location": "", "title_only": True, "text": "PhD Research Intern."})
+check("facts: a title-only job still gets its title's degree level", f["levels"] == "grad", f)
+
 def GW(t): return jf.grad_window(t)
 check("graduation: between two months", GW("Current student graduating between December 2027 to May 2028") == (202712, 202805) and
       GW("Graduating December 2027 – August 2028.") == (202712, 202808))

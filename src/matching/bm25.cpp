@@ -145,6 +145,12 @@ size_t Bm25Index::size() const {
     return docs_.size();
 }
 
+int Bm25Index::doc_count(const std::string &word) const {
+    std::lock_guard<std::mutex> g(mu_);
+    auto f = postings_.find(word);
+    return f == postings_.end() ? 0 : (int)f->second.size();
+}
+
 std::vector<std::pair<std::string, float>> Bm25Index::search(const std::string &query, int k) const {
     std::vector<std::string> words = keyword_tokens(query);
     std::sort(words.begin(), words.end());
