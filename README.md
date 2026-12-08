@@ -467,6 +467,17 @@ The answer says how many jobs the filters hid (`jobs_hidden`) and how many were 
 
 The derived phrases are picked by rules, not by a model: a run of content words that ends at a verb, a small word or a comma, ranked by how few postings use them. They are right most of the time and odd some of the time.
 
+**Which phrases count as a keyword.** Clicking through the page with the real list showed what the rules above let in: "festivities", "permitted", "paste resume", "English", and "networking concepts" listed as missing next to "networking" listed as present. Four rules were added, all of them read off the 19,528 phrases the 1,288 described roles of 8 December 2026 produce:
+
+- **A second company has to say it.** 16,498 of those phrases are used by one company only. That is where the junk is ("forward deployment playbook", "monthly festivities"), so with 50 or more jobs saved a phrase is shown only when a second company also uses it. The table is rebuilt on the first match after the job list changes, which takes about half a second for 1,400 jobs. When that leaves a job with fewer than three keywords, the wording of its own qualifications is let back in, because a low score with nothing next to it is worse.
+- **A single word has to be a name or a field.** "Tableau", "UART" and "cryptography" pass. An ordinary word that happens to open a list item with a capital ("Back", "Culture") does not: the postings also write it in lower case, and that is how it is told apart from a name.
+- **A phrase around a named skill is left out.** The skill is already on the card, as present or as missing.
+- **A post with no headings is read too.** Its lines used to be skipped, which put 18% next to one keyword. They now give one phrase each, under the two-company rule.
+
+About 310 more words (hiring, law, pay, school, places, and vague ones like "complex" and "feedback") can no longer be part of a keyword, and about 70 more sentence patterns are filler (application widgets, recruiter notes, text-message consent). How often the row is right has not been measured; it was checked by reading the rows of about 600 jobs.
+
+**The word next to a score.** "Strong match" used to start at 50%, so a job that met 3 of 6 requirements was called strong. It now starts at 70%. From 50% the card says "Fair match", from 35% "Partial match", below that "Weak match".
+
 These changes alter which lines are scored, so the quality numbers above (recall, the scorer's AUC, the RAG comparison) were measured before them and have not been re-measured.
 
 **Mark applied.** Every listed job has an Apply button and a "Mark applied" button. The marks are kept in the visitor's own browser (`localStorage`), so there is no account and nothing about them is stored on the server. That also means they do not follow you to another browser or device.

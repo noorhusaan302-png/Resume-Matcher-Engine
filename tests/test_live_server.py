@@ -371,6 +371,11 @@ try:
         "After you submit your application, a request for letters may be sent to your references.",
         "Applications for this job will be accepted at least until November 29, 2026.",
         "Learn more at www.example.com and on LinkedIn.",
+        "Attach resume or Paste resume",
+        "Please apply to only one of our graduate roles, candidates are not permitted to participate in more than one process.",
+        "And because wins deserve celebrating, we bring the team together for monthly drinks and festivities.",
+        "Note to Recruiters: Probe Co does not accept unsolicited resumes from any source.",
+        "Salaries will vary based on location and may include a commission structure.",
     ]
     real = ["Experience with C++ and Python on Linux", "Familiarity with GPU programming in CUDA",
             "Coursework in data processing or software engineering. Prior industry experience is not required."]
@@ -432,6 +437,34 @@ try:
           "deep learning" in j3["skills_have"] and "algorithms" in j3["skills_have"] and not ({"deep learning", "algorithms"} & set(j3["skills_missing"])),
           (j3["skills_have"], j3["skills_missing"]))
     check("...and a keyword is never listed twice", len(j3["skills_have"]) == len(set(j3["skills_have"])) and len(j3["skills_missing"]) == len(set(j3["skills_missing"])))
+
+    # What the page showed as "missing keywords" in December 2026 and should not have.
+    soft = add("Language Intern", "Requirements\n- Fluent in English, both written and verbal\n- An entrepreneurial mindset\n"
+               "- Understanding of Python tooling and vulnerability scanning\n")
+    j = only(soft, threshold=1.0)
+    kw = j["keywords_missing"] + j["keywords_weak"]
+    check("keywords: a language, a mindset and a phrase around a skill the resume has are not missing keywords",
+          not any(w in k for k in kw for w in ("english", "fluent", "entrepreneurial", "mindset", "python")), kw)
+    check("...the real phrase on the same line still is", any("vulnerability" in k for k in kw), kw)
+
+    # With enough jobs to count, wording only one company uses is not a keyword.
+    for i in range(50):
+        add("Filler role %d" % i, "Requirements\n- Experience with C++ on Linux\n- Knowledge of Python\n", company="Crowd %d" % i)
+    add("Second voice", "Responsibilities\n- Run widget calibration for the lab\n- Review turbine telemetry dashboards\n", company="Other Co")
+    own = add("One of a kind", "Responsibilities\n- Maintain the zebra migration ledger\n- Run widget calibration every week\n"
+              "Requirements\n- Background in orbital debris mitigation\n", company="Lonely Co")
+    j = only(own, threshold=1.0)
+    kw = j["keywords_missing"]
+    check("keywords: a phrase from a duty line that a second company also uses is kept", "widget calibration" in kw, kw)
+    check("...one that only this post uses is dropped", not any("zebra" in k or "ledger" in k for k in kw), kw)
+    check("...a qualification's own phrase is kept even when no other company says it", any("orbital debris" in k for k in kw), kw)
+    plain = add("No headings", "The intern will review turbine telemetry dashboards every morning.\nThe intern runs widget calibration.\n"
+                "The intern keeps the purple heron register.\nThe team ships firmware.\nThe group writes reports.\nThe lab meets weekly.\n"
+                "The office is quiet.\nThe work is varied.\n", company="Plain Co")
+    j = only(plain, threshold=1.0)
+    kw = j["keywords_missing"]
+    check("keywords: a post with no headings still says what is missing, from what other companies also ask for",
+          ("widget calibration" in kw or "turbine telemetry dashboards" in kw) and not any("heron" in k for k in kw), kw)
 finally:
     stop()
     shutil.rmtree(work, ignore_errors=True)
