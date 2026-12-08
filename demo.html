@@ -200,13 +200,14 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .fit span{font-size:.7rem;color:var(--faint)}
 .verdict{display:inline-block;font-family:var(--mono);font-weight:600;font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:3px 10px;white-space:nowrap}
 .verdict.strong{background:var(--ok-soft);color:var(--ok)}
+.verdict.fair{background:none;border:1px solid var(--ok);color:var(--ok)}
 .verdict.part{background:var(--mid-soft);color:var(--mid)}
 .verdict.weak{background:var(--bad-soft);color:var(--bad)}
 .verdict.plain{background:none;border:1px solid var(--rule);color:var(--muted)}
 .card.titleonly .fit b,.card.incomplete .fit b{color:var(--muted)}
 .titlenote{font-size:.86rem;color:var(--muted);margin:0 0 12px}
 .fit .verdict{display:table;margin:7px 0 0 auto;font-size:.64rem}
-.fit .verdict.strong{color:var(--ok)}.fit .verdict.part{color:var(--mid)}.fit .verdict.weak{color:var(--bad)}
+.fit .verdict.strong,.fit .verdict.fair{color:var(--ok)}.fit .verdict.part{color:var(--mid)}.fit .verdict.weak{color:var(--bad)}
 .meter{height:3px;background:var(--rule)}
 .meter i{display:block;height:100%;background:var(--accent);width:0;transition:width .8s cubic-bezier(.2,.7,.2,1)}
 .tags{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:14px 20px 0;font-family:var(--mono);font-size:.72rem}
@@ -216,7 +217,9 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .tags.gap .lab{color:var(--bad)}
 .grouphead{font-family:var(--mono);font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin:26px 0 12px}
 .grouphead:first-child{margin-top:0}
-.term .bar .right{display:flex;align-items:center;gap:14px}
+.term .bar .right{display:flex;align-items:center;gap:14px;flex:none}
+.term .bar .right .copy{white-space:nowrap}
+#jobcount{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .docs{padding:16px 16px 4px}
 .in[hidden],.docprev[hidden],.doctext[hidden],.docs[hidden],#jform[hidden]{display:none}
 #jdocs:not([hidden])~.joblist{display:none}
@@ -1052,7 +1055,16 @@ function drawResumes() {
   else if (pdfView && r.thumb) prev.querySelector("img").src = r.thumb;       // until the full page is ready
 }
 $("rprev").addEventListener("click", () => { const r = chosen(); if (r) openDoc(r.name, r.bytes, r.text, $("rprev")); });
-$("rmode").addEventListener("click", () => { R.asText = !R.asText; drawResumes(); if (R.asText) $("resume").focus(); });
+$("rmode").addEventListener("click", () => {
+  R.asText = !R.asText;
+  drawResumes();
+  if (!R.asText) return;
+  // Focus put the cursor at the end of the text, and the browser scrolled the box and the page down to it.
+  const t = $("resume");
+  t.focus({ preventScroll: true });
+  t.setSelectionRange(0, 0);
+  t.scrollTop = 0;
+});
 // Typing in the box. A typed-in resume is a resume too, so it gets its own icon. Typing over a PDF
 // does not change the PDF: it makes a text copy, because the PDF would no longer be what is matched.
 $("resume").addEventListener("input", () => {
@@ -1279,13 +1291,15 @@ function pdfPageImage(pdf, n) {               // each page is drawn once and reu
 const PDF_VIEW_PAGES = 6;
 const plural = (k, one, many) => k + " " + (k === 1 ? one : many);
 
-// A word for the score, so nobody has to judge a bare number. A requirement counts as met, and a
-// job as a strong match, at MATCH_AT (the bar the scorer was trained around). Up to 15 points
-// under it is partial, further under is weak. The one slider on the page is "minimum match".
-const MATCH_AT = 0.5, NEAR = 0.15;
+// A word for the score, so nobody has to judge a bare number. A requirement counts as met at MATCH_AT
+// (the bar the scorer was trained around). A job at that bar has about half of what it asks for: that is a
+// fair match, not a strong one, which starts at STRONG_AT. Up to 15 points under the bar is partial, further
+// under is weak. The one slider on the page is "minimum match".
+const MATCH_AT = 0.5, STRONG_AT = 0.7, NEAR = 0.15;
 function verdictOf(fit) {
-  const bar = MATCH_AT, f = Math.round(fit * 100) / 100;          // compare what is shown: 50% at a 50% bar is a match
-  return f >= bar ? ["strong", "Strong match"] : f >= bar - NEAR ? ["part", "Partial match"] : ["weak", "Weak match"];
+  const f = Math.round(fit * 100) / 100;                          // compare what is shown: 70% at a 70% bar is strong
+  return f >= STRONG_AT ? ["strong", "Strong match"] : f >= MATCH_AT ? ["fair", "Fair match"]
+       : f >= MATCH_AT - NEAR ? ["part", "Partial match"] : ["weak", "Weak match"];
 }
 function verdict(fit) {
   const v = verdictOf(fit), e = el("span", "verdict " + v[0], v[1]);
@@ -1321,8 +1335,12 @@ function viewerParts() {
   document.body.append(root);
   viewer = { root, name, job, tag, x, sheets, side, opener: null, run: 0 };
   x.addEventListener("click", closeViewer);
+  // Esc is heard on the whole page: after a click on the sheet the focus is on nothing inside the viewer,
+  // and a listener on the viewer alone never got the key.
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && root.classList.contains("on")) { e.preventDefault(); closeViewer(); }
+  });
   root.addEventListener("keydown", e => {
-    if (e.key === "Escape") { e.preventDefault(); closeViewer(); return; }
     if (e.key !== "Tab") return;                            // keep Tab inside the viewer while it is open
     const stops = [...root.querySelectorAll("button, [tabindex='0']")].filter(n => !n.disabled && n.offsetParent !== null);
     if (!stops.length) return;

@@ -337,6 +337,22 @@ bool is_filler(const std::string &line) {
             "academic quarter", "semester remaining", "course(s) remaining", "courses remaining", "continue enrollment",
             "returning to school", "return to school", "intent to return", "flexibility regarding hours", "school schedule",
             "extended periods of time", "standing, crouching", "sedentary work", "stationary position", "physical demands", "lift up to",
+            // seen on the page in December 2026: application widgets, recruiter notes, pay and perks sentences
+            "equal employment", "veteran", "disabilit", "immigration sponsorship", "mental health", "registered trademark",
+            "trade secret", "paid days", "peripheral vision", "repetitive motion", "visual perception", "local laws",
+            "applicable law", "talent community", "privacy policy", "hiring process", "actual salary",
+            "opt-in", "message frequency", "undelivered", "case-by-case", "information provided", "instagram", "facebook",
+            "nasdaq", "nyse:", "equitable access",
+            "accept resumes", "please login", "application process", "was posted", "eeoc", "criminal histor",
+            "physical exertion", "long periods", "\xC2\xA9", "all rights reserved",
+            "attach resume", "paste resume", "apply to only one", "multiple applications", "recruitment process",
+            "not permitted", "legally permitted", "permitted by", "employment decisions", "interview integrity",
+            "unsolicited", "recruiting agency", "note to recruiters", "contact your recruiter", "selection process",
+            "accommodations are available", "request accommodation", "salaries ", "pro-rated", "commission roles",
+            "compensation package", "performance-based incentives", "discretionary bonus", "monthly drinks",
+            "wins deserve", "for the full internship", "entire program duration", "valued, respected",
+            "customers count on us", "largest bank", "everywhere we do business", "reach new milestones",
+            "broaden your skillset", "each other's differences", "boldly grow",
             // catch-alls that are no requirement
             "other duties as assigned", "duties as assigned", "projects as needed", "as requested by", "as needed by",
             "day-to-day functions within the department", "specific project needs"}))
@@ -612,7 +628,8 @@ bool is_soft(const std::string &line) {
     return has_any(l, {"returning to school", "return to school", "communicat", "interpersonal", "team player",
                        "self-starter", "self starter", "passion", "eager to learn", "willing to", "attention to detail",
                        "work independently", "fast-paced", "fast paced", "authorized to work", "available to work",
-                       "available for", "must be able to", "must be enrolled", "legally"});
+                       "available for", "must be able to", "must be enrolled", "legally", "in english", "english skills",
+                       "english proficiency", "fluent in", "fluency", "spoken and written", "written and spoken"});
 }
 
 // "Enrolled in a degree in Computer Science, Data Science, or ..." lists fields of study,
@@ -692,6 +709,45 @@ const std::set<std::string> &job_speak() {
         "leadership", "mentor", "mentorship", "cohort", "employee", "issue", "point", "right", "now", "today", "world",
         "real-world", "unique", "dedicated", "wider", "external", "internal", "senior", "junior", "staff", "department",
         "organization", "group", "division", "unit", "site", "campus", "headquarters", "hq", "remote", "hybrid", "onsite",
+        // the page showed these as "missing keywords" in December 2026; none of them is one
+        "english", "fluent", "fluency", "language", "entrepreneurial", "proactive", "resourceful", "driven", "ambitious",
+        "enthusiastic", "energetic", "in-depth", "concept", "fundamental", "basics", "trend", "stakeholder", "accountability",
+        "judgment", "recommendation", "finding", "insight", "initiative", "nature", "aspect", "ownership", "impactful",
+        // hiring, law, pay and school words: they sit in lines that slipped past is_filler
+        "hiring", "hire", "employment", "employer", "equal", "privacy", "policy", "diploma", "school", "graduate",
+        "graduation", "undergrad", "undergraduate", "coursework", "semester", "subject", "accredited", "institution",
+        "institute", "academic", "extracurricular", "talent", "community", "career", "salary", "compensation", "benefit",
+        "legal", "law", "lawful", "applicable", "authorization", "sponsorship", "immigration", "citizen", "citizenship",
+        "veteran", "disabled", "disability", "personnel", "inclusion", "inclusive", "diverse", "diversity", "trademark",
+        "registered", "accommodation", "eligibility", "eligible", "applicant", "recruiter", "recruitment", "grade",
+        "permanent", "mandatory", "confidential", "confidentiality", "sensitive", "supervision", "health", "motion",
+        "finger", "break", "date", "paid", "bonus", "discount", "requisition", "title",
+        // vague words: "complex problems", "fresh ideas", "career growth", "constructive feedback"
+        "complex", "problem", "solver", "audience", "growth", "feedback", "curiosity", "intellectual", "recent", "lesson",
+        "discipline", "teamwork", "perspective", "genuine", "local", "thoughtful", "question", "tomorrow", "brightest",
+        "mind", "challenge", "idea", "comprehensive", "constructive", "expertise", "education", "presentation", "future",
+        "personal", "uniqueness", "celebrate", "enthusiasm", "methodical", "knowledgeable", "learner", "empowered",
+        "articulate", "competence", "competency", "innovation", "otherwise", "themselves", "everywhere", "status", "quo",
+        "practical", "solution", "activity", "success", "step", "norm", "cost", "resolution", "discretion", "manner",
+        "metric", "topic", "characteristic", "specifics", "ethics", "ability", "summary", "overview", "importance",
+        "advantage", "excellence", "dedication", "commitment", "motivation", "appreciation", "achievement", "accomplishment",
+        "professionalism", "integrity", "excitement", "confident", "responsive", "adaptable", "accountable", "respected",
+        "productive", "relentless", "energized", "difficult", "significant", "extensive", "specialized", "designated",
+        "anticipated", "guaranteed", "acceptable", "desirable", "beneficial", "recommended", "demonstrable",
+        // places
+        "canada", "america", "american", "north", "south", "london", "california", "chicago", "seattle", "kingdom",
+        "texas", "boston", "austin", "toronto", "europe", "asia", "india", "china", "germany", "mexico", "linkedin",
+        "stem", "gpa", "ged", "eecs", "ece",
+        // more of the same, from a second read of what the real list produced
+        "below", "outlined", "resume", "anywhere", "else", "posted", "please", "login", "application", "selves", "authentic",
+        "path", "forward", "period", "long", "physical", "exertion", "light", "standard", "criminal", "history", "guideline",
+        "term", "concern", "obstacle", "ambiguity", "core", "four", "five", "six", "seven", "eight", "nine", "ten", "yes",
+        "notice", "respect", "culture", "firm", "user", "fast", "back", "length", "doctorate", "recruiting", "federal",
+        "consumer", "executive", "associate", "operator", "cutting-edge", "exceptional", "individual", "contributor",
+        "los", "angeles", "county", "usd", "nasdaq", "colorado", "wisconsin", "florida", "virginia", "washington", "oregon",
+        "arizona", "georgia", "ohio", "michigan", "illinois", "massachusetts", "pennsylvania", "carolina", "minnesota",
+        "utah", "maryland", "indiana", "tennessee", "missouri", "jersey", "ontario", "quebec", "vancouver", "montreal",
+        "insatiable", "impulse", "transformative", "potential", "era", "behind", "readiness",
     };
     return w;
 }
@@ -760,6 +816,22 @@ bool is_verb(const std::string &w) {
     return false;
 }
 
+// A lower-case word that can stand alone as a keyword: the name of a field.
+bool is_field(const std::string &w) {
+    static const std::set<std::string> fields = {
+        "finance", "marketing", "accounting", "chemistry", "automation", "authentication", "cybersecurity", "aerospace",
+        "microservices", "containerization", "virtualization", "quantization", "tokenization", "probability", "calculus",
+        "algebra", "concurrency", "encryption", "derivatives", "semiconductors", "observability", "parallelism",
+        "multithreading", "biotechnology", "neuroscience", "propulsion", "avionics", "serialization", "orchestration",
+    };
+    if (fields.count(w)) return true;
+    for (const char *end : {"ics", "ology", "graphy", "metry", "ware"}) {
+        size_t n = strlen(end);
+        if (w.size() >= n + 4 && w.compare(w.size() - n, n, end) == 0) return true;
+    }
+    return false;
+}
+
 // What a requirement line names that the resume does not have, as short phrases, most telling first:
 // "research papers", "vulnerability management", "unit tests". A phrase is a run of content words; it ends at a
 // comma, a small word ("of", "with"), a verb, or a word of job-speak ("experience", "strong"). It counts as
@@ -767,7 +839,8 @@ bool is_verb(const std::string &w) {
 // writes them. A word is telling when few job posts use it; with only a handful of jobs loaded there is
 // nothing to count, and longer phrases go first. With even_if_present, phrases the resume has are kept too.
 std::vector<std::string> missing_terms(const std::string &line_in, const std::set<std::string> &resume, const Bm25Index &index,
-                                       bool even_if_present, const std::string &company = "") {
+                                       bool even_if_present, const std::string &company = "",
+                                       const std::unordered_set<std::string> *ordinary = nullptr) {
     std::set<std::string> own_name;                            // the company's own name is not a keyword
     for (const std::string &w : keyword_tokens(company)) own_name.insert(w);
     static const std::set<std::string> small = {
@@ -780,7 +853,7 @@ std::vector<std::string> missing_terms(const std::string &line_in, const std::se
         "also", "just", "only", "even", "still", "yet", "too", "how", "why", "when", "where", "what",
         "which", "while", "after", "before", "over", "under", "between", "our", "your", "their", "his", "her", "my", "you",
         "they", "them", "have", "has", "had", "do", "does", "did", "should", "would", "could", "one", "two", "three",
-        "because", "depending", "however", "whether", "although", "though", "since", "unless", "until", "once", "upon",
+        "was", "were", "am", "because", "depending", "however", "whether", "although", "though", "since", "unless", "until", "once", "upon",
         "according", "due", "regarding", "given", "there", "here", "own", "real", "range", "variety", "majority", "lot",
         "lots", "kind", "type", "sort", "number", "amount", "bonus", "nice", "first", "second", "third", "last", "next",
         "many", "much", "several", "certain", "different", "same", "whole", "full", "entire", "general", "specific",
@@ -832,7 +905,9 @@ std::vector<std::string> missing_terms(const std::string &line_in, const std::se
         bool ok = (any_missing || even_if_present) && best > 0 && text.size() >= (named ? 2u : 5u) && text.size() <= 40 && common < (int)run.size();
         // One word alone is a keyword only when it is a name (a tool, a product: "Redshift") or a rare long
         // word ("tokenization"). Plain words on their own ("delivery", "perspectives") say nothing.
-        if (ok && run.size() == 1) ok = (named && text.size() >= 3) || (text.size() >= 9 && (n_docs < 50 || best > log(60.0)));
+        // With the real list loaded that second kind was mostly noise ("festivities", "permitted", "arguments"),
+        // so there a plain word has to look like a field: statistics, cryptography, firmware, tokenization.
+        if (ok && run.size() == 1) ok = (named && text.size() >= 3) || (n_docs < 50 ? text.size() >= 9 : is_field(text));
         if (ok && seen.insert(text).second)
             ranked.push_back({best + 0.4 * (run.size() > 1) + 0.6 * named + (double)text.size() / 1000, text});
         run.clear();
@@ -853,14 +928,18 @@ std::vector<std::string> missing_terms(const std::string &line_in, const std::se
             bool digits = false;
             for (unsigned char d : w) digits = digits || isdigit(d);
             bool adverb = w.size() > 4 && w.compare(w.size() - 2, 2, "ly") == 0;
-            std::string one = w;
-            if (one.size() > 4 && one.back() == 's' && one[one.size() - 2] != 's') one.pop_back();
+            std::string one = w;                               // the singular: duties -> duty, norms -> norm
+            if (one.size() > 4 && one.compare(one.size() - 3, 3, "ies") == 0) one.replace(one.size() - 3, 3, "y");
+            else if (one.size() > 4 && one.back() == 's' && one[one.size() - 2] != 's') one.pop_back();
             bool upper_first = isupper((unsigned char)raw[0]), all_upper = raw.size() >= 2;
             for (unsigned char d : raw) if (islower(d)) all_upper = false;
             bool own = false;
             for (const std::string &k : keyword_tokens(w)) own = own || own_name.count(k);
+            // A capital in mid sentence marks a name ("Tableau"), unless the postings also write the word in
+            // lower case: then it is an ordinary word that opened a list item ("Back", "Culture").
+            bool name = all_upper || (upper_first && !at_start && !(ordinary && ordinary->count(w)));
             if (w.empty() || digits || adverb || own || small.count(w) || job_speak().count(w) || job_speak().count(one) || is_verb(w)) close();
-            else { run.push_back(raw); run_named.push_back(all_upper || (upper_first && !at_start)); }
+            else { run.push_back(raw); run_named.push_back(name); }
             at_start = false;
             i = j;
         } else {
@@ -886,6 +965,11 @@ std::vector<std::string> words_not_in_resume(const std::string &line, const std:
     std::set<std::string> have;
     for (const std::string &w : keyword_tokens(resume)) have.insert(w);
     return missing_terms(line, have, index, false);
+}
+
+std::vector<std::string> line_phrases(const std::string &line, const Bm25Index &index, const std::string &company,
+                                      const std::unordered_set<std::string> *ordinary) {
+    return missing_terms(line, {}, index, false, company, ordinary);
 }
 
 std::vector<std::string> find_skills(const std::string &text_in) {
@@ -1031,6 +1115,7 @@ bool Matcher::add_job(const std::string &title, const std::string &company, cons
             if (c.kind != Kind::Boilerplate) doc += "\n" + c.text;
         keywords_.add(job.id, doc);
         jobs_.push_back(std::make_shared<const Job>(std::move(job)));
+        phrases_stale_ = true;
         save_file();
     }
     return true;
@@ -1044,11 +1129,56 @@ bool Matcher::remove_job(const std::string &id) {
                     jobs_.end());
         if (jobs_.size() == before) return false;
         keywords_.remove(id);
+        phrases_stale_ = true;
         save_file();
     }
     std::string err;
     store_.remove_job(id, err);
     return true;
+}
+
+// How many different companies say each phrase, over every saved job. A real keyword ("unit tests",
+// "risk management") turns up at more than one company; a phrase only one post uses ("monthly festivities",
+// "forward deployment playbook") is that post's own wording. Rebuilt on the first match after the jobs changed:
+// about half a second for 1,400 jobs.
+std::shared_ptr<const PhraseTable> Matcher::phrase_table() {
+    std::lock_guard<std::mutex> pg(ph_mu_);
+    std::vector<std::shared_ptr<const Job>> all;
+    {
+        std::lock_guard<std::mutex> g(mu_);
+        if (!phrases_stale_ && phrases_) return phrases_;
+        all = jobs_;
+        phrases_stale_ = false;
+    }
+    auto out = std::make_shared<PhraseTable>();
+    // First which words the postings write in lower case: "Back" at the head of a list item is no name.
+    std::unordered_map<std::string, int> lower_seen;
+    for (const auto &j : all)
+        for (const JobChunk &c : j->chunks) {
+            const std::string &t = c.text;
+            for (size_t i = 0; i < t.size();) {
+                if (!isalpha((unsigned char)t[i])) { i++; continue; }
+                size_t k = i;
+                bool low = true;
+                while (k < t.size() && (isalnum((unsigned char)t[k]) || t[k] == '-')) { low = low && !isupper((unsigned char)t[k]); k++; }
+                if (low && k - i >= 3) lower_seen[t.substr(i, k - i)]++;
+                i = k;
+            }
+        }
+    for (const auto &p : lower_seen) if (p.second >= 2) out->ordinary.insert(p.first);
+    std::unordered_map<std::string, std::set<std::string>> said;
+    for (const auto &j : all) {
+        if (j->meta.title_only) continue;
+        std::string who = j->company.empty() ? j->id : lower(j->company);
+        for (const JobChunk &c : j->chunks) {
+            if (c.kind == Kind::Boilerplate) continue;
+            std::lock_guard<std::mutex> g(mu_);                // keywords_ changes under mu_
+            for (const std::string &t : line_phrases(c.text, keywords_, j->company + " " + j->meta.location, &out->ordinary)) said[t].insert(who);
+        }
+    }
+    for (const auto &p : said) out->said[p.first] = (int)p.second.size();
+    phrases_ = out;
+    return phrases_;
 }
 
 std::vector<std::shared_ptr<const Job>> Matcher::jobs() {
@@ -1166,6 +1296,9 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     add_implied(have);
     std::set<std::string> resume_words;                     // for "which words of this requirement are not in the resume"
     for (const std::string &w : keyword_tokens(resume)) resume_words.insert(w);
+    std::shared_ptr<const PhraseTable> table = phrase_table();
+    const std::unordered_map<std::string, int> *said = &table->said;
+    bool counted = keywords_.size() >= 50;                  // with a handful of jobs there is nothing to count
 
     std::vector<std::shared_ptr<const Job>> all = jobs();
     res.jobs_total = (int)all.size();
@@ -1382,11 +1515,40 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
         // A score under 100% has to say what is missing. Named skills come first (above). For a requirement that
         // was not met and names none, the words of it that the resume does not have.
         if (!job.meta.title_only) {
+            // Which phrases are worth showing. One that holds a named skill is left out: the skill is already
+            // listed, as in the resume or as missing ("networking concepts" next to "networking" read as a
+            // contradiction). With enough jobs saved to count, a single word, and any phrase from a line that is
+            // not a qualification, has to be said by a second company.
+            bool lenient = false;                             // second pass: a qualification's own wording is let in
+            auto holds = [](const std::string &text, const std::string &word) {          // as a whole word
+                for (size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
+                    bool l = at == 0 || !isalnum((unsigned char)text[at - 1]);
+                    bool r = at + word.size() >= text.size() || !isalnum((unsigned char)text[at + word.size()]);
+                    if (l && r) return true;
+                }
+                return false;
+            };
+            auto worth = [&](const std::string &w, const std::string &kind) {
+                std::string up = w;
+                for (char &ch : up) ch = (char)toupper((unsigned char)ch);
+                if (!find_skills(w).empty() || !find_skills(up).empty()) return false;       // "NLP" is listed as "nlp" here
+                for (const std::vector<std::string> *list : {&jm.skills_have, &jm.skills_missing})
+                    for (const std::string &sk : *list) if (holds(w, lower(sk))) return false;    // "cloud platforms" next to "cloud"
+                if (!counted) return true;
+                auto it = said->find(w);
+                if (it != said->end() && it->second >= 2) return true;
+                return lenient && (kind == "required" || kind == "preferred") && w.find(' ') != std::string::npos;
+            };
+            const std::string not_keywords = job.company + " " + job.meta.location;      // the company's name, its city
             auto add_from = [&](const ReqMatch &rm, std::vector<std::string> &to, bool even_if_present, size_t per_line) {
-                size_t took = 0;
+                size_t took = 0, accents = 0;
                 if (is_soft(rm.requirement)) return;          // "strong communication skills" names no keyword
-                for (const std::string &w : missing_terms(rm.requirement, resume_words, keywords_, even_if_present, job.company)) {
+                for (unsigned char ch : rm.requirement) accents += ch == 0xC3;
+                if (accents >= 3) return;                     // a line in French or Spanish: its words are not keywords here
+                for (const std::string &w : missing_terms(rm.requirement, resume_words, keywords_, even_if_present, not_keywords,
+                                                          counted ? &table->ordinary : nullptr)) {
                     if (to.size() >= 6 || took >= per_line) break;
+                    if (!worth(w, rm.kind)) continue;
                     if (std::find(to.begin(), to.end(), w) == to.end()) { to.push_back(w); took++; }
                 }
             };
@@ -1398,8 +1560,23 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
             for (const char *kind : {"required", "preferred", "responsibility"})
                 for (const ReqMatch *rm : weakest)
                     if (!rm->matched && rm->skills_missing.empty() && rm->kind == kind) add_from(*rm, jm.terms_missing, false, 2);
+            // A post with no headings has only lines of kind "other". They used to be left out here, which put a
+            // score of 18% next to a single keyword. Now they are read when the list is still short, one phrase a
+            // line, and only phrases a second company uses.
+            if (counted && jm.skills_missing.size() + jm.terms_missing.size() < 4)
+                for (const ReqMatch *rm : weakest)
+                    if (!rm->matched && rm->kind == "other") add_from(*rm, jm.terms_missing, false, 1);
+            // Still short: then what this post's qualifications say in their own words, which no second company
+            // repeats ("solid-state qubits"). Better a phrase only this job uses than a low score with nothing by it.
+            if (counted && jm.skills_missing.size() + jm.terms_missing.size() < 3) {
+                lenient = true;
+                for (const char *kind : {"required", "preferred"})
+                    for (const ReqMatch *rm : weakest)
+                        if (!rm->matched && rm->skills_missing.empty() && rm->kind == kind) add_from(*rm, jm.terms_missing, false, 2);
+            }
             bool shown_full = (int)(jm.fit * 100 + 0.5f) >= 100;
             if (!shown_full && jm.skills_missing.empty() && jm.terms_missing.empty()) {
+                lenient = true;
                 for (const ReqMatch *rm : weakest)                // every line "matched", some only just: take theirs
                     if (rm->score < 0.995f && jm.terms_missing.size() < 4) add_from(*rm, jm.terms_missing, false, 2);
                 if (jm.terms_missing.empty() && !weakest.empty()) add_from(*weakest[0], jm.terms_weak, true, 3);

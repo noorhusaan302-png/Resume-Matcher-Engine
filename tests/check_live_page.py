@@ -324,6 +324,34 @@ def main():
         check("the filter is worded for both kinds", "no full description" in page.inner_text("label:has(#fdesc)"))
         page.locator("#cards .card", has_text="Made Up Intern").screenshot(path=os.path.join(shots, "missing_keywords_card.png"))
 
+        # ---------------------------------------------------------------- small things found by clicking through the page
+        words = page.evaluate("() => [0.95, 0.7, 0.69, 0.51, 0.5, 0.49, 0.35, 0.2].map(f => verdictOf(f)[1])")
+        check("the word next to a score: strong from 70%, fair from 50%, partial to 35%, weak under that",
+              words == ["Strong match", "Strong match", "Fair match", "Fair match", "Fair match", "Partial match", "Partial match", "Weak match"], words)
+        check("...so a job that meets half of what it asks for is not called a strong match",
+              "fair" in page.evaluate("() => verdict(0.51).className"))
+        page.set_viewport_size(DESKTOP)
+        bar = page.evaluate("""() => { const b = document.getElementById("jmode"), f = document.getElementById("jfile");
+          return { hidden: b.hidden, lines: [b, f].map(n => n.getClientRects().length), tall: [b, f].map(n => Math.round(n.getBoundingClientRect().height)),
+                   count: document.getElementById("jobcount").textContent }; }""")
+        check("the jobs bar keeps 'add as text' and 'add a file' on one line next to the job count",
+              not bar["hidden"] and bar["lines"] == [1, 1] and max(bar["tall"]) <= 34 and "saved" in bar["count"], bar)
+        text = page.evaluate("""() => { const r = chosen(), t = document.getElementById("resume");
+          const had = r.bytes; r.bytes = new Uint8Array([1]); R.asText = false;
+          t.value = Array.from({ length: 80 }, (_, i) => "line " + i).join("\\n"); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = 9999;
+          document.getElementById("rmode").hidden = false; window.scrollTo(0, 0);
+          document.getElementById("rmode").click();
+          const out = { asText: R.asText, focus: document.activeElement === t, caret: t.selectionStart, top: t.scrollTop, page: window.scrollY };
+          r.bytes = had; R.asText = false; t.value = r.text; drawResumes(); return out; }""")
+        check("'show as text' opens the text at its first line and does not move the page",
+              text["asText"] and text["focus"] and text["caret"] == 0 and text["top"] == 0 and text["page"] == 0, text)
+        run_match(page)
+        page.locator("#cards .card .hlbtn").first.click()
+        page.wait_for_selector(".viewer.on")
+        page.evaluate("() => document.activeElement && document.activeElement.blur()")
+        page.keyboard.press("Escape")
+        check("Esc closes the highlighted resume even when the focus is on nothing inside it", page.locator(".viewer.on").count() == 0)
+
         check("the page threw no script errors", errors == [], errors[:2])
         browser.close()
 

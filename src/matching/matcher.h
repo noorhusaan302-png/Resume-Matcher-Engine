@@ -41,6 +41,15 @@ std::vector<TextChunk> split_job(const std::string &text);
 std::vector<std::string> find_skills(const std::string &text);    // canonical names, in lexicon order
 // The words of a requirement line that the resume text does not have, most telling first (see matcher.cpp).
 std::vector<std::string> words_not_in_resume(const std::string &line, const std::string &resume, const Bm25Index &index);
+// Every phrase a job line names, as the "missing keywords" row would write it (the company's own name left out).
+std::vector<std::string> line_phrases(const std::string &line, const Bm25Index &index, const std::string &company = "",
+                                      const std::unordered_set<std::string> *ordinary = nullptr);
+
+// What the saved jobs say between them, for telling a keyword from one post's own wording.
+struct PhraseTable {
+    std::unordered_map<std::string, int> said;         // phrase -> how many companies use it
+    std::unordered_set<std::string> ordinary;          // words the postings also write in lower case: not names
+};
 
 struct JobChunk {
     uint64_t id = 0;
@@ -206,6 +215,7 @@ class Matcher {
 
   private:
     void save_file();
+    std::shared_ptr<const PhraseTable> phrase_table();
 
     const Encoder &enc_;
     EmbedCache &cache_;
@@ -213,6 +223,9 @@ class Matcher {
     std::mutex mu_;
     std::vector<std::shared_ptr<const Job>> jobs_;
     Bm25Index keywords_;                   // one document per job; changed together with jobs_, under mu_
+    std::mutex ph_mu_;                     // one rebuild of the phrase table at a time
+    std::shared_ptr<const PhraseTable> phrases_;   // rebuilt on the first match after the jobs changed
+    bool phrases_stale_ = true;            // the jobs changed since phrases_ was built (under mu_)
     MatchOptions defaults_;
     std::string file_;
     BatchEmbedder *batch_ = nullptr;
