@@ -832,6 +832,52 @@ bool is_field(const std::string &w) {
     return false;
 }
 
+// A line that asks for something a person can have: experience, knowledge, a degree, a skill. Only such a
+// line may give a phrase that no second company uses: a benefits line ("monthly pool party"), a culture line
+// ("we don't guess") or an office address under a requirements heading reads as a requirement but names none.
+bool asks_for_something(const std::string &line) {
+    std::string l = " " + lower(line) + " ";
+    return has_any(l, {"experience", "knowledge", "proficien", "familiar", "understanding", "degree", "background in",
+                       "skill", "ability to", "able to", "expertise", "coursework", "major in", "majoring", "pursuing",
+                       "certif", "years of", "hands-on", "hands on", "exposure to", "working with", "comfortable with",
+                       "strong in", "fluency with", "track record", "knowledgeable", "competen", "grasp of", "studying"});
+}
+
+// Words that keep a phrase only one company uses off a card: the ends of "don't" and "isn't" once the apostrophe
+// is gone, the parts of a street address, and what an office offers rather than what a job asks.
+bool junk_phrase(const std::string &phrase) {
+    static const std::set<std::string> junk = {
+        "don", "won", "isn", "aren", "doesn", "didn", "couldn", "wouldn", "shouldn", "haven", "hasn", "wasn", "weren",
+        "ll", "ve", "re", "blvd", "boulevard", "street", "st", "ave", "avenue", "road", "rd", "suite", "ste", "drive",
+        "dr", "lane", "ln", "pkwy", "parkway", "highway", "hwy", "plaza", "pointe", "ct",
+        "snacks", "lunch", "lunches", "happy", "heart", "swag", "gym", "festivities",
+    };
+    std::string w;
+    for (size_t i = 0; i <= phrase.size(); i++) {
+        char c = i < phrase.size() ? phrase[i] : ' ';
+        if (isalnum((unsigned char)c)) w += (char)tolower((unsigned char)c);
+        else { if (!w.empty() && junk.count(w)) return true; w.clear(); }
+    }
+    return false;
+}
+
+// "Belgrade, Serbia", "Austin, TX": a place, not a requirement. Two to four words, a comma, every word
+// starting with a capital.
+bool looks_like_place(const std::string &line) {
+    if (line.find(',') == std::string::npos) return false;
+    int words = 0;
+    bool start = true;
+    for (char c : line) {
+        if (isspace((unsigned char)c) || c == ',') { start = true; continue; }
+        if (start) {
+            words++;
+            if (!isupper((unsigned char)c)) return false;
+            start = false;
+        }
+    }
+    return words >= 2 && words <= 4;
+}
+
 // What a requirement line names that the resume does not have, as short phrases, most telling first:
 // "research papers", "vulnerability management", "unit tests". A phrase is a run of content words; it ends at a
 // comma, a small word ("of", "with"), a verb, or a word of job-speak ("experience", "strong"). It counts as
@@ -1528,7 +1574,8 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
                 }
                 return false;
             };
-            auto worth = [&](const std::string &w, const std::string &kind) {
+            auto worth = [&](const std::string &w, const ReqMatch &rm) {
+                const std::string &kind = rm.kind;
                 std::string up = w;
                 for (char &ch : up) ch = (char)toupper((unsigned char)ch);
                 if (!find_skills(w).empty() || !find_skills(up).empty()) return false;       // "NLP" is listed as "nlp" here
@@ -1537,7 +1584,8 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
                 if (!counted) return true;
                 auto it = said->find(w);
                 if (it != said->end() && it->second >= 2) return true;
-                return lenient && (kind == "required" || kind == "preferred") && w.find(' ') != std::string::npos;
+                return lenient && (kind == "required" || kind == "preferred") && w.find(' ') != std::string::npos
+                       && asks_for_something(rm.requirement) && !junk_phrase(w);
             };
             const std::string not_keywords = job.company + " " + job.meta.location;      // the company's name, its city
             auto add_from = [&](const ReqMatch &rm, std::vector<std::string> &to, bool even_if_present, size_t per_line) {
@@ -1548,7 +1596,7 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
                 for (const std::string &w : missing_terms(rm.requirement, resume_words, keywords_, even_if_present, not_keywords,
                                                           counted ? &table->ordinary : nullptr)) {
                     if (to.size() >= 6 || took >= per_line) break;
-                    if (!worth(w, rm.kind)) continue;
+                    if (!worth(w, rm)) continue;
                     if (std::find(to.begin(), to.end(), w) == to.end()) { to.push_back(w); took++; }
                 }
             };
@@ -1579,15 +1627,45 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
                 lenient = true;
                 for (const ReqMatch *rm : weakest)                // every line "matched", some only just: take theirs
                     if (rm->score < 0.995f && jm.terms_missing.size() < 4) add_from(*rm, jm.terms_missing, false, 2);
-                if (jm.terms_missing.empty() && !weakest.empty()) add_from(*weakest[0], jm.terms_weak, true, 3);
-                // Nothing reads as a phrase ("Strong work ethic"): then the weakest line's longest words, so the
-                // card never shows a score under 100% with nothing next to it.
-                if (jm.terms_missing.empty() && jm.terms_weak.empty() && !weakest.empty()) {
-                    std::vector<std::string> ws = keyword_tokens(weakest[0]->requirement);
-                    std::stable_sort(ws.begin(), ws.end(), [](const std::string &a, const std::string &b) { return a.size() > b.size(); });
-                    for (const std::string &w : ws)
-                        if (jm.terms_weak.size() < 2 && w.size() >= 4 && std::find(jm.terms_weak.begin(), jm.terms_weak.end(), w) == jm.terms_weak.end())
-                            jm.terms_weak.push_back(w);
+                // Words from the weakest real requirement. weakest[0] used to be taken as is, and on some pages that
+                // was "Choose file" or "Belgrade, Serbia", which many posts repeat, so it passed as a keyword.
+                if (jm.terms_missing.empty())
+                    for (const ReqMatch *rm : weakest) {
+                        if (rm->kind != "required" && rm->kind != "preferred") continue;
+                        if (looks_like_place(rm->requirement)) continue;
+                        if (std::count(rm->requirement.begin(), rm->requirement.end(), ' ') < 3) continue;
+                        add_from(*rm, jm.terms_weak, true, 3);
+                        break;
+                    }
+                // Nothing reads as a phrase ("Strong work ethic"): then a short quote of the weakest line that is a
+                // real requirement, so the card never shows a score under 100% with nothing next to it. Its longest
+                // words used to be shown instead, which turned "Choose file" or "Belgrade, Serbia" into keywords.
+                if (jm.terms_missing.empty() && jm.terms_weak.empty()) {
+                    const ReqMatch *pick = nullptr;
+                    for (int pass = 0; pass < 2 && !pick; pass++)
+                        for (const ReqMatch *rm : weakest) {
+                            if (rm->score >= 0.995f || looks_like_place(rm->requirement)) continue;
+                            if (rm->kind != "required" && rm->kind != "preferred") continue;
+                            if (pass == 0 && !asks_for_something(rm->requirement)) continue;
+                            if (std::count(rm->requirement.begin(), rm->requirement.end(), ' ') < 3) continue;   // "Choose file": a scrap of the page
+                            pick = rm;
+                            break;
+                        }
+                    if (pick) {
+                        std::vector<std::string> words;
+                        std::string cur;
+                        for (char c : pick->requirement) {
+                            if (isspace((unsigned char)c)) { if (!cur.empty()) words.push_back(cur); cur.clear(); }
+                            else cur += c;
+                        }
+                        if (!cur.empty()) words.push_back(cur);
+                        while (!words.empty() && !isalnum((unsigned char)words[0][0])) words.erase(words.begin());   // a bullet
+                        std::string quote;
+                        for (size_t k = 0; k < words.size() && k < 8; k++) quote += (k ? " " : "") + words[k];
+                        while (!quote.empty() && strchr(".,;:", quote.back())) quote.pop_back();
+                        if (words.size() > 8) quote += "\u2026";
+                        if (quote.size() >= 8) jm.terms_weak.push_back("\u201c" + quote + "\u201d");
+                    }
                 }
             }
         }
