@@ -22,3 +22,9 @@ tests/test_retrieval
 # personal study notes, kept out of the repo
 /docs/STUDY.md
 /STUDY.md
+
+# the evaluation's stand-in judge: test output, never a result
+/eval/cache/mock/
+/eval/results/*_mock*
+# Raw judge answers (the judge_*.jsonl result files keep every answer)
+eval/cache/

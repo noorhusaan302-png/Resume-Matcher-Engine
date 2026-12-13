@@ -211,6 +211,80 @@ Not tested: on older Qdrant servers the code falls back to `/points/search/batch
 | Marketing student | Marketing internship, 84% | Under 14% |
 | Nursing student | Nursing externship, 97% | Under 5% |
 
+**Does an independent judge agree with the scores? On the ranking, mostly. On the hard pairs, much less**
+
+Everything above checks single lines, or uses labels that come from job families. This check asks a different question: across whole resumes and whole job posts, does the engine's fit score rise and fall with the opinion of a careful reader? The reader is Claude (`claude-sonnet-5-5`), asked through Anthropic's API. It gets one fixed rubric, the resume and the post, and answers with a score from 0 to 100 and up to five missing requirements. The engine never sees those answers. Run on 12 December 2026, CPU build, real MiniLM weights, trained scorer.
+
+- **The set.** 1,504 pairs: 66 made-up resumes, each against about 23 of 134 made-up job posts. The 48 resumes and 120 posts of the recall bench, and 18 resumes and 14 posts written for this, which add students, juniors, a staff engineer and fits told in other words. For each resume, eight jobs were drawn from its own family, eight from a neighbouring family and eight from the rest (520, 456 and 528 pairs), with a fixed seed. The draw reads the family labels only, never a score.
+- **How far two judges agree.** 400 of the pairs were also read by `claude-opus-5-5` and `claude-haiku-5-5`. On the 395 all three answered, two judges agree with each other at Spearman 0.96 to 0.98 and give the same word 88 to 90% of the time. The same judge reading 150 pairs twice differs by 1.1 points on average. That is the ceiling the engine is measured against.
+
+| Measure, engine against the judge | Value |
+| :--- | :--- |
+| Spearman rank correlation, 1,504 pairs (95% interval) | 0.80 (0.78 to 0.82) |
+| Kendall tau-b (95% interval) | 0.61 (0.59 to 0.63) |
+| Spearman inside one resume's jobs, mean of 66 | 0.78 |
+| Same word next to the score: weak / partial / fair / strong | 75% |
+| Same word or the one next to it | 92% |
+| nDCG@10 over a resume's jobs, the judge's scores as the truth (a random order: 0.44) | 0.91 (0.90 to 0.93) |
+| The judge's five best jobs that are in the engine's first ten (a random order: 44%) | 92% (89 to 94%) |
+| Engine's best job is the judge's best, 66 resumes | 59% |
+| Engine's best job is in the judge's top three | 88% |
+| Missing keywords the judge also lists (precision) | 52% of 7,594 |
+| Judge's missing requirements the engine lists (recall) | 46% of 7,178 |
+| Two judges against each other, same 395 pairs: Spearman / same word | 0.96 to 0.98 / 88 to 90% |
+| Engine against each of the three judges, same 395 pairs: Spearman | 0.80 to 0.84 |
+
+The intervals come from a bootstrap that draws whole resumes again.
+
+| Engine against the judge, on | Pairs | Spearman (95% interval) | Same word | Mean difference, points |
+| :--- | ---: | :--- | ---: | ---: |
+| Jobs of the resume's own family | 520 | 0.66 (0.59 to 0.72) | 47% | 16.0 |
+| Jobs of a neighbouring family | 456 | 0.54 (0.47 to 0.61) | 80% | 10.6 |
+| Jobs of a far family | 528 | 0.51 (0.42 to 0.59) | 97% | 5.9 |
+| Pairs where either side gives 35 or more | 515 | 0.40 (0.31 to 0.48) | 27% | 18.9 |
+
+Where the words differ (rows: judge, columns: engine):
+
+| judge \ engine | weak | partial | fair | strong |
+| :--- | ---: | ---: | ---: | ---: |
+| weak | 983 | 86 | 48 | 0 |
+| partial | 52 | 33 | 22 | 13 |
+| fair | 42 | 40 | 50 | 18 |
+| strong | 5 | 9 | 48 | 55 |
+
+What the engine's score means, in ten equal groups of pairs:
+
+| Engine score | Judge's mean score | Judge says fair or better |
+| :--- | ---: | ---: |
+| 0 to 18 (five groups) | 4 to 13 | 0 to 2% |
+| 19 to 24 | 20 | 5% |
+| 24 to 32 | 28 | 17% |
+| 32 to 45 | 36 | 27% |
+| 45 to 60 | 45 | 43% |
+| 60 to 98 | 69 | 81% |
+
+How to read it:
+
+- **It is good at the order of a resume's jobs.** The judge's best jobs are nearly always in the engine's first ten, and on average the two scores are close in every tenth of the scale. This is the use the page is built for.
+- **It is weak at telling plausible jobs apart.** Once the obvious mismatches are set aside (either side gives 35 or more) Spearman is 0.40 and the word agrees 27% of the time. 983 of the 1,121 agreements on the word are pairs both call weak.
+- **"Strong match" is not a reliable word.** The judge calls 117 pairs strong and the engine has 55 of them; the engine calls 86 strong and the judge agrees on 55. No pair the judge calls weak is called strong by the engine. At the fair bar (50%) 171 pairs are shared, of the engine's 254 and the judge's 267.
+- **The engine is far under the ceiling.** Two language models agree with each other at 0.96 to 0.98; the engine agrees with any of them at 0.80 to 0.84.
+- **Where the largest gaps come from.** The 30 largest were read by hand ([the list](eval/results/disagreements_claude-sonnet-5-5_large.md)). 10: a must-have is missing (no CDL, an LPN for an RN post) and nearby wording was scored as met. 9: a real fit told in other words, or one that carries over to an entry-level job, was missed. 6: years, seniority or level were ignored (two years against "five years and supervision", an experienced nurse against a new-graduate residency). 3: the judge looks too generous. 1: a skill listed once counted as experience. 1 other. 24 of the 30 are warehouse, driver, nursing and accounting resumes, which are 328 of the pairs: the skills list is a software list.
+- **The missing-keyword numbers are a floor.** The two lists are compared as strings, so "Postgres" and "relational database" do not count as the same.
+
+**The first, smaller run.** 96 pairs (12 resumes, 8 jobs each), two thirds of them written to be poor fits: Spearman 0.84 (0.75 to 0.90), same word 84%, best job the judge's best for 10 of 12 resumes. The larger set is the one to go by. On it the overall correlation is a little lower (0.80), the word agrees less often (75%), the best job matches less often (59%, with 23 jobs to choose from and not 8), and "strong" holds up much worse (55 of 86, against 8 of 10). The small run's 44% precision and 70% recall on missing keywords were with 16 jobs loaded, where the engine's rule that a second company has to say a phrase is off; with 134 jobs it is on, and the numbers are 52% and 46%.
+
+```bash
+export ANTHROPIC_API_KEY=...
+make eval          # the 96 pairs
+make eval_large    # the 1,504 pairs; eval/README.md has the two extra judges
+make eval_mock     # the same steps with a stand-in judge and no key: tests the scripts, measures nothing
+```
+
+Every answer is cached in `eval/cache/`, so running these again asks nothing and costs nothing. All of it cost about $11.70: $0.50 for the small run, $7.18 for the judge on the large set, $3.87 for Opus and $0.12 for Haiku on 400 pairs. The current API refuses a temperature setting, so the judge cannot be pinned to 0; reading pairs twice is how its steadiness was measured.
+
+A language model is a second opinion, not a hiring manager, and three models that agree with each other can share the same blind spots. The texts are made up, and nothing here was checked against real hiring. Only these made-up texts are sent to the API, and only by this check; the engine itself still sends nothing anywhere. The method and its limits are in [eval/README.md](eval/README.md).
+
 **Four ideas that were tested and dropped**
 
 | Idea | Result | Verdict |
@@ -701,11 +775,13 @@ tests/                     # test_*.cpp: C++ tests with no model (bulk, retrieva
 bench/                     # bench_*.py: speed, recall and RAG measurements
                            # eval_llm.py: the language model against labelled lines
                            # jobs.json, resumes.json: 120 made-up posts, 48 resumes
+eval/                      # The engine's scores against an independent judge (Claude):
+                           # the test pairs, run_engine.py, judge.py, metrics.py, and the results
 data/                      # The labelled lines the scorer was trained on
 docs/                      # Badge images for this page
 .github/workflows/         # tests.yml: the build and the tests on every push
                            # fetch-jobs.yml: re-reads the internship lists every 6 hours
-Makefile                   # make engine, engine_cuda, engine_emu, and the C++ tests
+Makefile                   # make engine, engine_cuda, engine_emu, the C++ tests, and make eval
 demo.html                  # The page (the engine serves this file)
 scorer.txt                 # The trained weights (the engine loads this file)
 ```

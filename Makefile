@@ -46,7 +46,22 @@ test_bulk: tests/test_bulk.cpp tests/test_work_queue.cpp $(S_DIR)/bulk.cpp $(S_D
 test_retrieval: tests/test_retrieval.cpp $(M_DIR)/bm25.cpp $(M_DIR)/bm25.h $(M_DIR)/resume.cpp $(M_DIR)/resume.h $(M_DIR)/vector_store.cpp $(M_DIR)/vector_store.h $(S_DIR)/http_client.cpp $(S_DIR)/json.cpp $(S_DIR)/json.h
 	$(CXX) $(CXXFLAGS) $(INC) tests/test_retrieval.cpp $(M_DIR)/bm25.cpp $(M_DIR)/resume.cpp $(M_DIR)/vector_store.cpp $(S_DIR)/http_client.cpp $(S_DIR)/json.cpp -o tests/test_retrieval && ./tests/test_retrieval
 
+# How far the engine's scores agree with an independent judge (see eval/README.md).
+# eval asks the real judge and needs ANTHROPIC_API_KEY; eval_mock tests the same steps with a stand-in and no key.
+eval:
+	python eval/judge.py && python eval/metrics.py
+
+# The large set: 1,504 pairs, 150 of them read twice. About $7 the first time, nothing after that (answers are cached).
+eval_large:
+	python eval/judge.py --set large --workers 8 --recheck-n 150 --max-usd 12 --max-requests 2000 && python eval/metrics.py --set large
+
+eval_mock:
+	python eval/test_eval.py && python eval/judge.py --mock && python eval/metrics.py --mock
+
+eval_engine: engine
+	python eval/run_engine.py
+
 clean:
 	rm -f engine engine_emu engine_cuda tests/test_bulk tests/test_work_queue tests/test_retrieval
 
-.PHONY: verify test_bulk test_retrieval clean
+.PHONY: verify test_bulk test_retrieval eval eval_large eval_mock eval_engine clean
