@@ -1,0 +1,1061 @@
+{
+ "judge": "claude-sonnet-5-5",
+ "set": "large",
+ "mock": false,
+ "pairs": 1504,
+ "pairs_in_set": 1504,
+ "resumes": 66,
+ "jobs": 134,
+ "bootstrap": {
+  "rounds": 2000,
+  "seed": 1,
+  "drawn": "whole resumes"
+ },
+ "spearman": {
+  "value": 0.800670798671263,
+  "ci95": [
+   0.7769760759074289,
+   0.8225829790839962
+  ]
+ },
+ "kendall_tau_b": {
+  "value": 0.6116025849001184,
+  "ci95": [
+   0.5885589079488706,
+   0.6343959225012171
+  ]
+ },
+ "spearman_within_resume_mean": 0.7806865160424548,
+ "mean_abs_score_difference": 10.809347872340426,
+ "mean_score": {
+  "engine": 25.293541356382978,
+  "judge": 23.63563829787234
+ },
+ "bands": {
+  "accuracy": 0.745345744680851,
+  "within_one_band": 0.9222074468085106,
+  "confusion_rows_judge_cols_engine": {
+   "weak": {
+    "weak": 983,
+    "partial": 86,
+    "fair": 48,
+    "strong": 0
+   },
+   "partial": {
+    "weak": 52,
+    "partial": 33,
+    "fair": 22,
+    "strong": 13
+   },
+   "fair": {
+    "weak": 42,
+    "partial": 40,
+    "fair": 50,
+    "strong": 18
+   },
+   "strong": {
+    "weak": 5,
+    "partial": 9,
+    "fair": 48,
+    "strong": 55
+   }
+  },
+  "fair_or_better": {
+   "engine_says": 254,
+   "judge_says": 267,
+   "both": 171,
+   "precision": 0.6732283464566929,
+   "recall": 0.6404494382022472
+  },
+  "strong": {
+   "engine_says": 86,
+   "judge_says": 117,
+   "both": 55,
+   "precision": 0.6395348837209303,
+   "recall": 0.4700854700854701
+  }
+ },
+ "best_job": {
+  "resumes": 66,
+  "jobs_per_resume": 22.78787878787879,
+  "top1": 0.5909090909090909,
+  "engine_first_in_judge_top3": 0.8787878787878788
+ },
+ "missing": {
+  "engine_items": 7594,
+  "judge_items": 7178,
+  "pairs_where_both_list_something": 1478,
+  "precision": 0.5161969976297076,
+  "recall": 0.4622457509055447
+ },
+ "by_design": {},
+ "non_trivial": {
+  "pairs": 515,
+  "spearman": 0.39639709747405516,
+  "kendall_tau_b": 0.2632414456524815,
+  "band_accuracy": 0.26796116504854367,
+  "within_one_band": 0.7728155339805826,
+  "mean_abs_difference": 18.94693786407767,
+  "mean_a": 50.313605825242725,
+  "mean_b": 51.00388349514563,
+  "spearman_ci95": [
+   0.3079636752428605,
+   0.4792806286317477
+  ]
+ },
+ "by_stratum": {
+  "adjacent": {
+   "pairs": 456,
+   "spearman": 0.5414187702749743,
+   "kendall_tau_b": 0.3799856461991416,
+   "band_accuracy": 0.7960526315789473,
+   "within_one_band": 0.9298245614035088,
+   "mean_abs_difference": 10.600189692982456,
+   "mean_a": 18.9085076754386,
+   "mean_b": 17.767543859649123,
+   "spearman_ci95": [
+    0.4676686838199498,
+    0.607778444759475
+   ]
+  },
+  "far": {
+   "pairs": 528,
+   "spearman": 0.5080029230986151,
+   "kendall_tau_b": 0.3740469688207805,
+   "band_accuracy": 0.9715909090909091,
+   "within_one_band": 0.9924242424242424,
+   "mean_abs_difference": 5.875239962121212,
+   "mean_a": 9.447395265151515,
+   "mean_b": 6.2102272727272725,
+   "spearman_ci95": [
+    0.42252186654135215,
+    0.5849608708031467
+   ]
+  },
+  "same": {
+   "pairs": 520,
+   "spearman": 0.6547438000510243,
+   "kendall_tau_b": 0.4734292936352427,
+   "band_accuracy": 0.47115384615384615,
+   "within_one_band": 0.8442307692307692,
+   "mean_abs_difference": 16.002780769230768,
+   "mean_a": 46.98265769230769,
+   "mean_b": 46.475,
+   "spearman_ci95": [
+    0.5892335472462708,
+    0.7164594982582376
+   ]
+  }
+ },
+ "by_job_level": {
+  "intern": {
+   "pairs": 192,
+   "spearman": 0.8530051984347764,
+   "kendall_tau_b": 0.6855478849143694,
+   "band_accuracy": 0.6875,
+   "within_one_band": 0.9322916666666666,
+   "mean_abs_difference": 10.764941145833333,
+   "mean_a": 29.797444270833335,
+   "mean_b": 33.9375
+  },
+  "junior": {
+   "pairs": 182,
+   "spearman": 0.7446312408019347,
+   "kendall_tau_b": 0.5602630048959426,
+   "band_accuracy": 0.5054945054945055,
+   "within_one_band": 0.7857142857142857,
+   "mean_abs_difference": 18.06753186813187,
+   "mean_a": 29.36824835164835,
+   "mean_b": 40.26923076923077
+  },
+  "mid": {
+   "pairs": 787,
+   "spearman": 0.8326464998589074,
+   "kendall_tau_b": 0.6509532626756643,
+   "band_accuracy": 0.7852604828462516,
+   "within_one_band": 0.940279542566709,
+   "mean_abs_difference": 9.049791613722999,
+   "mean_a": 24.376968233799236,
+   "mean_b": 22.04320203303685
+  },
+  "senior": {
+   "pairs": 343,
+   "spearman": 0.8145866714675022,
+   "kendall_tau_b": 0.6377402079055736,
+   "band_accuracy": 0.8134110787172012,
+   "within_one_band": 0.9475218658892128,
+   "mean_abs_difference": 11.020156559766765,
+   "mean_a": 22.71335772594752,
+   "mean_b": 12.696793002915452
+  }
+ },
+ "by_resume_kind": {
+  "hard": {
+   "pairs": 544,
+   "spearman": 0.7788420047425608,
+   "kendall_tau_b": 0.58683436484599,
+   "band_accuracy": 0.7426470588235294,
+   "within_one_band": 0.90625,
+   "mean_abs_difference": 10.729706985294118,
+   "mean_a": 21.25282132352941,
+   "mean_b": 21.65073529411765
+  },
+  "intern": {
+   "pairs": 144,
+   "spearman": 0.7690902442490445,
+   "kendall_tau_b": 0.5926416143920886,
+   "band_accuracy": 0.7708333333333334,
+   "within_one_band": 0.9444444444444444,
+   "mean_abs_difference": 10.36828472222222,
+   "mean_a": 22.315368055555556,
+   "mean_b": 21.819444444444443
+  },
+  "junior": {
+   "pairs": 96,
+   "spearman": 0.7278526353290892,
+   "kendall_tau_b": 0.5445195265482627,
+   "band_accuracy": 0.7708333333333334,
+   "within_one_band": 0.9270833333333334,
+   "mean_abs_difference": 11.622604166666667,
+   "mean_a": 24.94622916666667,
+   "mean_b": 17.34375
+  },
+  "mid": {
+   "pairs": 104,
+   "spearman": 0.7565273173422369,
+   "kendall_tau_b": 0.5649369582261953,
+   "band_accuracy": 0.7115384615384616,
+   "within_one_band": 0.9519230769230769,
+   "mean_abs_difference": 10.587307692307691,
+   "mean_a": 25.977326923076923,
+   "mean_b": 24.64423076923077
+  },
+  "plain": {
+   "pairs": 544,
+   "spearman": 0.8389022915320059,
+   "kendall_tau_b": 0.6534727977789851,
+   "band_accuracy": 0.7444852941176471,
+   "within_one_band": 0.9264705882352942,
+   "mean_abs_difference": 10.988268382352942,
+   "mean_a": 29.39264338235294,
+   "mean_b": 26.158088235294116
+  },
+  "senior": {
+   "pairs": 72,
+   "spearman": 0.8740730082196739,
+   "kendall_tau_b": 0.7035865381750679,
+   "band_accuracy": 0.7361111111111112,
+   "within_one_band": 0.9166666666666666,
+   "mean_abs_difference": 10.177744444444444,
+   "mean_a": 30.28417222222222,
+   "mean_b": 30.13888888888889
+  }
+ },
+ "calibration": [
+  {
+   "pairs": 150,
+   "engine_from": 0.33140000000000003,
+   "engine_to": 3.388,
+   "engine_mean": 2.101808,
+   "judge_mean": 4.113333333333333,
+   "judge_says_fair_or_better": 0.0
+  },
+  {
+   "pairs": 150,
+   "engine_from": 3.3939999999999997,
+   "engine_to": 5.827,
+   "engine_mean": 4.574633333333334,
+   "judge_mean": 5.2,
+   "judge_says_fair_or_better": 0.0
+  },
+  {
+   "pairs": 151,
+   "engine_from": 5.840999999999999,
+   "engine_to": 8.488999999999999,
+   "engine_mean": 7.109013245033113,
+   "judge_mean": 7.172185430463577,
+   "judge_says_fair_or_better": 0.006622516556291391
+  },
+  {
+   "pairs": 150,
+   "engine_from": 8.498999999999999,
+   "engine_to": 12.91,
+   "engine_mean": 10.703393333333333,
+   "judge_mean": 9.853333333333333,
+   "judge_says_fair_or_better": 0.013333333333333334
+  },
+  {
+   "pairs": 151,
+   "engine_from": 12.97,
+   "engine_to": 18.47,
+   "engine_mean": 15.498807947019868,
+   "judge_mean": 12.483443708609272,
+   "judge_says_fair_or_better": 0.019867549668874173
+  },
+  {
+   "pairs": 150,
+   "engine_from": 18.52,
+   "engine_to": 24.04,
+   "engine_mean": 20.953133333333334,
+   "judge_mean": 19.54,
+   "judge_says_fair_or_better": 0.04666666666666667
+  },
+  {
+   "pairs": 150,
+   "engine_from": 24.09,
+   "engine_to": 32.2,
+   "engine_mean": 28.04566666666667,
+   "judge_mean": 27.753333333333334,
+   "judge_says_fair_or_better": 0.17333333333333334
+  },
+  {
+   "pairs": 151,
+   "engine_from": 32.22,
+   "engine_to": 44.96,
+   "engine_mean": 38.29940397350993,
+   "judge_mean": 36.0728476821192,
+   "judge_says_fair_or_better": 0.271523178807947
+  },
+  {
+   "pairs": 150,
+   "engine_from": 45.14,
+   "engine_to": 60.08,
+   "engine_mean": 52.428333333333335,
+   "judge_mean": 45.193333333333335,
+   "judge_says_fair_or_better": 0.43333333333333335
+  },
+  {
+   "pairs": 151,
+   "engine_from": 60.17,
+   "engine_to": 97.88,
+   "engine_mean": 73.00298013245033,
+   "judge_mean": 68.7748344370861,
+   "judge_says_fair_or_better": 0.8079470198675497
+  }
+ ],
+ "ranking": {
+  "resumes": 65,
+  "jobs_per_resume": 23.015384615384615,
+  "ndcg_at_10": {
+   "value": 0.9141171815978244,
+   "ci95": [
+    0.898573485580108,
+    0.928346095943235
+   ]
+  },
+  "ndcg_at_10_random_order": 0.443939357630051,
+  "recall_of_judge_top5_in_engine_top10": {
+   "value": 0.9172649572649573,
+   "ci95": [
+    0.8895726495726496,
+    0.9435897435897437
+   ]
+  },
+  "recall_random_order": 0.4423076923076923
+ },
+ "inter_judge": {
+  "pairs_all_judges_read": 395,
+  "judges": [
+   "claude-sonnet-5-5",
+   "claude-haiku-5-5",
+   "claude-opus-5-5"
+  ],
+  "judge_vs_judge": {
+   "claude-sonnet-5-5 vs claude-haiku-5-5": {
+    "pairs": 395,
+    "spearman": 0.958999711971802,
+    "kendall_tau_b": 0.8653173129833519,
+    "band_accuracy": 0.8886075949367088,
+    "within_one_band": 1.0,
+    "mean_abs_difference": 4.227848101265823,
+    "mean_a": 22.916455696202533,
+    "mean_b": 21.81772151898734,
+    "spearman_ci95": [
+     0.9459388162912461,
+     0.9687100374916334
+    ]
+   },
+   "claude-sonnet-5-5 vs claude-opus-5-5": {
+    "pairs": 395,
+    "spearman": 0.9830471153874912,
+    "kendall_tau_b": 0.9226411036619241,
+    "band_accuracy": 0.9037974683544304,
+    "within_one_band": 0.9974683544303797,
+    "mean_abs_difference": 2.630379746835443,
+    "mean_a": 22.916455696202533,
+    "mean_b": 23.850632911392406,
+    "spearman_ci95": [
+     0.9774818879057912,
+     0.9867643779799051
+    ]
+   },
+   "claude-haiku-5-5 vs claude-opus-5-5": {
+    "pairs": 395,
+    "spearman": 0.9640892589814184,
+    "kendall_tau_b": 0.8782880841335337,
+    "band_accuracy": 0.8810126582278481,
+    "within_one_band": 1.0,
+    "mean_abs_difference": 3.8759493670886074,
+    "mean_a": 21.81772151898734,
+    "mean_b": 23.850632911392406,
+    "spearman_ci95": [
+     0.9518525380996019,
+     0.9727748101158711
+    ]
+   }
+  },
+  "engine_vs_judge": {
+   "claude-sonnet-5-5": {
+    "pairs": 395,
+    "spearman": 0.8037775286969598,
+    "kendall_tau_b": 0.6126318484044428,
+    "band_accuracy": 0.7645569620253164,
+    "within_one_band": 0.9240506329113924,
+    "mean_abs_difference": 10.670571139240508,
+    "mean_a": 26.07953518987342,
+    "mean_b": 22.916455696202533,
+    "spearman_ci95": [
+     0.7646890131963722,
+     0.8371731951557342
+    ]
+   },
+   "claude-haiku-5-5": {
+    "pairs": 395,
+    "spearman": 0.841000682711906,
+    "kendall_tau_b": 0.6599767961938807,
+    "band_accuracy": 0.7670886075949367,
+    "within_one_band": 0.9341772151898734,
+    "mean_abs_difference": 9.901786329113925,
+    "mean_a": 26.07953518987342,
+    "mean_b": 21.81772151898734,
+    "spearman_ci95": [
+     0.8052795211551592,
+     0.8693692165698389
+    ]
+   },
+   "claude-opus-5-5": {
+    "pairs": 395,
+    "spearman": 0.8312796281293411,
+    "kendall_tau_b": 0.64386327908729,
+    "band_accuracy": 0.7569620253164557,
+    "within_one_band": 0.9341772151898734,
+    "mean_abs_difference": 9.92288506329114,
+    "mean_a": 26.07953518987342,
+    "mean_b": 23.850632911392406,
+    "spearman_ci95": [
+     0.7960500317173755,
+     0.8601907113081818
+    ]
+   },
+   "mean of the judges": {
+    "pairs": 395,
+    "spearman": 0.8327011168903911,
+    "kendall_tau_b": 0.6354325780445151,
+    "band_accuracy": 0.7620253164556962,
+    "within_one_band": 0.9367088607594937,
+    "mean_abs_difference": 9.912498565400844,
+    "mean_a": 26.07953518987342,
+    "mean_b": 22.861603375527427,
+    "spearman_ci95": [
+     0.7978506825679693,
+     0.8611138527108612
+    ]
+   }
+  },
+  "other_judges_cost_usd": {
+   "claude-haiku-5-5": 0.116594,
+   "claude-opus-5-5": 3.86616
+  }
+ },
+ "largest_disagreements": [
+  {
+   "pair": "frontend-vue-r2__frontend-vue-3",
+   "engine": 31.1,
+   "judge": 90,
+   "stratum": "same",
+   "engine_met": "2 of 9",
+   "judge_summary": "Strong junior fit: about two years of Vue work (single-file components, Composition API, Pinia), a front-end certificate, JavaScript/HTML/CSS and basic TypeScript; only a component framework is not shown.",
+   "judge_missing": [
+    "Vuetify or component framework"
+   ],
+   "engine_missing": [
+    "Vue",
+    "code review",
+    "component framework"
+   ]
+  },
+  {
+   "pair": "accounting-ap-r1__accounting-audit-4",
+   "engine": 68.3,
+   "judge": 12,
+   "stratum": "same",
+   "engine_met": "8 of 11",
+   "judge_summary": "Candidate is an AP/AR specialist with an associate degree and no audit, certification, regulatory or supervisory experience, so she is a weak fit for a senior internal auditor role.",
+   "judge_missing": [
+    "Five years of audit experience",
+    "CPA or CIA certification",
+    "Bachelor's degree",
+    "Financial institution regulations",
+    "Supervising staff auditors"
+   ],
+   "engine_missing": [
+    "cia certification",
+    "audit sampling",
+    "finance"
+   ]
+  },
+  {
+   "pair": "warehouse-forklift-r2__driver-cdl-5",
+   "engine": 67.9,
+   "judge": 12,
+   "stratum": "adjacent",
+   "engine_met": "7 of 10",
+   "judge_summary": "Farm and warehouse background with trailer loading and heavy lifting ability, but no CDL, no over-the-road driving, and no flatbed securement experience.",
+   "judge_missing": [
+    "CDL-A license",
+    "Tractor-trailer driving experience",
+    "Flatbed load securement",
+    "Current medical card",
+    "Good driving record"
+   ],
+   "engine_missing": [
+    "oversize load",
+    "permit load"
+   ]
+  },
+  {
+   "pair": "driver-delivery-r1__warehouse-picker-4",
+   "engine": 27.1,
+   "judge": 78,
+   "stratum": "adjacent",
+   "engine_met": "1 of 8",
+   "judge_summary": "Experienced delivery driver who lifts 50 lbs, scans packages, loads vans and is punctual; lacks direct pick/pack work and stated seasonal availability, but the job needs no experience.",
+   "judge_missing": [
+    "Pick/pack experience",
+    "Weekend availability",
+    "Commitment through December"
+   ],
+   "engine_missing": [
+    "pack orders",
+    "retail stockroom"
+   ]
+  },
+  {
+   "pair": "driver-delivery-r1__warehouse-forklift-4",
+   "engine": 58.7,
+   "judge": 8,
+   "stratum": "adjacent",
+   "engine_met": "8 of 11",
+   "judge_summary": "Delivery van and box truck driver with no forklift, plant, lead, or inventory system experience, so almost none of the role's requirements are shown.",
+   "judge_missing": [
+    "Forklift operation experience",
+    "Lead or trainer role",
+    "Manufacturing or automotive plant experience",
+    "SAP or similar system",
+    "OSHA lift truck knowledge"
+   ],
+   "engine_missing": [
+    "SAP",
+    "line-side replenishment"
+   ]
+  },
+  {
+   "pair": "warehouse-forklift-r2__driver-cdl-3",
+   "engine": 57.6,
+   "judge": 8,
+   "stratum": "adjacent",
+   "engine_met": "6 of 11",
+   "judge_summary": "Farm and warehouse equipment operator with trailer loading and physical capability, but no CDL, endorsements, commercial driving, or tanker and hazmat experience the job requires.",
+   "judge_missing": [
+    "CDL-A license",
+    "Tanker and hazmat endorsements",
+    "3 years commercial driving",
+    "Tanker driving experience",
+    "TWIC card"
+   ],
+   "engine_missing": [
+    "cdl-a",
+    "twic card"
+   ]
+  },
+  {
+   "pair": "devops-cloud-r2__devops-cloud-1",
+   "engine": 19.2,
+   "judge": 68,
+   "stratum": "same",
+   "engine_met": "1 of 11",
+   "judge_summary": "Candidate's cloud migration, infrastructure-as-code, CI/CD, cost cutting and least-privilege work match well in substance, but the resume never names AWS, Terraform or GitHub Actions explicitly.",
+   "judge_missing": [
+    "AWS named explicitly",
+    "Terraform remote state/modules",
+    "GitHub Actions",
+    "AWS certification",
+    "Multi-account AWS Organizations"
+   ],
+   "engine_missing": [
+    "AWS",
+    "Terraform",
+    "GitHub Actions",
+    "CI/CD",
+    "dns",
+    "deployment pipelines",
+    "iam"
+   ]
+  },
+  {
+   "pair": "security-soc-r2__eval-j-sec-intern",
+   "engine": 29.7,
+   "judge": 78,
+   "stratum": "same",
+   "engine_met": "2 of 9",
+   "judge_summary": "Experienced sysadmin with hands-on alert triage, phishing, incident investigation, detection searches and Sentinel exposure, but no current degree enrollment and no shown Linux experience.",
+   "judge_missing": [
+    "Currently pursuing a degree",
+    "Linux experience",
+    "Capture-the-flag or home lab"
+   ],
+   "engine_missing": [
+    "Linux",
+    "networking",
+    "Splunk",
+    "home lab",
+    "siem"
+   ]
+  },
+  {
+   "pair": "driver-cdl-r1__warehouse-forklift-4",
+   "engine": 59.7,
+   "judge": 12,
+   "stratum": "adjacent",
+   "engine_met": "7 of 11",
+   "judge_summary": "Career CDL-A truck driver with a trainer role and a clean safety record, but no forklift, plant, SAP or OSHA lift truck experience shown.",
+   "judge_missing": [
+    "5 years forklift operation",
+    "Lead role in forklift crew",
+    "Manufacturing or automotive plant experience",
+    "SAP or similar system",
+    "OSHA lift truck knowledge"
+   ],
+   "engine_missing": [
+    "SAP",
+    "forklift operation",
+    "line-side replenishment"
+   ]
+  },
+  {
+   "pair": "devops-cloud-r2__eval-j-devops-newgrad",
+   "engine": 32.5,
+   "judge": 80,
+   "stratum": "same",
+   "engine_met": "2 of 9",
+   "judge_summary": "Senior, overqualified candidate who shows cloud migration, infrastructure as code, CI/CD, Linux, scripting and networking, but never names AWS, Terraform or Docker, and exceeds the 0-2 year range.\"}",
+   "judge_missing": [
+    "Docker",
+    "Alerts response/on-call",
+    "Named AWS experience"
+   ],
+   "engine_missing": [
+    "AWS",
+    "Docker",
+    "Terraform",
+    "CI/CD"
+   ]
+  },
+  {
+   "pair": "accounting-audit-r1__accounting-audit-4",
+   "engine": 97.2,
+   "judge": 50,
+   "stratum": "same",
+   "engine_met": "11 of 11",
+   "judge_summary": "CPA with an accounting degree and about two years of audit work, but no financial institution, supervisory or audit-lead experience and fewer audit years than required.",
+   "judge_missing": [
+    "Financial institution regulations",
+    "Five years of audit experience",
+    "Supervisory experience",
+    "Risk-based audit program leadership",
+    "Loan and deposit controls testing"
+   ],
+   "engine_missing": []
+  },
+  {
+   "pair": "warehouse-picker-r2__warehouse-picker-4",
+   "engine": 40.8,
+   "judge": 88,
+   "stratum": "same",
+   "engine_met": "3 of 8",
+   "judge_summary": "Strong fit: Priya has scanner-based order picking, boxing from pick lists, lifting 35 lbs and holiday-rush readiness, lacking only explicit availability and age confirmation.",
+   "judge_missing": [
+    "Availability through end of December",
+    "Confirmation of 18+ age",
+    "Weekend availability"
+   ],
+   "engine_missing": [
+    "pack orders",
+    "retail stockroom"
+   ]
+  },
+  {
+   "pair": "nursing-hospital-r2__nursing-hospital-5",
+   "engine": 68.9,
+   "judge": 22,
+   "stratum": "same",
+   "engine_met": "9 of 10",
+   "judge_summary": "Newly licensed RN with an associate degree and strong paramedic cardiac background, but lacks the BSN, four years of nursing, and charge experience required for this role.",
+   "judge_missing": [
+    "Bachelor's degree in nursing",
+    "Four years of telemetry/ICU nursing",
+    "Charge or preceptor experience",
+    "Step-down or telemetry experience",
+    "Post-procedure patient management"
+   ],
+   "engine_missing": [
+    "observability"
+   ]
+  },
+  {
+   "pair": "warehouse-forklift-r2__warehouse-picker-4",
+   "engine": 25.7,
+   "judge": 72,
+   "stratum": "same",
+   "engine_met": "2 of 8",
+   "judge_summary": "Physically capable, experienced farm and co-op worker with loading, record-keeping and lift skills fits an entry-level role, but lacks direct pick/pack work and does not confirm availability or age.",
+   "judge_missing": [
+    "Pick/pack experience",
+    "Scanner pick list use",
+    "Gift wrapping",
+    "Weekend availability",
+    "Commitment through December"
+   ],
+   "engine_missing": [
+    "pack orders"
+   ]
+  },
+  {
+   "pair": "nursing-hospital-r1__nursing-hospital-4",
+   "engine": 80.8,
+   "judge": 35,
+   "stratum": "same",
+   "engine_met": "9 of 10",
+   "judge_summary": "Experienced six-year RN with BSN, license, BLS and night shift experience, but the residency requires a new graduate within 12 months, which she is not.",
+   "judge_missing": [
+    "Graduated within past 12 months",
+    "New graduate status"
+   ],
+   "engine_missing": [
+    "simulation"
+   ]
+  },
+  {
+   "pair": "driver-cdl-r2__warehouse-picker-4",
+   "engine": 11.4,
+   "judge": 55,
+   "stratum": "adjacent",
+   "engine_met": "0 of 8",
+   "judge_summary": "Army veteran and cross-dock yard jockey with load handling and instruction-following background, but no picking or packing shown and availability and end-of-December commitment not stated.",
+   "judge_missing": [
+    "Pick/pack experience",
+    "Scanner pick list use",
+    "Gift wrapping",
+    "Weekend and holiday availability",
+    "Commitment through end of December"
+   ],
+   "engine_missing": [
+    "pack orders",
+    "retail stockroom"
+   ]
+  },
+  {
+   "pair": "driver-cdl-r2__driver-delivery-3",
+   "engine": 11.7,
+   "judge": 55,
+   "stratum": "same",
+   "engine_met": "0 of 9",
+   "judge_summary": "Strong driving record and license plus load checking and paperwork, but no delivery, customer-facing, or medical experience shown and background check and schedule availability unconfirmed.",
+   "judge_missing": [
+    "Medical or courier delivery experience",
+    "Customer service with elderly",
+    "Background check clearance",
+    "Availability 2 pm to 10 pm weekends",
+    "Patient privacy familiarity"
+   ],
+   "engine_missing": [
+    "medical delivery"
+   ]
+  },
+  {
+   "pair": "data-streaming-r1__backend-pygo-3",
+   "engine": 6.9,
+   "judge": 50,
+   "stratum": "adjacent",
+   "engine_met": "0 of 9",
+   "judge_summary": "Candidate has four years of backend streaming experience with Python and PostgreSQL skills, but no shown Django, Go, or REST API work, and is more senior than the role.",
+   "judge_missing": [
+    "Django REST Framework",
+    "Go",
+    "REST API development",
+    "Docker Compose",
+    "Public API side project"
+   ],
+   "engine_missing": [
+    "Go",
+    "SQL",
+    "Django",
+    "REST",
+    "Docker",
+    "Git",
+    "APIs",
+    "fix bugs"
+   ]
+  },
+  {
+   "pair": "warehouse-picker-r2__warehouse-forklift-5",
+   "engine": 25.0,
+   "judge": 68,
+   "stratum": "same",
+   "engine_met": "1 of 9",
+   "judge_summary": "Candidate has over five years of grocery order-picking and library stock work and an AA, which fit the six-month labor requirement, but shows no pallet or dock work, lifts only 35 lbs, and does not address transportation or certification.",
+   "judge_missing": [
+    "Pallet or forklift experience",
+    "Lifting 40 lbs repeatedly",
+    "10-hour shift stamina",
+    "Dependable transportation",
+    "Forklift certification willingness"
+   ],
+   "engine_missing": [
+    "forklift certification",
+    "pallet jack",
+    "electric pallet jack",
+    "unload trailers"
+   ]
+  },
+  {
+   "pair": "warehouse-picker-r1__warehouse-picker-4",
+   "engine": 52.1,
+   "judge": 95,
+   "stratum": "same",
+   "engine_met": "4 of 8",
+   "judge_summary": "Experienced picker and packer with scanner and paper pick list work, physical capability, peak-season overtime and weekends; far exceeds an entry-level seasonal role.",
+   "judge_missing": [
+    "Gift wrap experience",
+    "Commitment through end of December"
+   ],
+   "engine_missing": [
+    "retail stockroom"
+   ]
+  },
+  {
+   "pair": "driver-delivery-r2__warehouse-picker-4",
+   "engine": 23.4,
+   "judge": 66,
+   "stratum": "adjacent",
+   "engine_met": "1 of 8",
+   "judge_summary": "Delivery driver with reliability, physical stamina and weekend availability fits this no-experience seasonal role, though no warehouse, pick/pack or end-of-December commitment is shown.",
+   "judge_missing": [
+    "Pick/pack experience",
+    "Commitment through end of December",
+    "Age 18+ confirmation",
+    "Scanner pick list use"
+   ],
+   "engine_missing": [
+    "pack orders",
+    "retail stockroom"
+   ]
+  },
+  {
+   "pair": "nursing-homecare-r2__nursing-hospital-5",
+   "engine": 50.5,
+   "judge": 8,
+   "stratum": "same",
+   "engine_met": "5 of 10",
+   "judge_summary": "LPN with home-care and elder aide background lacks the BSN, RN license, acute-care telemetry experience, ACLS and charge experience this cardiac step-down role requires.",
+   "judge_missing": [
+    "Bachelor's degree in nursing",
+    "Active RN license",
+    "Four years telemetry/ICU nursing",
+    "Charge or preceptor experience",
+    "ACLS and 12-lead ECG"
+   ],
+   "engine_missing": [
+    "observability",
+    "post-cath patients"
+   ]
+  },
+  {
+   "pair": "nursing-homecare-r2__nursing-homecare-5",
+   "engine": 56.0,
+   "judge": 15,
+   "stratum": "same",
+   "engine_met": "5 of 10",
+   "judge_summary": "Candidate is a recently licensed LPN in home care with a driver's license but lacks RN licensure, supervisory experience, OASIS, and Medicare knowledge required.",
+   "judge_missing": [
+    "RN license",
+    "Supervisory experience",
+    "Three years home health nursing",
+    "Medicare home health knowledge",
+    "OASIS review experience"
+   ],
+   "engine_missing": [
+    "oasis assessments",
+    "medicare home",
+    "oasis specialist certification"
+   ]
+  },
+  {
+   "pair": "warehouse-forklift-r1__driver-cdl-4",
+   "engine": 52.9,
+   "judge": 12,
+   "stratum": "adjacent",
+   "engine_met": "7 of 11",
+   "judge_summary": "Experienced forklift and warehouse worker with no CDL-A, driving school, or road driving shown, so almost none of the core requirements are met.",
+   "judge_missing": [
+    "CDL-A from driving school",
+    "DOT medical card",
+    "Clean driving record",
+    "Over-the-road driving experience",
+    "Willing to be away from home"
+   ],
+   "engine_missing": [
+    "dot medical card",
+    "manual transmission"
+   ]
+  },
+  {
+   "pair": "warehouse-forklift-r1__driver-cdl-5",
+   "engine": 52.9,
+   "judge": 12,
+   "stratum": "adjacent",
+   "engine_met": "6 of 10",
+   "judge_summary": "Warehouse forklift operator with loading and dock experience but no CDL, no truck driving, and no flatbed securement, so a weak match for this driver role.",
+   "judge_missing": [
+    "CDL-A license",
+    "Tractor-trailer driving experience",
+    "Flatbed load securement",
+    "Tarping experience",
+    "Current medical card"
+   ],
+   "engine_missing": [
+    "medical card",
+    "oversize load",
+    "permit load"
+   ]
+  },
+  {
+   "pair": "nursing-homecare-r2__nursing-hospital-1",
+   "engine": 48.5,
+   "judge": 8,
+   "stratum": "same",
+   "engine_met": "4 of 10",
+   "judge_summary": "Home-care LPN with no RN license, ICU experience, ACLS or critical care skills; only night and weekend availability and BLS-level CPR overlap.",
+   "judge_missing": [
+    "Active RN license",
+    "Two years ICU experience",
+    "ACLS certification",
+    "Titrating drips, arterial/central lines",
+    "Epic documentation"
+   ],
+   "engine_missing": [
+    "epic",
+    "central lines",
+    "post-cardiac-surgery patients"
+   ]
+  },
+  {
+   "pair": "warehouse-forklift-r1__driver-cdl-3",
+   "engine": 50.3,
+   "judge": 10,
+   "stratum": "adjacent",
+   "engine_met": "5 of 11",
+   "judge_summary": "Warehouse forklift operator with shipping paperwork and safety experience, but no CDL, truck driving, tanker, or hazmat background required for this role.",
+   "judge_missing": [
+    "CDL-A license",
+    "Tanker and hazmat endorsements",
+    "3 years commercial truck driving",
+    "TWIC card",
+    "Tanker loading/unloading experience"
+   ],
+   "engine_missing": [
+    "cdl-a",
+    "twic card"
+   ]
+  },
+  {
+   "pair": "accounting-audit-r1__accounting-audit-5",
+   "engine": 79.9,
+   "judge": 40,
+   "stratum": "same",
+   "engine_met": "8 of 10",
+   "judge_summary": "Candidate is a licensed CPA with five years of audit and accounting experience, far beyond an intern role; meets skills but not student status or availability.",
+   "judge_missing": [
+    "Junior or senior student status",
+    "Available 30 hours/week Jan-Mar",
+    "Individual tax return preparation",
+    "Volunteer income tax assistance",
+    "Student accounting society membership"
+   ],
+   "engine_missing": [
+    "volunteer income tax assistance"
+   ]
+  },
+  {
+   "pair": "backend-java-r1__devops-cloud-2",
+   "engine": 54.4,
+   "judge": 15,
+   "stratum": "adjacent",
+   "engine_met": "6 of 11",
+   "judge_summary": "Backend Java engineer with only incidental Docker and Maven build migration experience; lacks CI/CD platform, Terraform, AWS and DevOps background required for this role.",
+   "judge_missing": [
+    "GitLab CI/Jenkins/Buildkite at scale",
+    "Terraform",
+    "AWS EC2 autoscaling",
+    "6+ years DevOps/platform experience",
+    "Supply chain security (SBOMs)"
+   ],
+   "engine_missing": [
+    "AWS",
+    "Terraform",
+    "CI/CD",
+    "EC2",
+    "Bazel"
+   ]
+  },
+  {
+   "pair": "accounting-ap-r1__accounting-ap-5",
+   "engine": 81.2,
+   "judge": 42,
+   "stratum": "same",
+   "engine_met": "8 of 10",
+   "judge_summary": "Candidate has solid hands-on AP, SAP and reconciliation experience but no team leadership, only about three years in AP, and no controls, automation or bachelor's degree shown.",
+   "judge_missing": [
+    "Team leadership experience",
+    "Six years in AP",
+    "Internal controls and audit",
+    "Advanced Excel",
+    "Bachelor's degree"
+   ],
+   "engine_missing": [
+    "fix process",
+    "ocr invoice capture",
+    "payables automation"
+   ]
+  }
+ ],
+ "judge_cost": {
+  "answers": 1654,
+  "requests": 1656,
+  "input_tokens": 2656621,
+  "output_tokens": 197406,
+  "usd": 7.287302,
+  "usd_per_million_input": 2.0,
+  "usd_per_million_output": 10.0,
+  "price_source": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "model_source": "https://platform.claude.com/docs/en/models/overview",
+  "api_version": "2026-10-21"
+ },
+ "judge_self_consistency": {
+  "pairs_read_twice": 150,
+  "mean_abs_difference": 1.0533333333333332,
+  "max_difference": 8,
+  "same_score": 0.6133333333333333,
+  "same_band": 0.96
+ }
+}

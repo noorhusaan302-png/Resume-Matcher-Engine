@@ -1,0 +1,14 @@
+{
+ "engine": "engine",
+ "backend": "cpu",
+ "scoring": "trained",
+ "vector_store": "built-in",
+ "machine": "x86_64, 2 cores",
+ "jobs": 16,
+ "resumes": 12,
+ "pairs": 96,
+ "add_jobs_seconds": 2.8,
+ "match_ms_new_resume_median": 314.4,
+ "embed_ms_new_resume_median": 311.4,
+ "match_ms_same_resume_again_median": 2.8
+}

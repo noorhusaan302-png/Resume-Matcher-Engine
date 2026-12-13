@@ -1,0 +1,835 @@
+{
+ "judge": "claude-sonnet-5-5",
+ "set": "small",
+ "mock": false,
+ "pairs": 96,
+ "pairs_in_set": 96,
+ "resumes": 12,
+ "jobs": 16,
+ "bootstrap": {
+  "rounds": 2000,
+  "seed": 1,
+  "drawn": "whole resumes"
+ },
+ "spearman": {
+  "value": 0.8389180205670461,
+  "ci95": [
+   0.7456275693026226,
+   0.9031675530642723
+  ]
+ },
+ "kendall_tau_b": {
+  "value": 0.6846917866066203,
+  "ci95": [
+   0.5986967820661259,
+   0.7541552924697864
+  ]
+ },
+ "spearman_within_resume_mean": 0.7184371710841422,
+ "mean_abs_score_difference": 8.157990625,
+ "mean_score": {
+  "engine": 25.248926041666667,
+  "judge": 22.614583333333332
+ },
+ "bands": {
+  "accuracy": 0.84375,
+  "within_one_band": 0.9479166666666666,
+  "confusion_rows_judge_cols_engine": {
+   "weak": {
+    "weak": 67,
+    "partial": 4,
+    "fair": 1,
+    "strong": 0
+   },
+   "partial": {
+    "weak": 3,
+    "partial": 3,
+    "fair": 1,
+    "strong": 2
+   },
+   "fair": {
+    "weak": 1,
+    "partial": 2,
+    "fair": 3,
+    "strong": 0
+   },
+   "strong": {
+    "weak": 0,
+    "partial": 1,
+    "fair": 0,
+    "strong": 8
+   }
+  },
+  "fair_or_better": {
+   "engine_says": 15,
+   "judge_says": 15,
+   "both": 11,
+   "precision": 0.7333333333333333,
+   "recall": 0.7333333333333333
+  },
+  "strong": {
+   "engine_says": 10,
+   "judge_says": 9,
+   "both": 8,
+   "precision": 0.8,
+   "recall": 0.8888888888888888
+  }
+ },
+ "best_job": {
+  "resumes": 12,
+  "jobs_per_resume": 8.0,
+  "top1": 0.8333333333333334,
+  "engine_first_in_judge_top3": 1.0
+ },
+ "missing": {
+  "engine_items": 955,
+  "judge_items": 443,
+  "pairs_where_both_list_something": 93,
+  "precision": 0.4397905759162304,
+  "recall": 0.6952595936794582
+ },
+ "by_design": {
+  "strong": {
+   "pairs": 11,
+   "engine_mean": 74.69090909090909,
+   "judge_mean": 85.0
+  },
+  "fair": {
+   "pairs": 20,
+   "engine_mean": 41.367000000000004,
+   "judge_mean": 35.05
+  },
+  "poor": {
+   "pairs": 65,
+   "engine_mean": 11.922413846153846,
+   "judge_mean": 8.23076923076923
+  }
+ },
+ "non_trivial": {
+  "pairs": 29,
+  "spearman": 0.6609049430124614,
+  "kendall_tau_b": 0.47367337040977536,
+  "band_accuracy": 0.4827586206896552,
+  "within_one_band": 0.8275862068965517,
+  "mean_abs_difference": 13.494310344827586,
+  "mean_a": 55.02086206896552,
+  "mean_b": 55.89655172413793,
+  "spearman_ci95": [
+   0.4502930014447651,
+   0.8309983868227416
+  ]
+ },
+ "largest_disagreements": [
+  {
+   "pair": "security-soc-r2__security-soc-1",
+   "engine": 41.2,
+   "judge": 80,
+   "stratum": "strong",
+   "engine_met": "5 of 11",
+   "judge_summary": "Seven years of sysadmin and help desk work, with hands-on alert triage, account compromise and malware investigation, Sentinel exposure and a Security+ in progress, covers nearly all requirements.",
+   "judge_missing": [
+    "Rotating shift experience",
+    "EDR tool experience",
+    "Home lab or CTF experience"
+   ],
+   "engine_missing": [
+    "networking",
+    "security",
+    "Splunk",
+    "edr",
+    "ctf",
+    "home lab",
+    "tier",
+    "escalate confirmed incidents"
+   ]
+  },
+  {
+   "pair": "eval-r-backend__eval-j-devops",
+   "engine": 76.5,
+   "judge": 38,
+   "stratum": "fair",
+   "engine_met": "11 of 12",
+   "judge_summary": "Backend engineer with Python, Go, Docker, AWS, Grafana, on-call and PostgreSQL experience, but Kubernetes and Terraform appear only as skills and no platform or SRE role is shown.",
+   "judge_missing": [
+    "Kubernetes in production",
+    "Terraform experience",
+    "4+ years DevOps/SRE/platform",
+    "Prometheus",
+    "Linux and networking fundamentals"
+   ],
+   "engine_missing": [
+    "Linux",
+    "Prometheus",
+    "networking"
+   ]
+  },
+  {
+   "pair": "ml-vision-r1__backend-pygo-3",
+   "engine": 6.6,
+   "judge": 42,
+   "stratum": "poor",
+   "engine_met": "0 of 9",
+   "judge_summary": "Experienced Python and Docker computer vision engineer, but no shown web API, Django, SQL, HTTP or Go work, so only the Python fundamentals and general experience transfer.",
+   "judge_missing": [
+    "Django REST Framework",
+    "SQL",
+    "HTTP/API development",
+    "Go",
+    "Git"
+   ],
+   "engine_missing": [
+    "Go",
+    "SQL",
+    "Django",
+    "REST",
+    "Git",
+    "APIs",
+    "portfolio",
+    "fix bugs"
+   ]
+  },
+  {
+   "pair": "eval-r-qa__eval-j-fullstack",
+   "engine": 71.9,
+   "judge": 40,
+   "stratum": "fair",
+   "engine_met": "7 of 11",
+   "judge_summary": "QA automation analyst with a personal React/Node/PostgreSQL project and some JavaScript fixes, but little professional development experience and no TypeScript shown.",
+   "judge_missing": [
+    "3+ years web development",
+    "Professional TypeScript",
+    "Professional Node.js APIs",
+    "GraphQL",
+    "Production React experience"
+   ],
+   "engine_missing": [
+    "TypeScript",
+    "GraphQL",
+    "AWS",
+    "example stripe",
+    "venue owners"
+   ]
+  },
+  {
+   "pair": "eval-r-data__eval-j-backend",
+   "engine": 53.8,
+   "judge": 30,
+   "stratum": "fair",
+   "engine_met": "7 of 11",
+   "judge_summary": "Data engineer with strong Python, SQL and some AWS, but no backend API services, message brokers or on-call experience the role requires.",
+   "judge_missing": [
+    "Backend API service experience",
+    "Kafka or RabbitMQ",
+    "Go",
+    "On-call and production service ownership",
+    "Deploying services to AWS"
+   ],
+   "engine_missing": [
+    "Go",
+    "Kafka",
+    "Kubernetes",
+    "Terraform",
+    "APIs",
+    "RabbitMQ"
+   ]
+  },
+  {
+   "pair": "backend-java-r2__backend-pygo-3",
+   "engine": 27.4,
+   "judge": 50,
+   "stratum": "fair",
+   "engine_met": "2 of 9",
+   "judge_summary": "Experienced developer with SQL, HTTP, Git and database performance work, but on COBOL/Java; no Python, Go or Django shown, and far above the junior experience range.",
+   "judge_missing": [
+    "Python",
+    "Go",
+    "Django REST Framework",
+    "Docker Compose",
+    "Public API side project"
+   ],
+   "engine_missing": [
+    "Python",
+    "Go",
+    "Django",
+    "REST",
+    "Docker",
+    "APIs",
+    "portfolio",
+    "fix bugs"
+   ]
+  },
+  {
+   "pair": "eval-r-qa__eval-j-data",
+   "engine": 37.7,
+   "judge": 17,
+   "stratum": "poor",
+   "engine_met": "4 of 11",
+   "judge_summary": "QA automation analyst with Python and basic SQL but no data engineering, warehouse, Airflow, or dbt experience, so a weak match.",
+   "judge_missing": [
+    "3+ years data engineering",
+    "Airflow or orchestrator",
+    "dbt and data modelling",
+    "Cloud data warehouse",
+    "Expert SQL"
+   ],
+   "engine_missing": [
+    "Spark",
+    "Snowflake",
+    "BigQuery",
+    "Airflow",
+    "dbt",
+    "sensor data",
+    "data scientists get"
+   ]
+  },
+  {
+   "pair": "eval-r-qa__eval-j-devops",
+   "engine": 31.7,
+   "judge": 12,
+   "stratum": "poor",
+   "engine_met": "4 of 12",
+   "judge_summary": "QA automation analyst with Python scripting and Jenkins pipeline exposure, but no Kubernetes, Terraform, AWS, or DevOps/SRE experience required for this platform role.",
+   "judge_missing": [
+    "Kubernetes in production",
+    "Terraform",
+    "4+ years DevOps/SRE experience",
+    "Linux and networking fundamentals",
+    "Prometheus and Grafana"
+   ],
+   "engine_missing": [
+    "AWS",
+    "Kubernetes",
+    "Terraform",
+    "Linux",
+    "Prometheus",
+    "Grafana",
+    "networking",
+    "on-call rotation"
+   ]
+  },
+  {
+   "pair": "eval-r-ml__eval-j-devops",
+   "engine": 38.1,
+   "judge": 20,
+   "stratum": "poor",
+   "engine_met": "3 of 12",
+   "judge_summary": "Machine learning engineer with Python, Docker, Linux and light Kubernetes usage for model serving, but no platform, infrastructure-as-code, monitoring or on-call experience.",
+   "judge_missing": [
+    "4+ years DevOps/SRE experience",
+    "Terraform",
+    "Kubernetes cluster operations",
+    "CI/CD pipeline building",
+    "Prometheus and Grafana"
+   ],
+   "engine_missing": [
+    "PostgreSQL",
+    "AWS",
+    "Terraform",
+    "CI/CD",
+    "Prometheus",
+    "Grafana",
+    "networking",
+    "scripting"
+   ]
+  },
+  {
+   "pair": "eval-r-embedded__eval-j-embedded",
+   "engine": 78.7,
+   "judge": 95,
+   "stratum": "strong",
+   "engine_met": "10 of 12",
+   "judge_summary": "Candidate has six years of C firmware on ARM Cortex-M with FreeRTOS, SPI/I2C/UART drivers, low-power design, lab debugging, an EE degree, and all three nice-to-haves.",
+   "judge_missing": [],
+   "engine_missing": [
+    "low power"
+   ]
+  },
+  {
+   "pair": "eval-r-qa__eval-j-frontend",
+   "engine": 53.9,
+   "judge": 38,
+   "stratum": "fair",
+   "engine_met": "6 of 11",
+   "judge_summary": "QA automation analyst with some JavaScript fixes and a React side project, but lacks professional frontend development, TypeScript, accessibility, and Jest/Cypress experience.",
+   "judge_missing": [
+    "3+ years building web applications",
+    "TypeScript",
+    "Web accessibility (WCAG)",
+    "State management library",
+    "Jest or Cypress"
+   ],
+   "engine_missing": [
+    "TypeScript",
+    "HTML",
+    "CSS",
+    "Next.js",
+    "Figma",
+    "Cypress",
+    "Jest",
+    "wcag"
+   ]
+  },
+  {
+   "pair": "eval-r-data__eval-j-devops",
+   "engine": 27.0,
+   "judge": 12,
+   "stratum": "poor",
+   "engine_met": "3 of 12",
+   "judge_summary": "Data engineer with Python, AWS and Docker exposure but no Kubernetes, Terraform, CI/CD, monitoring or on-call platform experience, so a different field.",
+   "judge_missing": [
+    "Kubernetes in production",
+    "Terraform",
+    "4+ years DevOps/SRE experience",
+    "CI/CD pipelines",
+    "Prometheus and Grafana"
+   ],
+   "engine_missing": [
+    "Kubernetes",
+    "Terraform",
+    "CI/CD",
+    "Linux",
+    "Prometheus",
+    "Grafana",
+    "networking",
+    "on-call rotation"
+   ]
+  },
+  {
+   "pair": "backend-java-r2__backend-java-1",
+   "engine": 35.4,
+   "judge": 50,
+   "stratum": "strong",
+   "engine_met": "3 of 11",
+   "judge_summary": "Candidate has banking domain experience and a monolith-to-services migration on the JVM, but only about three years of Java and no shown Hibernate, Kafka or JVM tuning.",
+   "judge_missing": [
+    "Java 21 experience",
+    "Hibernate",
+    "Kafka",
+    "JVM tuning",
+    "PostgreSQL or Oracle"
+   ],
+   "engine_missing": [
+    "Spring Boot",
+    "Kafka",
+    "microservices",
+    "concurrency",
+    "Hibernate",
+    "mid-level",
+    "production incidents",
+    "tune jvm garbage collection"
+   ]
+  },
+  {
+   "pair": "eval-r-ml__eval-j-fullstack",
+   "engine": 7.7,
+   "judge": 22,
+   "stratum": "poor",
+   "engine_met": "0 of 11",
+   "judge_summary": "Machine learning engineer with Python, FastAPI, SQL and CI experience, but no TypeScript, React, Node.js or professional web development shown, so a weak fit.",
+   "judge_missing": [
+    "TypeScript and JavaScript",
+    "React",
+    "Node.js APIs",
+    "3+ years web development",
+    "PostgreSQL"
+   ],
+   "engine_missing": [
+    "JavaScript",
+    "TypeScript",
+    "React",
+    "Node.js",
+    "GraphQL",
+    "REST",
+    "PostgreSQL",
+    "AWS"
+   ]
+  },
+  {
+   "pair": "accounting-audit-r1__security-soc-1",
+   "engine": 18.1,
+   "judge": 4,
+   "stratum": "poor",
+   "engine_met": "1 of 11",
+   "judge_summary": "Candidate is a CPA with accounting and audit experience and shows no IT security, networking or SIEM background, so this is a different field.",
+   "judge_missing": [
+    "IT security experience",
+    "SIEM exposure",
+    "TCP/IP and DNS knowledge",
+    "Windows event logs",
+    "Alert triage and investigation"
+   ],
+   "engine_missing": [
+    "networking",
+    "security",
+    "Splunk",
+    "edr",
+    "ctf",
+    "home lab",
+    "tier",
+    "escalate confirmed incidents"
+   ]
+  },
+  {
+   "pair": "eval-r-frontend__eval-j-frontend",
+   "engine": 82.1,
+   "judge": 96,
+   "stratum": "strong",
+   "engine_met": "8 of 11",
+   "judge_summary": "Candidate has five years of React and TypeScript work and shows accessibility (WCAG), Redux, Jest and Cypress testing, performance gains, Next.js SSR and a component library, so every requirement and nice-to-have is covered.",
+   "judge_missing": [],
+   "engine_missing": [
+    "web vitals",
+    "page load performance"
+   ]
+  },
+  {
+   "pair": "eval-r-data__eval-j-ml",
+   "engine": 27.5,
+   "judge": 14,
+   "stratum": "fair",
+   "engine_met": "3 of 12",
+   "judge_summary": "Data engineer with strong Python and pipeline skills, but no deep learning, PyTorch, NLP, retrieval evaluation or model serving experience that this role requires.",
+   "judge_missing": [
+    "Training deep learning models",
+    "PyTorch",
+    "NLP and transformer models",
+    "Offline evaluation (nDCG, recall)",
+    "Model deployment as services"
+   ],
+   "engine_missing": [
+    "PyTorch",
+    "deep learning",
+    "LLMs",
+    "NLP",
+    "embeddings",
+    "offline evaluation",
+    "fine-tune transformer models",
+    "retrieval"
+   ]
+  },
+  {
+   "pair": "eval-r-ml__eval-j-ml",
+   "engine": 80.0,
+   "judge": 93,
+   "stratum": "strong",
+   "engine_met": "10 of 12",
+   "judge_summary": "Candidate closely matches the retrieval, ranking, evaluation, distillation and serving work, with a relevant master's degree, and lacks only explicit LLM and prompt design experience.",
+   "judge_missing": [
+    "Large language models",
+    "Prompt design"
+   ],
+   "engine_missing": [
+    "LLMs",
+    "NLP"
+   ]
+  },
+  {
+   "pair": "eval-r-qa__eval-j-embedded",
+   "engine": 15.6,
+   "judge": 3,
+   "stratum": "poor",
+   "engine_met": "1 of 12",
+   "judge_summary": "Candidate is a web and banking QA automation analyst with no embedded, C, RTOS, hardware or engineering-degree background, so it is almost entirely a mismatch.",
+   "judge_missing": [
+    "Embedded C firmware",
+    "4+ years of experience",
+    "RTOS experience",
+    "Microcontroller peripherals and buses",
+    "Electrical/computer engineering degree"
+   ],
+   "engine_missing": [
+    "C",
+    "embedded",
+    "real-time systems",
+    "electrical",
+    "logic analyzer",
+    "oscilloscope",
+    "bluetooth low energy",
+    "over-the-air"
+   ]
+  },
+  {
+   "pair": "eval-r-qa__eval-j-backend",
+   "engine": 39.5,
+   "judge": 27,
+   "stratum": "fair",
+   "engine_met": "4 of 11",
+   "judge_summary": "QA automation analyst with Python, SQL and a personal PostgreSQL project, but no professional backend service work, message brokers, Docker, AWS or on-call experience.",
+   "judge_missing": [
+    "3+ years backend experience",
+    "Kafka or RabbitMQ",
+    "Docker and AWS",
+    "Go",
+    "Production PostgreSQL experience"
+   ],
+   "engine_missing": [
+    "Go",
+    "Kafka",
+    "AWS",
+    "Docker",
+    "Kubernetes",
+    "Terraform",
+    "RabbitMQ",
+    "hipaa"
+   ]
+  },
+  {
+   "pair": "eval-r-ml__eval-j-data",
+   "engine": 34.3,
+   "judge": 22,
+   "stratum": "fair",
+   "engine_met": "3 of 11",
+   "judge_summary": "Machine learning engineer with solid Python and some SQL, but no data pipeline, orchestration, dbt or warehouse experience, so a weak fit for this data engineering role.",
+   "judge_missing": [
+    "Airflow or workflow orchestrator",
+    "dbt and data modelling",
+    "Cloud data warehouse",
+    "3+ years data engineering",
+    "Expert SQL"
+   ],
+   "engine_missing": [
+    "Spark",
+    "Snowflake",
+    "BigQuery",
+    "Airflow",
+    "dbt",
+    "sensor data",
+    "data scientists get"
+   ]
+  },
+  {
+   "pair": "eval-r-student__eval-j-data",
+   "engine": 29.0,
+   "judge": 17,
+   "stratum": "poor",
+   "engine_met": "3 of 11",
+   "judge_summary": "First-year-level CS student with basic Python and SQL project work but no data engineering experience, orchestration, dbt, or warehouse exposure, so a weak match.",
+   "judge_missing": [
+    "3+ years of experience",
+    "Airflow or workflow orchestrator",
+    "dbt and data modelling",
+    "Cloud data warehouse",
+    "Expert SQL"
+   ],
+   "engine_missing": [
+    "Spark",
+    "Snowflake",
+    "BigQuery",
+    "Airflow",
+    "dbt",
+    "sensor data",
+    "data quality",
+    "data scientists get"
+   ]
+  },
+  {
+   "pair": "security-soc-r2__backend-pygo-3",
+   "engine": 3.1,
+   "judge": 15,
+   "stratum": "poor",
+   "engine_met": "0 of 9",
+   "judge_summary": "Candidate is a systems administrator moving into security with no shown Python, Go, Django, SQL or Git experience, so this software engineering role is a weak fit.",
+   "judge_missing": [
+    "Python",
+    "Django REST Framework",
+    "Go",
+    "SQL",
+    "Git"
+   ],
+   "engine_missing": [
+    "Python",
+    "Go",
+    "SQL",
+    "Django",
+    "REST",
+    "Docker",
+    "Git",
+    "APIs"
+   ]
+  },
+  {
+   "pair": "eval-r-data__eval-j-embedded",
+   "engine": 14.7,
+   "judge": 3,
+   "stratum": "poor",
+   "engine_met": "1 of 12",
+   "judge_summary": "Data engineer with Python, SQL and pipeline experience but no embedded, C, RTOS or hardware background, so almost nothing the firmware job asks for is shown.",
+   "judge_missing": [
+    "Embedded firmware in C",
+    "RTOS experience",
+    "ARM Cortex-M microcontrollers",
+    "Schematics and oscilloscope use",
+    "Degree in electrical engineering"
+   ],
+   "engine_missing": [
+    "C",
+    "embedded",
+    "testing",
+    "real-time systems",
+    "electrical",
+    "bluetooth low energy",
+    "over-the-air",
+    "bootloaders"
+   ]
+  },
+  {
+   "pair": "ml-vision-r1__ml-vision-1",
+   "engine": 76.3,
+   "judge": 88,
+   "stratum": "strong",
+   "engine_met": "9 of 11",
+   "judge_summary": "Strong match: five years of industry computer vision with YOLO, PyTorch, OpenCV, mAP, and TensorRT edge deployment; tracking is only listed as a skill and video work is not shown.",
+   "judge_missing": [
+    "Video processing experience",
+    "Field false-alarm evaluation"
+   ],
+   "engine_missing": [
+    "false alarms"
+   ]
+  },
+  {
+   "pair": "security-soc-r2__devops-sre-1",
+   "engine": 10.3,
+   "judge": 22,
+   "stratum": "poor",
+   "engine_met": "0 of 11",
+   "judge_summary": "Candidate is a security-leaning sysadmin with Windows, networking and incident handling experience but lacks Kubernetes, Linux, SRE, monitoring tooling and Go/Python coding required here.",
+   "judge_missing": [
+    "Kubernetes and Helm",
+    "Go or Python",
+    "SRE or production engineering",
+    "On-call for high-traffic systems",
+    "SLOs and Prometheus/Grafana"
+   ],
+   "engine_missing": [
+    "Python",
+    "Go",
+    "Kubernetes",
+    "Linux",
+    "Prometheus",
+    "Grafana",
+    "networking",
+    "Helm"
+   ]
+  },
+  {
+   "pair": "eval-r-student__eval-j-embedded",
+   "engine": 21.6,
+   "judge": 10,
+   "stratum": "poor",
+   "engine_met": "1 of 12",
+   "judge_summary": "A CS undergraduate with only C coursework projects and no embedded, RTOS, hardware, or professional experience, so almost none of the required qualifications are shown.",
+   "judge_missing": [
+    "4+ years of experience",
+    "Embedded firmware experience",
+    "RTOS experience",
+    "Microcontroller peripherals and buses",
+    "Oscilloscope and schematics"
+   ],
+   "engine_missing": [
+    "embedded",
+    "real-time systems",
+    "logic analyzer",
+    "oscilloscope",
+    "electrical",
+    "bluetooth low energy",
+    "over-the-air",
+    "bootloaders"
+   ]
+  },
+  {
+   "pair": "eval-r-student__eval-j-devops",
+   "engine": 22.9,
+   "judge": 12,
+   "stratum": "poor",
+   "engine_met": "2 of 12",
+   "judge_summary": "Undergraduate student with Python, Linux and Docker project exposure but no professional DevOps experience, Kubernetes, Terraform, CI/CD or monitoring background required for this role.",
+   "judge_missing": [
+    "4+ years of experience",
+    "Kubernetes in production",
+    "Terraform",
+    "CI/CD pipelines",
+    "Prometheus and Grafana"
+   ],
+   "engine_missing": [
+    "PostgreSQL",
+    "AWS",
+    "Kubernetes",
+    "Terraform",
+    "CI/CD",
+    "Prometheus",
+    "Grafana",
+    "networking"
+   ]
+  },
+  {
+   "pair": "eval-r-frontend__eval-j-embedded",
+   "engine": 13.8,
+   "judge": 3,
+   "stratum": "poor",
+   "engine_met": "1 of 12",
+   "judge_summary": "Frontend web engineer with React and TypeScript experience and no embedded, C, RTOS, hardware or engineering degree background, so almost nothing the firmware role requires is shown.",
+   "judge_missing": [
+    "Embedded firmware in C",
+    "4+ years of experience",
+    "RTOS experience",
+    "ARM Cortex-M microcontrollers",
+    "Electrical or computer engineering degree"
+   ],
+   "engine_missing": [
+    "C",
+    "embedded",
+    "real-time systems",
+    "logic analyzer",
+    "oscilloscope",
+    "electrical",
+    "bluetooth low energy",
+    "over-the-air"
+   ]
+  },
+  {
+   "pair": "accounting-audit-r1__backend-pygo-3",
+   "engine": 13.9,
+   "judge": 4,
+   "stratum": "poor",
+   "engine_met": "1 of 9",
+   "judge_summary": "Candidate is an accountant with no software engineering, Python, SQL, or Git background shown, so this is a different field from the junior API engineer role.",
+   "judge_missing": [
+    "Python",
+    "SQL",
+    "Django REST Framework",
+    "Git and command line",
+    "Software engineering experience"
+   ],
+   "engine_missing": [
+    "Python",
+    "Go",
+    "SQL",
+    "Django",
+    "REST",
+    "Docker",
+    "Git",
+    "APIs"
+   ]
+  }
+ ],
+ "judge_cost": {
+  "answers": 111,
+  "requests": 112,
+  "input_tokens": 184995,
+  "output_tokens": 13096,
+  "usd": 0.50095,
+  "usd_per_million_input": 2.0,
+  "usd_per_million_output": 10.0,
+  "price_source": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "model_source": "https://platform.claude.com/docs/en/models/overview",
+  "api_version": "2026-10-21"
+ },
+ "judge_self_consistency": {
+  "pairs_read_twice": 15,
+  "mean_abs_difference": 0.8,
+  "max_difference": 5,
+  "same_score": 0.7333333333333333,
+  "same_band": 0.9333333333333333
+ }
+}
