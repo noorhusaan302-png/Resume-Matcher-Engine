@@ -159,6 +159,64 @@ else:
     after = json.loads(call("/stats")[1])["embedding_cache"]
     check("GET /stats shows the cache hits", after["hits"] > before["hits"], (before, after))
 
+    # The must-have and years rules (src/matching/fit_rules.h). "today" fixes what "present" means, so the numbers hold in any month.
+    check("a skill only in the skills list is reported as listed, one in a line of work is not",
+          mine is not None and "Python" in mine["skills_listed_only"] and "Java" not in mine["skills_listed_only"]
+          and set(mine["skills_listed_only"]) <= set(mine["skills_have"]), mine and mine.get("skills_listed_only"))
+    WARD = """Ward nurse wanted for a surgical floor.
+Requirements
+- Active RN license in this state
+- 5+ years of bedside nursing in a hospital
+- Experience charting in an electronic record
+Nice to have
+- PALS certification
+"""
+    LPN = """Ana Ruiz
+Licensed Practical Nurse, Elder Care Home, 2024 to present
+- Give medications and chart every visit in the electronic record
+Practical Nursing diploma, 2024
+State LPN license, CPR card
+"""
+    RN = """Kim Tate, RN
+Registered Nurse, City Hospital, 2018 to present
+- Bedside nursing on a surgical ward, charting every shift in the electronic record
+Bachelor of Science in Nursing, 2018
+"""
+    code, text = call("/v1/jobs", {"title": "Ward Nurse (test)", "company": "TestCo", "text": WARD})
+    ward = json.loads(text).get("id", "") if code == 200 else ""
+    def ward_match(resume, **more):
+        code, text = call("/v1/match", dict({"resume": resume, "top_k": 50, "today": 202612}, **more))
+        m = json.loads(text) if code == 200 else {}
+        return m, next((j for j in m.get("jobs", []) if j["id"] == ward), None)
+    m, lpn = ward_match(LPN)
+    line = next((r for r in (lpn or {}).get("requirements", []) if r["text"].startswith("Active RN")), None)
+    gap = (5 - 29 / 12) / 5                                       # mid 2024 to December 2026 is 29 months of the 5 years asked
+    want = 0.65 * (1 - 0.40 * gap ** 0.5)
+    ok = lpn is not None and lpn["must_have_missing"] == ["RN"] and lpn["years_asked"] == 5 and abs(lpn["years_shown"] - 29 / 12) < 0.01 \
+         and abs(lpn["fit"] - lpn["fit_lines"] * want) < 0.002 and m["rules"] is True and abs(m["resume_years"] - 29 / 12) < 0.01
+    check("a required licence the resume lacks and too few years cut the fit: fit = fit_lines x 0.65 x the years factor", ok, lpn and (lpn["fit"], lpn["fit_lines"], want))
+    check("...and the licence line is not met, however close the wording",
+          line is not None and line["must_have"] == "RN" and line["must_have_shown"] is False and line["score"] <= 0.2 and line["matched"] is False, line)
+    pals = next((r for r in (lpn or {}).get("requirements", []) if r["text"].startswith("PALS")), None)
+    check("...a nice-to-have certification is not met either, but is not counted as a missing must-have",
+          pals is not None and pals["must_have_shown"] is False and pals["score"] <= 0.2 and "PALS" not in lpn["must_have_missing"], pals)
+    m, rn = ward_match(RN)
+    check("a resume with the licence and the years keeps its line-by-line score",
+          rn is not None and rn["must_have_missing"] == [] and rn["fit"] == rn["fit_lines"] and m["resume_degree"] == 2
+          and lpn is not None and rn["fit"] > lpn["fit"], rn and (rn["fit"], rn["fit_lines"], rn["must_have_missing"]))
+    m, off = ward_match(LPN, rules=False)
+    check('"rules": false gives the line-by-line score alone', off is not None and m["rules"] is False and off["fit"] == off["fit_lines"]
+          and off["must_have_missing"] == [] and lpn is not None and off["fit"] > lpn["fit"], off and (off["fit"], off["fit_lines"]))
+    check("a two-word qualification that names a must-have is a line of its own, but only for the rules",
+          lpn is not None and off is not None and lpn["total"] == 4 and off["total"] == 3 and all(not r["text"].startswith("PALS") for r in off["requirements"]),
+          lpn and off and (lpn["total"], off["total"]))
+    m, early = ward_match(LPN, today=202412)
+    check('"today" says what "present" means: mid 2024 to December 2024 is 5 months', early is not None and abs(early["years_shown"] - 5 / 12) < 0.01, early and early["years_shown"])
+    for name, body in [("rules is not true or false", {"resume": RESUME, "rules": "no"}), ("today is not a month", {"resume": RESUME, "today": 20261})]:
+        code, text = call("/v1/match", body)
+        check("400 when " + name, code == 400 and "error" in json.loads(text), (code, text[:200]))
+    call("/v1/jobs/" + ward, method="DELETE")
+
     for name, body in [("resume is missing", {"top_k": 3}), ("resume is not a string", {"resume": 5}),
                        ("top_k is out of range", {"resume": RESUME, "top_k": 9999}),
                        ("threshold is out of range", {"resume": RESUME, "threshold": 7})]:
