@@ -17,6 +17,8 @@
 //                             "location": "us", "level": "sophomore", "graduating": 202812, "company_size": "startup",
 //                             "jobs_from": "own" (only jobs added by hand) or "lists" (only jobs from a job list),
 //                             "exclude": [job ids] (hidden jobs are never candidates), "min_fit": 0..1
+//                             Scoring: "rules": false leaves out the must-have and years rules (fit_rules.h),
+//                             "today": 202612 says what "present" means in the resume's dates
 //   POST   /v1/parse          {resume} -> the resume as fields (name, education, skills, projects, jobs)
 //   POST   /v1/bulk/jobs      {jobs:[{title, company, url, text}, ...]} -> add many job posts in the background
 //   POST   /v1/bulk/match     {resumes:[{name, resume}, ...], top_k, threshold} -> match many resumes in the background
@@ -811,6 +813,16 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         }
         if (!ok) { send_error(fd, 400, "exclude must be a list of job ids (at most " + std::to_string(Matcher::MAX_JOBS) + ")"); return; }
     }
+    // "rules": false gives the line-by-line score alone, without the must-have and years rules (the server's --no-rules).
+    if (!j["rules"].is_null()) {
+        if (!j["rules"].is_bool()) { send_error(fd, 400, "rules must be true or false"); return; }
+        mo.rules = j["rules"].b;
+    }
+    // "today": the month that "present" in the resume's dates means, as YYYYMM. Default: now. For results that can be repeated.
+    if (!j["today"].is_null()) {
+        if (!j["today"].is_number() || !is_year_month(j["today"].n)) { send_error(fd, 400, "today must be a month as YYYYMM, like 202612"); return; }
+        mo.today = year_month((int)j["today"].n);
+    }
     double min_fit = 0;
     if (!j["min_fit"].is_null()) {
         if (!j["min_fit"].is_number() || !(j["min_fit"].n >= 0 && j["min_fit"].n <= 1)) {
@@ -853,7 +865,11 @@ void handle_match(Server &sv, int fd, const std::string &body) {
              json_string(m.company) + ",\"url\":" + json_string(m.url) + meta_json(m.meta) + ",\"fit\":" + json_number(m.fit, 4) +
              ",\"matched\":" + std::to_string(m.matched) + ",\"total\":" + std::to_string(m.total) +
              ",\"skills_have\":" + json_list(m.skills_have) + ",\"skills_missing\":" + json_list(m.skills_missing) +
-             ",\"keywords_missing\":" + json_list(m.terms_missing) + ",\"keywords_weak\":" + json_list(m.terms_weak);
+             ",\"keywords_missing\":" + json_list(m.terms_missing) + ",\"keywords_weak\":" + json_list(m.terms_weak) +
+             // fit_rules.h: fit = fit_lines, cut for required must-haves that are missing and for too few years
+             ",\"fit_lines\":" + json_number(m.fit_lines, 4) + ",\"must_have_missing\":" + json_list(m.must_missing) +
+             ",\"years_asked\":" + json_number(m.years_asked, 4) + ",\"years_shown\":" + json_number(m.years_shown, 4) +
+             ",\"skills_listed_only\":" + json_list(m.skills_listed);
         if (i < opinions.size()) o += ",\"llm\":" + llm_json(opinions[i]);
         o += ",\"requirements\":[";
         for (size_t k = 0; k < m.reqs.size(); k++) {
@@ -864,6 +880,8 @@ void handle_match(Server &sv, int fd, const std::string &body) {
                  (q.matched ? "true" : "false") + ",\"resume_line\":" + json_string(q.resume_line) +
                  ",\"resume_line_index\":" + std::to_string(q.resume_line_index) +
                  ",\"skills_have\":" + json_list(q.skills_have) + ",\"skills_missing\":" + json_list(q.skills_missing) +
+                 ",\"skills_listed_only\":" + json_list(q.skills_listed) +
+                 ",\"must_have\":" + json_string(q.must) + ",\"must_have_shown\":" + (q.must_shown ? "true" : "false") +
                  ",\"features\":{\"cos\":" + json_number(q.feat.cos, 4) + ",\"cos3\":" + json_number(q.feat.cos3, 4) +
                  ",\"skill\":" + json_number(q.feat.skill, 4) + ",\"has_skills\":" + json_number(q.feat.has_skills, 1) +
                  ",\"ce\":" + json_number(q.feat.ce, 4) + "}}";
@@ -880,7 +898,9 @@ void handle_match(Server &sv, int fd, const std::string &body) {
          "},\"vector_store\":" + json_string(r.store) +
          ",\"scoring\":" + json_string(r.scoring) + ",\"reranked\":" + (r.reranked ? "true" : "false") +
          ",\"pairs_reranked\":" + std::to_string(r.pairs_reranked) +
-         ",\"retrieve\":" + json_string(r.retrieve) + ",\"store_calls\":" + std::to_string(r.store_calls);
+         ",\"retrieve\":" + json_string(r.retrieve) + ",\"store_calls\":" + std::to_string(r.store_calls) +
+         ",\"rules\":" + (r.rules ? "true" : "false") + ",\"resume_years\":" + json_number(r.resume_years, 4) +
+         ",\"resume_degree\":" + std::to_string(r.resume_degree);
     if (mo.debug) o += ",\"candidate_ids\":" + json_list(r.candidate_ids);
     if (sv.llm) o += ",\"llm_model\":" + json_string(sv.llm->options().model) + ",\"llm_jobs\":" + std::to_string(opinions.size());
     if (!r.warning.empty()) o += ",\"warning\":" + json_string(r.warning);
