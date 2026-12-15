@@ -10,9 +10,9 @@
 
 ## Try it online
 
-**[noor121-resume-matcher-engine.hf.space](https://noor121-resume-matcher-engine.hf.space)**
+**[resume-matcher-engine.onrender.com](https://resume-matcher-engine.onrender.com)**
 
-Add a resume and press Match. It is ranked against the internships that are open right now, with nothing to install. The page runs on a free CPU server, so the first visit after a quiet spell takes about a minute to wake up. That copy runs with `--public`: it only matches. To add your own job posts or match many resumes at once, run it yourself as below. See [Public Mode](#public-mode).
+Add a resume and press Match. It is ranked against the internships that are open right now, with nothing to install. The page runs on a free server with a tenth of a CPU core, so it is slow: the first visit after 15 quiet minutes takes about a minute to wake up, and a match against 1,352 jobs took 11 to 19 seconds there (on a laptop it is under a second). That copy runs with `--public`: it only matches. To add your own job posts or match many resumes at once, run it yourself as below. See [Public Mode](#public-mode).
 
 ## Try it in a few minutes
 
@@ -673,7 +673,7 @@ Seven of the 1,410 jobs were refused by the engine on that run: their descriptio
 
 `tests/test_public_server.py` runs 38 checks on a real server: every refused route with no token, a wrong one and an empty one, that the job list is unchanged afterwards, that the right token still writes, and `--public --live` from start to a match.
 
-**Hosting it.** `deploy/huggingface/` holds what a Hugging Face Space needs: a `Dockerfile` that clones this repo, compiles the engine, exports MiniLM once (PyTorch is in the build stage only, not in the image that runs), and embeds the internship list into `embed_cache.bin` during the build. With that cache a restart has 1,352 jobs loaded in 18 seconds; without it the same load took about 15 minutes on a small CPU (measured in a cloud container, CPU only).
+**Hosting it.** `deploy/huggingface/Dockerfile` builds an image any Docker host can run (the online copy is on Render's free plan; the folder is named after Hugging Face Spaces, where it also works). It clones this repo, compiles the engine, exports MiniLM once (PyTorch is in the build stage only, not in the image that runs), and embeds the internship list into `embed_cache.bin` during the build. With that cache a restart has 1,352 jobs loaded in 18 seconds; without it the same load took about 15 minutes (both measured in a cloud container, CPU only). The server listens on `PORT` when the host sets it.
 
 ## A Second Opinion from a Language Model
 
