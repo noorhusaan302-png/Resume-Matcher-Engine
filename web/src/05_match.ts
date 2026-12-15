@@ -331,7 +331,11 @@ async function match() {
       mine.jobs.forEach((j, i) => { const c = card(j, i, mine.resume_text_lines, pdf); c.classList.add("own"); cards.append(c); });
       if (r.jobs.length) cards.append(el("div", "grouphead", "From the internship lists"));
     }
-    r.jobs.forEach((j, i) => cards.append(card(j, i, r.resume_text_lines, pdf)));
+    r.jobs.forEach((j, i) => {
+      const c = card(j, i, r.resume_text_lines, pdf);
+      if (i === 0 && !j.title_only && !j.incomplete) c.classList.add("best");     // the top match, when its score is from a real description
+      cards.append(c);
+    });
     if (r.jobs.length || (mine && mine.jobs.length)) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { $("merr").textContent = messageOf(e, "something broke"); }
   go.disabled = false;
