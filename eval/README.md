@@ -56,6 +56,39 @@ What it cost on 12 December 2026: $7.18 for `claude-sonnet-5-5` (1,654 answers),
 and $0.12 for `claude-haiku-5-5` (395 of 400: five answers listed more than five missing items three times running
 and were left out, the rubric was not changed for it).
 
+## Changing the scoring: a tuning half and a held-out half
+
+The large set is also what a change to the scoring is tested on. So that a gain is not just a fit to these
+66 resumes, they are cut in two before anything is changed: rules and constants are chosen on one half, and
+the other is scored once at the end. `IMPROVEMENT_PROTOCOL.md` is the record of the one time this was done
+(the must-have and years rules of `src/matching/fit_rules.h`): the rules of the test as written beforehand,
+the baseline, what was tried, and every look at the held-out half.
+
+```bash
+python eval/split.py                 # the cut: data/split_large.json, the same file every time (fixed seed)
+python eval/run_engine.py large v2   # an engine's scores under a name: results/engine_scores_large_v2.jsonl
+python eval/halves.py --half tuning --after eval/results/engine_scores_large_v2.jsonl
+python eval/halves.py --half heldout --after eval/results/engine_scores_large_v2.jsonl --note "why this look"
+python eval/metrics.py --set large --run v2     # the full tables for that run: results/results_<judge>_large_v2.md
+```
+
+- **The cut.** 34 resumes for tuning, 32 held out, 752 pairs each, by strata (software or not; plain, hard, or
+  written for the evaluation). The job posts are cut in two as well, for a stricter check
+  (`--posts heldout`), because every resume meets posts from the whole set.
+- **`halves.py`** measures two engines on the same half against the same judge answers, with a bootstrap over
+  whole resumes for each number and, from the same draws, for the difference (a paired bootstrap). Its primary
+  measure is Spearman on the non-trivial pairs, where the set is fixed by the judge and the *first* engine, so
+  both are measured on the same pairs. `--judge` picks another judge, on the pairs it read.
+- **Every run on held-out resumes is logged** in `results/heldout_looks.jsonl`, and needs a `--note`. The file
+  is the count of how often that half was looked at. Anyone who tunes on this set again should know that the
+  held-out half has now been looked at once.
+- **The files of the two engines.** `engine_scores_large.jsonl` and `results_*_large.*` are the engine before
+  the rules (`ENGINE_FLAGS=--no-rules` gives its scores again, all 1,504 rows identical).
+  `engine_scores_large_v2.jsonl` and `results_*_large_v2.*` are the engine with them.
+  `disagreements_*_large_v2.md` puts the old 30 largest gaps next to the new scores.
+- **`"today"`.** `run_engine.py` tells the engine that "present" in a resume's dates means December 2026, the
+  month the set was written and judged, so the years rule gives the same scores in any later month.
+
 ## Run it
 
 ```bash
@@ -74,7 +107,8 @@ file that mixes the two.
 | `run_engine.py` | Starts an engine, adds the jobs, matches each resume against all of them. Writes `results/engine_scores.jsonl` and, for this machine, `results/engine_run.json` |
 | `judge.py` | Asks the judge about each pair and keeps every answer in `cache/` |
 | `metrics.py` | Compares the two. Writes `results/results_<judge>.json` and `.md` |
-| `test_eval.py` | Checks these scripts: the statistics by hand-worked values, the answer check, the request against a stand-in server |
+| `test_eval.py` | Checks these scripts: the statistics by hand-worked values, the answer check, the request against a stand-in server, the cut and the two-engine comparison |
+| `split.py`, `halves.py` | The tuning and held-out halves, and one engine against another on one of them (above) |
 
 ## The judge
 

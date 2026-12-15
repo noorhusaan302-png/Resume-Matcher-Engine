@@ -130,9 +130,12 @@ def main():
     ap.add_argument("--mock", action="store_true", help="read the stand-in judge's answers")
     ap.add_argument("--rounds", type=int, default=2000, help="bootstrap rounds (default %(default)s)")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--run", default="", help="the engine run to read, as named for run_engine.py (\"v2\": engine_scores_large_v2.jsonl). "
+                                              "The result files carry the name too")
     args = ap.parse_args()
     judge = MOCK if args.mock else args.judge
-    ENGINE_SCORES = engine_scores(args.set)
+    run = "_" + args.run if args.run else ""
+    ENGINE_SCORES = engine_scores(args.set)[:-len(".jsonl")] + run + ".jsonl"
     path = os.path.join(RESULTS, "judge_%s%s.jsonl" % (judge, tag(args.set)))
     for f, how in ((ENGINE_SCORES, "python eval/run_engine.py"), (path, "python eval/judge.py" + (" --mock" if args.mock else ""))):
         if not os.path.exists(f): raise SystemExit("no %s (run: %s)" % (os.path.relpath(f), how))
@@ -345,7 +348,7 @@ def main():
         L += ["", "**STAND-IN JUDGE. Not a result.**"]
     text = "\n".join(L) + "\n"
 
-    base = os.path.join(RESULTS, "results_%s%s" % (judge, tag(args.set)))
+    base = os.path.join(RESULTS, "results_%s%s%s" % (judge, tag(args.set), run))
     clean = lambda o: {k: clean(v) for k, v in o.items()} if isinstance(o, dict) else [clean(v) for v in o] if isinstance(o, list) else None if isinstance(o, float) and o != o else o
     with open(base + ".json", "w") as f: json.dump(clean(out), f, indent=1)
     with open(base + ".md", "w") as f: f.write(text)

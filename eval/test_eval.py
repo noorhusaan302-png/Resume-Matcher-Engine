@@ -54,6 +54,42 @@ resumes, jobs, pairs = load_dataset()
 check("the set: every pair has its resume and its job, ids are unique", all(p["resume"] in resumes and p["job"] in jobs for p in pairs) and len(pairs) >= 60, len(pairs))
 check("the set: every resume meets every job of its block", all(sum(q["resume"] == p["resume"] for q in pairs) == 8 for p in pairs))
 
+# The split of the large set (split.py) and the before / after comparison on one half (halves.py).
+import random
+import halves, split as split_mod
+from common import DATA
+with open(os.path.join(DATA, "split_large.json")) as f: cut = json.load(f)
+big_r, big_j, big_pairs = load_dataset("large")
+check("split: every resume and every post of the large set is on exactly one side",
+      set(cut["resumes"]) == set(big_r) and set(cut["jobs"]) == set(big_j) and set(cut["resumes"].values()) == {"tuning", "heldout"})
+check("split: 34 resumes for tuning and 32 held out, 752 pairs each",
+      [sum(v == h for v in cut["resumes"].values()) for h in ("tuning", "heldout")] == [34, 32]
+      and [sum(cut["resumes"][p["resume"]] == h for p in big_pairs) for h in ("tuning", "heldout")] == [752, 752])
+check("split: what was read before the cut is on the tuning side",
+      all(cut["resumes"][r] == "tuning" for r in split_mod.PINNED["resumes"]) and all(cut["jobs"][j] == "tuning" for j in split_mod.PINNED["jobs"]))
+again = split_mod.halves(big_r, lambda i: cut["resume_strata"][i], split_mod.PINNED["resumes"], random.Random(split_mod.SEED))
+check("split: the same seed gives the same cut", again == cut["resumes"])
+toy = [{"id": "%s%d" % (r, k), "resume": r} for r in "abc" for k in range(4)]
+truth = dict(zip([p["id"] for p in toy], [90, 60, 40, 10, 80, 75, 30, 5, 72, 50, 20, 0]))
+same = {k: v / 100 for k, v in truth.items()}
+rev = {p["id"]: (100 - truth[p["id"]]) / 100 for p in toy}
+res = halves.compare(toy, rev, same, truth, 200, 1)["measures"]
+check("halves: an engine that gives the judge's own scores: Spearman 1, same word 100%, strong found and right, difference 0 points",
+      near(res["spearman_all"]["after"], 1) and near(res["spearman_within"]["after"], 1) and near(res["band_accuracy"]["after"], 1)
+      and near(res["strong_precision"]["after"], 1) and near(res["strong_recall"]["after"], 1) and near(res["ndcg10"]["after"], 1)
+      and near(res["top1"]["after"], 1) and near(res["mean_abs_diff"]["after"], 0), res["spearman_all"])
+check("halves: the opposite order: Spearman -1, and the paired difference is 2 in every draw",
+      near(res["spearman_all"]["before"], -1) and near(res["spearman_all"]["difference"], 2)
+      and near(res["spearman_all"]["difference_ci95"][0], 2) and res["spearman_all"]["share_of_draws_not_better"] == 0, res["spearman_all"])
+res = halves.compare(toy, same, same, truth, 200, 1)["measures"]
+check("halves: the same engine twice: every difference is 0 and it is never counted as better",
+      all(near(res[m]["difference"], 0) and res[m]["share_of_draws_not_better"] == 1 for m in halves.MEASURES if res[m]["difference"] == res[m]["difference"]))
+half = dict(same, a0=0.2)                                         # one strong pair missed
+res = halves.compare(toy, same, half, truth, 0, 1)
+check("halves: one of four strong pairs missed: recall 3/4, precision still 1; non-trivial pairs are set by the judge and the first engine",
+      near(res["measures"]["strong_recall"]["after"], 0.75) and near(res["measures"]["strong_precision"]["after"], 1) and res["nontrivial_pairs"] == 7, res["nontrivial_pairs"])
+
+
 # The request itself, against a stand-in for the API on this machine.
 seen = []
 

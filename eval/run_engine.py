@@ -4,7 +4,9 @@ run_engine.py - the engine's own score for every pair of the evaluation set.
     make engine
     python eval/run_engine.py                                    # CPU engine, the small set (96 pairs)
     python eval/run_engine.py large                              # the large set (eval/data/pairs_large.jsonl)
+    python eval/run_engine.py large v2                           # the same, written to engine_scores_large_v2.jsonl
     ENGINE=./engine_cuda ENGINE_FLAGS=--gpu python eval/run_engine.py
+    ENGINE_FLAGS=--no-rules python eval/run_engine.py large norules   # without the must-have and years rules
 
 Starts its own engine in an empty folder, adds the jobs, matches every resume against all of them and
 writes one line per pair to eval/results/engine_scores.jsonl: the fit, the word the page would put next
@@ -24,6 +26,7 @@ ENGINE = os.path.abspath(os.environ.get("ENGINE", os.path.join(ROOT, "engine")))
 FLAGS = os.environ.get("ENGINE_FLAGS", "").split()
 PORT = int(os.environ.get("PORT", "8102"))
 BASE = "http://127.0.0.1:%d" % PORT
+TODAY = 202612
 
 
 def call(path, body=None):
@@ -35,7 +38,8 @@ def call(path, body=None):
 
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else "small"
-    ENGINE_SCORES = engine_scores(which)
+    run_tag = "_" + sys.argv[2] if len(sys.argv) > 2 else ""          # a second word names this run: the published files stay as they are
+    ENGINE_SCORES = engine_scores(which)[:-len(".jsonl")] + run_tag + ".jsonl"
     resumes, jobs, pairs = load_dataset(which)
     if not os.path.exists(ENGINE):
         raise SystemExit("no engine at %s (run: make engine)" % ENGINE)
@@ -75,7 +79,9 @@ def main():
         for r in resumes.values():
             wanted = {p["job"] for p in pairs if p["resume"] == r["id"]}
             if len(wanted) > 50: raise SystemExit("%s is paired with more than 50 jobs, the most one match returns" % r["id"])
-            body = {"resume": r["text"], "top_k": 50, "candidates": len(jobs), "llm": False,
+            # "today": what "present" means in a resume's dates. Fixed to the month the set was written and judged,
+            # so the scores come out the same in any later month. An engine from before the years rule ignores it.
+            body = {"resume": r["text"], "top_k": 50, "candidates": len(jobs), "llm": False, "today": TODAY,
                     "exclude": [theirs[j] for j in jobs if j not in wanted]}
             m = call("/v1/match", body)
             first.append(m["timing_ms"])
@@ -95,6 +101,9 @@ def main():
         rows.append({"pair": p["id"], "resume": p["resume"], "job": p["job"], "fit": job["fit"], "band": band(job["fit"]),
                      "matched": job["matched"], "total": job["total"], "skills_missing": job["skills_missing"],
                      "keywords_missing": job["keywords_missing"], "keywords_weak": job["keywords_weak"]})
+        if "fit_lines" in job:                                    # what the must-have and years rules did (fit_rules.h)
+            rows[-1].update({"fit_lines": job["fit_lines"], "must_have_missing": job["must_have_missing"],
+                             "years_asked": job["years_asked"], "years_shown": job["years_shown"]})
     write_jsonl(ENGINE_SCORES, rows)
 
     total = lambda t: sum(v for k, v in t.items() if k != "llm")
@@ -106,7 +115,7 @@ def main():
            "add_jobs_seconds": round(t_jobs, 1),
            "match_ms_new_resume_median": mid([total(t) for t in first]), "embed_ms_new_resume_median": mid([t["embed"] for t in first]),
            "match_ms_same_resume_again_median": mid([total(t) for t in again])}
-    with open(os.path.join(RESULTS, "engine_run%s.json" % tag(which)), "w") as f:
+    with open(os.path.join(RESULTS, "engine_run%s%s.json" % (tag(which), run_tag)), "w") as f:
         json.dump(run, f, indent=1)
     print("%d pairs scored (%d resumes, %d jobs), scoring %s, backend %s" % (len(rows), len(resumes), len(jobs), run["scoring"], run["backend"]))
     print("bands: " + ", ".join("%s %d" % (b, sum(r["band"] == b for r in rows)) for b in ("strong", "fair", "partial", "weak")))
