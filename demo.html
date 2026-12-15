@@ -12,8 +12,8 @@
 :root{
 --bg:#0b0d13;--panel:#11141d;--ink:#e7eaf3;--muted:#8a91a6;--faint:#5b6277;--rule:#1e2330;--accent:#8ea6ff;--accent-soft:rgba(142,166,255,.12);--bad:#ff9d8a;--hl:rgba(255,214,10,.22);--hl-strong:rgba(255,214,10,.42);--hl-edge:#ffd60a;--gold:#b59a48;--ok:#6fd6a0;--ok-soft:rgba(96,211,148,.14);--mid:#d9bd62;--mid-soft:rgba(232,196,77,.14);--bad-soft:rgba(255,157,138,.12);--gold-soft:rgba(181,154,72,.12);
 --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f6f7fa;--panel:#ffffff;--ink:#0d1017;--muted:#555d72;--faint:#8891a6;--rule:#dfe3ec;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}}
-:root[data-theme="light"]{--bg:#f6f7fa;--panel:#ffffff;--ink:#0d1017;--muted:#555d72;--faint:#8891a6;--rule:#dfe3ec;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f8f7f3;--panel:#ffffff;--ink:#1b1a17;--muted:#5a574f;--faint:#8b877d;--rule:#e6e3da;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}}
+:root[data-theme="light"]{--bg:#f8f7f3;--panel:#ffffff;--ink:#1b1a17;--muted:#5a574f;--faint:#8b877d;--rule:#e6e3da;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 var(--body);padding-block:0 80px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
 background-image:radial-gradient(900px 500px at 85% -5%,var(--accent-soft),transparent 70%);background-repeat:no-repeat}
@@ -409,6 +409,16 @@ footer p{max-width:none;flex:1 1 100%;margin:0;line-height:1.7}
 .card .top{grid-template-columns:1fr auto}.rank{display:none}
 nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 }
+/* ---- feel. Light mode is white cards on warm paper. What moves on a click shares one short duration and one curve,
+   and a pressed control gives a little. The best match is tinted with the accent so the eye lands on it first. */
+:root{--t:150ms;--ease:cubic-bezier(.2,0,0,1)}
+.btn,.applybtn,.hlbtn,.markbtn,.chip,.tab,.manybtn,.file .thumb{transition-duration:var(--t);transition-timing-function:var(--ease)}
+.btn:active:not(:disabled),.applybtn:active,.hlbtn:active:not(:disabled),.markbtn:active,.chip:active,.tab:active,.manybtn:active:not(:disabled){transform:scale(.97)}
+.card{transition:border-color var(--t) var(--ease),box-shadow var(--t) var(--ease)}
+.card:hover{border-color:color-mix(in srgb,var(--accent) 30%,var(--rule))}
+.card.best{background:color-mix(in srgb,var(--accent) 5%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 26%,var(--rule))}
+.card .fit b{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.btn:active,.applybtn:active,.hlbtn:active,.markbtn:active,.chip:active,.tab:active,.manybtn:active{transform:none}}
 </style>
 </head>
 <body>
@@ -2209,7 +2219,12 @@ async function match() {
             if (r.jobs.length)
                 cards.append(el("div", "grouphead", "From the internship lists"));
         }
-        r.jobs.forEach((j, i) => cards.append(card(j, i, r.resume_text_lines, pdf)));
+        r.jobs.forEach((j, i) => {
+            const c = card(j, i, r.resume_text_lines, pdf);
+            if (i === 0 && !j.title_only && !j.incomplete)
+                c.classList.add("best"); // the top match, when its score is from a real description
+            cards.append(c);
+        });
         if (r.jobs.length || (mine && mine.jobs.length))
             $("results").scrollIntoView({ behavior: "smooth", block: "start" });
     }
