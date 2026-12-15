@@ -8,12 +8,12 @@
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Same look as the portfolio: quiet dark page, one statement headline, terminal panels, one periwinkle accent. */
+/* Quiet page, one statement headline, panels on paper, one denim-blue accent. Light is white cards on warm paper; dark is the same on warm charcoal. */
 :root{
---bg:#0b0d13;--panel:#11141d;--ink:#e7eaf3;--muted:#8a91a6;--faint:#5b6277;--rule:#1e2330;--accent:#8ea6ff;--accent-soft:rgba(142,166,255,.12);--bad:#ff9d8a;--hl:rgba(255,214,10,.22);--hl-strong:rgba(255,214,10,.42);--hl-edge:#ffd60a;--gold:#b59a48;--ok:#6fd6a0;--ok-soft:rgba(96,211,148,.14);--mid:#d9bd62;--mid-soft:rgba(232,196,77,.14);--bad-soft:rgba(255,157,138,.12);--gold-soft:rgba(181,154,72,.12);
+--bg:#131210;--panel:#1b1a17;--ink:#ece9e2;--muted:#a29d91;--faint:#6f6b61;--rule:#2b2925;--accent:#9db8e6;--accent-soft:rgba(157,184,230,.13);--bad:#ff9d8a;--hl:rgba(255,214,10,.22);--hl-strong:rgba(255,214,10,.42);--hl-edge:#ffd60a;--gold:#b59a48;--ok:#6fd6a0;--ok-soft:rgba(96,211,148,.14);--mid:#d9bd62;--mid-soft:rgba(232,196,77,.14);--bad-soft:rgba(255,157,138,.12);--gold-soft:rgba(181,154,72,.12);
 --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f8f7f3;--panel:#ffffff;--ink:#1b1a17;--muted:#5a574f;--faint:#8b877d;--rule:#e6e3da;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}}
-:root[data-theme="light"]{--bg:#f8f7f3;--panel:#ffffff;--ink:#1b1a17;--muted:#5a574f;--faint:#8b877d;--rule:#e6e3da;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f8f7f3;--panel:#ffffff;--ink:#1b1a17;--muted:#5a574f;--faint:#8b877d;--rule:#e6e3da;--accent:#3b5e97;--accent-soft:rgba(59,94,151,.09);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}}
+:root[data-theme="light"]{--bg:#f8f7f3;--panel:#ffffff;--ink:#1b1a17;--muted:#5a574f;--faint:#8b877d;--rule:#e6e3da;--accent:#3b5e97;--accent-soft:rgba(59,94,151,.09);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 var(--body);padding-block:0 80px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
 background-image:radial-gradient(900px 500px at 85% -5%,var(--accent-soft),transparent 70%);background-repeat:no-repeat}
@@ -112,12 +112,12 @@ button:disabled{opacity:.4;cursor:default}
 
 /* the portfolio's pointer */
 @media (hover:hover) and (pointer:fine){
-:root{--cur:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238ea6ff%22%20stop-opacity%3D%220.55%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238ea6ff%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%2219%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%226.5%22%20fill%3D%22%238ea6ff%22/%3E%3C/svg%3E") 20 20,auto;--cur-link:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238ea6ff%22%20stop-opacity%3D%220.5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238ea6ff%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2231%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2215.5%22%20fill%3D%22%238ea6ff%22/%3E%3C/svg%3E") 32 32,pointer}
-:root[data-theme="light"]{--cur:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220.55%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%2219%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%226.5%22%20fill%3D%22%233350d6%22/%3E%3C/svg%3E") 20 20,auto;--cur-link:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220.5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2231%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2215.5%22%20fill%3D%22%233350d6%22/%3E%3C/svg%3E") 32 32,pointer}
+:root{--cur:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%239db8e6%22%20stop-opacity%3D%220.55%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%239db8e6%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%2219%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%226.5%22%20fill%3D%22%239db8e6%22/%3E%3C/svg%3E") 20 20,auto;--cur-link:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%239db8e6%22%20stop-opacity%3D%220.5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%239db8e6%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2231%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2215.5%22%20fill%3D%22%239db8e6%22/%3E%3C/svg%3E") 32 32,pointer}
+:root[data-theme="light"]{--cur:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233b5e97%22%20stop-opacity%3D%220.55%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233b5e97%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%2219%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%226.5%22%20fill%3D%22%233b5e97%22/%3E%3C/svg%3E") 20 20,auto;--cur-link:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233b5e97%22%20stop-opacity%3D%220.5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233b5e97%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2231%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2215.5%22%20fill%3D%22%233b5e97%22/%3E%3C/svg%3E") 32 32,pointer}
 html,body{cursor:var(--cur)}
 a,button{cursor:var(--cur-link)}
 }
-@media (hover:hover) and (pointer:fine) and (prefers-color-scheme:light){:root:not([data-theme="dark"]){--cur:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220.55%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%2219%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%226.5%22%20fill%3D%22%233350d6%22/%3E%3C/svg%3E") 20 20,auto;--cur-link:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220.5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233350d6%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2231%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2215.5%22%20fill%3D%22%233350d6%22/%3E%3C/svg%3E") 32 32,pointer}}
+@media (hover:hover) and (pointer:fine) and (prefers-color-scheme:light){:root:not([data-theme="dark"]){--cur:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233b5e97%22%20stop-opacity%3D%220.55%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233b5e97%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%2219%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2220.0%22%20cy%3D%2220.0%22%20r%3D%226.5%22%20fill%3D%22%233b5e97%22/%3E%3C/svg%3E") 20 20,auto;--cur-link:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233b5e97%22%20stop-opacity%3D%220.5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233b5e97%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2231%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%2232.0%22%20cy%3D%2232.0%22%20r%3D%2215.5%22%20fill%3D%22%233b5e97%22/%3E%3C/svg%3E") 32 32,pointer}}
 @media (hover:hover) and (pointer:fine){.btn,.ghost,.chip,.copy,.attach,.theme,input[type=range]{cursor:var(--cur-link)}button:disabled{cursor:var(--cur)}}
 
 /* the portfolio's dark/light switch */
@@ -418,6 +418,21 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 .card:hover{border-color:color-mix(in srgb,var(--accent) 30%,var(--rule))}
 .card.best{background:color-mix(in srgb,var(--accent) 5%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 26%,var(--rule))}
 .card .fit b{font-variant-numeric:tabular-nums}
+/* The bar at the top floats as its own rounded card, and the one main action on a panel is a filled button. */
+nav{margin-top:14px;padding:12px 18px;background:var(--panel);border:1px solid var(--rule);border-radius:14px;gap:22px}
+.hero{padding-block:44px 44px}
+.btn{background:var(--accent);color:var(--bg);border-radius:10px;font-weight:500}
+.btn:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 86%,var(--ink));color:var(--bg)}
+.btn:disabled{opacity:.6}
+.btn.fire::after{border-radius:10px}
+.term,.card{border-radius:14px}
+/* The full-screen viewer on a narrow screen. Its one column used to be as wide as the longest thing in the bar
+   (a file name that does not wrap), so on a phone the page was cut off on the right and Close was off screen. */
+.viewer{grid-template-columns:minmax(0,1fr)}
+.vbar{min-width:0;padding-top:max(10px,env(safe-area-inset-top))}
+.vbar .vname{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vbar .vx{flex:none}
+@media (max-width:760px){.vsheets{padding:12px 8px}.vbar .vx{padding:9px 14px}.vside{padding-bottom:max(28px,env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){.btn:active,.applybtn:active,.hlbtn:active,.markbtn:active,.chip:active,.tab:active,.manybtn:active{transform:none}}
 </style>
 </head>
@@ -1378,11 +1393,28 @@ const jobDocsReady = kvGet("jobDocs").then(d => { if (d && typeof d === "object"
     J.docs = d; });
 // Ask the server what it could read out of the resume: name, school, projects, jobs, skills.
 let readTimer;
+// When the resume says its owner graduates, as the earliest and latest month it can mean (202812 = December 2028).
+// "Expected Dec 2028" is one month; "Expected Graduation: 2029" is any month of 2029. Null when no year is found.
+let resumeGrad = null;
+function gradWindow(text) {
+    const y = /\b(20[2-4]\d)\b/.exec(text);
+    if (!y)
+        return null;
+    const year = Number(y[1]);
+    const names = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const low = text.toLowerCase();
+    let month = names.findIndex(n => new RegExp("\\b" + n + "[a-z]*\\.?\\s+" + year).test(low)) + 1;
+    if (!month)
+        month = /\bspring\s/.test(low) ? 5 : /\bfall\s/.test(low) ? 12 : /\bsummer\s/.test(low) ? 8 : /\bwinter\s/.test(low) ? 12 : 0;
+    const said = (month ? names[month - 1].replace(/^./, c => c.toUpperCase()) + " " : "") + year;
+    return month ? { from: year * 100 + month, to: year * 100 + month, said } : { from: year * 100 + 1, to: year * 100 + 12, said };
+}
 async function readResume() {
     const text = $("resume").value;
     const box = $("readas");
     if (!text.trim()) {
         box.hidden = true;
+        resumeGrad = null;
         return;
     }
     let r;
@@ -1391,8 +1423,10 @@ async function readResume() {
     }
     catch (e) {
         box.hidden = true;
+        resumeGrad = null;
         return;
     }
+    resumeGrad = gradWindow(r.education.graduation || "");
     const sum = $("readsum"), list = $("readlist");
     sum.textContent = "";
     list.textContent = "";
@@ -2017,6 +2051,14 @@ function listedParts(job) {
         const t = el("span", "tag plain", "graduating " + (a && b ? (a === b ? mon(a) : mon(a) + " to " + mon(b)) : a ? mon(a) + " or later" : "by " + mon(b || 0)));
         t.title = "The graduation dates the post says it accepts.";
         row.append(t);
+        // The resume says when its owner graduates. When that is surely outside what the post accepts, say so on the
+        // card: a high score does not help with a post that will not take the application.
+        const g = resumeGrad;
+        if (g && ((b && g.from > b) || (a && g.to < a))) {
+            const w = el("span", "tag warn", "your resume says " + g.said);
+            w.title = "This post accepts other graduation dates than the one on your resume. Check the post before you apply.";
+            row.append(w);
+        }
     }
     if (job.size) {
         const t = el("span", "tag plain", { startup: "startup or small company", mid: "mid-size company", big: "large company" }[job.size]);
