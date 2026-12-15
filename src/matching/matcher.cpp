@@ -1031,12 +1031,23 @@ std::vector<std::string> find_skills(const std::string &text_in) {
         for (size_t at = low.find(ff); at != std::string::npos; at = low.find(ff, at + n))
             for (size_t i = at; i < at + n; i++) low[i] = text[i] = ' ';
     }
+    // "GitHub Actions" is its own skill (a CI system). The "github" in it is not a sign of Git: a post that asks for
+    // "CI/CD pipelines (e.g., GitHub Actions)" was counted as met by a resume that only lists Git. So "github" is
+    // looked for with "github actions" taken out.
+    std::string low_no_actions = low;
+    {
+        static const char inside[] = "github actions";
+        size_t n = sizeof(inside) - 1;
+        for (size_t at = low_no_actions.find(inside); at != std::string::npos; at = low_no_actions.find(inside, at + n))
+            for (size_t i = at; i < at + n; i++) low_no_actions[i] = ' ';
+    }
     std::vector<std::string> out;
     for (const Skill &s : SKILLS) {
         bool found = false;
         for (const char *a : s.aliases) {
             bool has_upper = false;
             for (const char *p = a; *p; p++) if (isupper((unsigned char)*p)) has_upper = true;
+            if (strcmp(a, "github") == 0) { if (has_term(low_no_actions, a)) { found = true; break; } continue; }
             if (has_upper ? has_term(text, a) : has_term(low, a)) { found = true; break; }
         }
         if (found && std::find(out.begin(), out.end(), s.name) == out.end()) out.push_back(s.name);
