@@ -17,6 +17,8 @@
 //   ./engine --serve --retrieve hybrid          how candidate jobs are picked before scoring (also for --match):
 //                                               hybrid (default) = meaning + keywords, dense = meaning only, keyword = BM25 only
 //   ./engine --serve --dense-weight 1 --keyword-weight 1   how much each side counts when hybrid merges them
+//   ./engine --serve --no-rules                 score line by line only, without the must-have and years rules
+//                                               (fit_rules.h): the scores of the version before those rules
 //   ./engine --train-scorer data/scorer_train.tsv   train the scoring model, write scorer.txt
 //   add --gpu to the GPT-2 commands in a GPU build
 //
@@ -314,6 +316,7 @@ int main(int argc, char **argv) {
         else if (a == "--lm-score") lm_score_path = next();
         else if (a == "--reranker") MatchStack::use_rerank = true;
         else if (a == "--no-scorer") MatchStack::no_scorer = true;
+        else if (a == "--no-rules") MatchStack::retrieval.rules = false;
         else if (a == "--train-scorer") train_path = next();
         else if (a == "--out") train_out = next();
         else if (a == "--rerank") { rr_query = next(); rr_passage = next(); have_rr = true; }
@@ -514,7 +517,7 @@ int main(int argc, char **argv) {
         printf("usage: %s \"prompt\" [-n N] [--temp T] [--topk K] [--seed S] [--no-cache] [--gpu]\n"
                "       %s --bench [--gpu]\n"
                "       %s --serve [--port 8080] [--host 127.0.0.1] [--gpu] [--qdrant http://127.0.0.1:6333]\n"
-               "                [--retrieve hybrid|dense|keyword] [--dense-weight 1] [--keyword-weight 1]\n"
+               "                [--retrieve hybrid|dense|keyword] [--dense-weight 1] [--keyword-weight 1] [--no-rules]\n"
                "       %s --match resume.txt [--top 10]\n", argv[0], argv[0], argv[0], argv[0]);
         rc = 1;
     }
