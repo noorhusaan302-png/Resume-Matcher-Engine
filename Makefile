@@ -14,7 +14,7 @@ G_DIR     = src/gpu
 
 SRC       = src/main.cpp \
             $(E_DIR)/model.cpp $(E_DIR)/tokenizer.cpp $(E_DIR)/encoder.cpp $(E_DIR)/wordpiece.cpp \
-            $(M_DIR)/matcher.cpp $(M_DIR)/scorer.cpp $(M_DIR)/resume.cpp $(M_DIR)/bm25.cpp $(M_DIR)/vector_store.cpp \
+            $(M_DIR)/matcher.cpp $(M_DIR)/fit_rules.cpp $(M_DIR)/scorer.cpp $(M_DIR)/resume.cpp $(M_DIR)/bm25.cpp $(M_DIR)/vector_store.cpp \
             $(S_DIR)/server.cpp $(S_DIR)/json.cpp $(S_DIR)/bulk.cpp $(S_DIR)/http_client.cpp $(S_DIR)/llm.cpp
 HDR       = $(wildcard src/*/*.h)
 GPU       = $(G_DIR)/gpu.cu $(G_DIR)/gpu_encoder.cu $(G_DIR)/gpu_common.h
@@ -46,6 +46,11 @@ test_bulk: tests/test_bulk.cpp tests/test_work_queue.cpp $(S_DIR)/bulk.cpp $(S_D
 test_retrieval: tests/test_retrieval.cpp $(M_DIR)/bm25.cpp $(M_DIR)/bm25.h $(M_DIR)/resume.cpp $(M_DIR)/resume.h $(M_DIR)/vector_store.cpp $(M_DIR)/vector_store.h $(S_DIR)/http_client.cpp $(S_DIR)/json.cpp $(S_DIR)/json.h
 	$(CXX) $(CXXFLAGS) $(INC) tests/test_retrieval.cpp $(M_DIR)/bm25.cpp $(M_DIR)/resume.cpp $(M_DIR)/vector_store.cpp $(S_DIR)/http_client.cpp $(S_DIR)/json.cpp -o tests/test_retrieval && ./tests/test_retrieval
 
+# The must-have and years rules, checked without any model: the years a line asks for, licences, certifications,
+# degrees and initials, and what is read from a resume.
+test_rules: tests/test_fit_rules.cpp $(M_DIR)/fit_rules.cpp $(M_DIR)/fit_rules.h
+	$(CXX) $(CXXFLAGS) $(INC) tests/test_fit_rules.cpp $(M_DIR)/fit_rules.cpp -o tests/test_fit_rules && ./tests/test_fit_rules
+
 # How far the engine's scores agree with an independent judge (see eval/README.md).
 # eval asks the real judge and needs ANTHROPIC_API_KEY; eval_mock tests the same steps with a stand-in and no key.
 eval:
@@ -62,6 +67,6 @@ eval_engine: engine
 	python eval/run_engine.py
 
 clean:
-	rm -f engine engine_emu engine_cuda tests/test_bulk tests/test_work_queue tests/test_retrieval
+	rm -f engine engine_emu engine_cuda tests/test_bulk tests/test_work_queue tests/test_retrieval tests/test_fit_rules
 
-.PHONY: verify test_bulk test_retrieval eval eval_large eval_mock eval_engine clean
+.PHONY: verify test_bulk test_retrieval test_rules eval eval_large eval_mock eval_engine clean

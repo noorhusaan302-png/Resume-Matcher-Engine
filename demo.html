@@ -1239,7 +1239,13 @@ $("jadd").addEventListener("click", async () => {
 
 // The keywords a card shows as missing: named skills first, then the words of unmet requirements.
 function missingOf(job) {
-  const words = [...(job.skills_missing || [])];
+  // First what cut the score as a whole: a required licence, certification or degree, and years of experience.
+  const words = [...(job.must_have_missing || [])];
+  if (job.years_asked > 0 && job.years_shown < job.years_asked) {
+    const n = x => String(Math.round(x * 10) / 10);
+    words.push(n(job.years_asked) + " years (resume shows " + n(job.years_shown) + ")");
+  }
+  for (const w of job.skills_missing || []) if (!words.includes(w)) words.push(w);
   for (const w of job.keywords_missing || []) if (!words.includes(w)) words.push(w);
   if (words.length) return { words, weak: false };
   return { words: [...(job.keywords_weak || [])], weak: true };

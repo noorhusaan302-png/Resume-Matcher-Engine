@@ -25,7 +25,7 @@ make engine
 
 1. Drop a resume on the left box. PDF, Word, a screenshot, or pasted text all work. Each one you add shows as a small page icon; the one with the blue outline is the one that gets matched. A PDF is shown as the PDF itself.
 2. Add job posts on the right: drop the files (each becomes a job, named after its file), or press "add as text" to type a title, company and description.
-3. Press **Match**. On any job, press **View highlights**. Your resume opens full screen with the lines that answered the job marked in yellow. If the resume was a PDF, the marks are drawn on the PDF pages themselves. Click a mark and the panel on the right lists the requirements it answered. Esc closes it. "Missing keywords" lists what the job names and the resume does not: named skills first, then the phrases of the requirements that were not met. Every card with a score under 100% has that row. Open "line by line" to see every requirement with its score.
+3. Press **Match**. On any job, press **View highlights**. Your resume opens full screen with the lines that answered the job marked in yellow. If the resume was a PDF, the marks are drawn on the PDF pages themselves. Click a mark and the panel on the right lists the requirements it answered. Esc closes it. "Missing keywords" lists what the job names and the resume does not: a required licence, certification or degree and a gap in years first, then named skills, then the phrases of the requirements that were not met. Every card with a score under 100% has that row. Open "line by line" to see every requirement with its score.
 
 `--live` fills the engine with the internships that are open right now and keeps them fresh, so step 2 is optional: the list comes from the SimplifyJobs and vanshb03 lists, and filters appear above the Match button. The first start needs a few minutes to read the 1,400 posts; the page shows the count going up. See [Live Internship List](#live-internship-list).
 
@@ -101,7 +101,9 @@ Resume (PDF / Word / image / text)            Job posts
 │    └── Reads each requirement with its closest resume lines  │
 │                                                              │
 │ 6. Rank the jobs                                             │
-│    └── Required lines count more than preferred ones         │
+│    ├── Required lines count more than preferred ones         │
+│    └── A required licence, certification or degree the       │
+│        resume does not show, or too few years, cuts the fit  │
 │                                                              │
 │ 7. Optional: a language model reads the top three            │
 │    └── A score and one sentence each; the ranking stays      │
@@ -120,7 +122,7 @@ Each layer is slower and smarter than the one before, and sees fewer jobs.
 | Layer | What it does | On by default |
 | :--- | :--- | :--- |
 | 1. Retrieval | Keywords (BM25) and meaning (vector votes), merged by rank | Yes |
-| 2. Scoring | Requirement by requirement: meaning, about 220 named-skill checks, the trained scorer | Yes |
+| 2. Scoring | Requirement by requirement: meaning, about 220 named-skill checks, the trained scorer. Then two checks on the whole job: must-haves and years | Yes |
 | 3. Reranker | A cross-encoder reads requirement and resume line together | No. Optional, `--reranker` |
 | 4. Language model | A second opinion on the top few jobs | No. Optional, `--llm` |
 
@@ -130,6 +132,13 @@ How layer 1 works:
 - **Keywords.** A word index over the job posts, scored with BM25 (`bm25.cpp`, no library). One document per job: its title and its scored lines. Rare words count more, a repeated word counts less each time, and a long post does not win just by being long. Tech names stay whole, so "c" is a different word from "c++" and "c#".
 - **Merge.** Reciprocal Rank Fusion: `1/(60 + rank by meaning) + 1/(60 + rank by keywords)`. Only the ranks are used, so the two kinds of score never have to be comparable. A job missing from one list gets nothing from it.
 - **Cut.** The top `max(top_k * 3, 30)` of the merged list go on to scoring. Scoring itself did not change.
+
+After the lines are scored, two checks look at the job as a whole (`src/matching/fit_rules.h`, no model):
+
+- **Must-haves.** A required line that names a licence, a certification or a degree ("Active RN license", "Bachelor's degree in accounting"), or names something by its initials ("CDL-A", "two years of ICU experience"), is met only when the resume itself has it: the initials as written, the words they stand for ("Registered Nurse"), or the degree. A line that only sounds close does not count. Each one missing multiplies the fit by 0.65, or by 0.80 when the line has initials and no word like "license". At most two are counted.
+- **Years.** The most years a required line asks for ("5+ years of ...") against the years the resume shows: what it says about itself ("six years of experience"), or else its dates of work. With a share g of the years missing, the fit is multiplied by 1 - 0.4 x sqrt(g). A student against "5+ years" keeps 60%, four years against five keeps 82%. More years than asked changes nothing.
+
+No credential is known by name. A credential is recognised by the words any post puts around it ("license", "certified", "degree"), and what is looked for in the resume is taken from the post's own line. Wished-for and softened lines are left alone ("preferred", "or equivalent experience", "willing to obtain", "currently pursuing a degree"). The card lists a missing must-have first in its "missing keywords" row, and a years gap as "5 years (resume shows 2)". `--no-rules` switches both checks off.
 
 Two details. The candidate's own name is taken out of the keyword search (the resume reader finds it), so a person called "Dana Driver" does not match truck-driver posts by surname. Only the first place the name stands, the header, is removed. And if the vector store cannot be reached, the match falls back to keyword-only candidates and says so in `warning`.
 
@@ -213,6 +222,8 @@ Not tested: on older Qdrant servers the code falls back to `/points/search/batch
 
 **Does an independent judge agree with the scores? On the ranking, mostly. On the hard pairs, much less**
 
+The numbers in this block are for the engine before the must-have and years checks. They are the "before" of the block after it, and `--no-rules` gives that engine again.
+
 Everything above checks single lines, or uses labels that come from job families. This check asks a different question: across whole resumes and whole job posts, does the engine's fit score rise and fall with the opinion of a careful reader? The reader is Claude (`claude-sonnet-5-5`), asked through Anthropic's API. It gets one fixed rubric, the resume and the post, and answers with a score from 0 to 100 and up to five missing requirements. The engine never sees those answers. Run on 12 December 2026, CPU build, real MiniLM weights, trained scorer.
 
 - **The set.** 1,504 pairs: 66 made-up resumes, each against about 23 of 134 made-up job posts. The 48 resumes and 120 posts of the recall bench, and 18 resumes and 14 posts written for this, which add students, juniors, a staff engineer and fits told in other words. For each resume, eight jobs were drawn from its own family, eight from a neighbouring family and eight from the rest (520, 456 and 528 pairs), with a fixed seed. The draw reads the family labels only, never a score.
@@ -285,7 +296,63 @@ Every answer is cached in `eval/cache/`, so running these again asks nothing and
 
 A language model is a second opinion, not a hiring manager, and three models that agree with each other can share the same blind spots. The texts are made up, and nothing here was checked against real hiring. Only these made-up texts are sent to the API, and only by this check; the engine itself still sends nothing anywhere. The method and its limits are in [eval/README.md](eval/README.md).
 
-**Four ideas that were tested and dropped**
+**After that check: must-haves and years. Tested on resumes the rules never saw**
+
+The list of the 30 largest gaps pointed at three things a line-by-line score cannot see: a must-have that is missing while a nearby line sounds like it, years and level, and a skill that is listed but never used. The first two became the checks described under [How It Works](#how-it-works). The third is now read and reported (`skills_listed_only`) but not scored, because scoring it made agreement worse (see the dropped ideas below).
+
+How it was tested, in two sentences. Before any code was changed, the 66 resumes were cut in two with a fixed seed, 34 for tuning and 32 held out, 752 pairs each, and every rule and every constant was chosen on the tuning half only. The held-out half was scored once, with the engine frozen, and that one look is the table below; [eval/IMPROVEMENT_PROTOCOL.md](eval/IMPROVEMENT_PROTOCOL.md) has the rules of the test as written beforehand, everything that was tried, and every look at the held-out half.
+
+Same judge, same cached answers (nothing was asked again). The primary measure is Spearman on the non-trivial pairs: the judge, or the engine as it was before, gives 35 or more. That set was fixed first, so both engines are measured on the same pairs (267 held out, 248 tuning).
+
+| Measure, engine against the judge | Held out, before | Held out, after | Held out, after - before (95% interval) | Tuning, before | Tuning, after |
+| :--- | ---: | ---: | :--- | ---: | ---: |
+| Spearman, non-trivial pairs (primary) | 0.378 | 0.497 | +0.119 (0.052 to 0.183) | 0.415 | 0.544 |
+| Spearman, all 752 pairs | 0.793 | 0.830 | +0.037 (0.028 to 0.046) | 0.806 | 0.843 |
+| Spearman inside one resume's jobs | 0.778 | 0.822 | +0.045 (0.029 to 0.060) | 0.783 | 0.817 |
+| Same word next to the score | 72.7% | 76.3% | +3.6 points (1.4 to 6.2) | 76.3% | 80.1% |
+| "Strong" (70+) is right: precision | 66.7% | 78.8% | +12.1 points (4.2 to 21.5) | 62.0% | 67.4% |
+| Strong fits that are found: recall | 36.9% | 40.0% | +3.1 points (0.0 to 8.1) | 59.6% | 55.8% |
+| nDCG@10 over a resume's jobs | 0.903 | 0.924 | +0.020 (0.010 to 0.032) | 0.923 | 0.931 |
+| Engine's best job is the judge's best | 56.2% | 53.1% | -3.1 points (-9.4 to 0.0) | 61.8% | 67.6% |
+| Engine's best job is in the judge's top three | 87.5% | 87.5% | 0.0 points (-9.4 to 9.4) | 88.2% | 91.2% |
+| Mean difference between the two scores, points | 11.2 | 9.7 | -1.5 (-2.1 to -0.9) | 10.5 | 8.9 |
+
+The held-out columns are the result. The tuning columns are optimistic, since the rules were chosen on those resumes; they are shown so the two can be compared. The intervals are from a paired bootstrap: whole resumes drawn again 2,000 times, both engines measured on each draw.
+
+All 66 resumes together, which is half tuning: Spearman 0.80 to 0.84, on the non-trivial pairs 0.40 to 0.52, same word 75% to 78%, nDCG@10 0.91 to 0.93, best job the judge's best 59% to 61%. The engine now calls 76 pairs strong and the judge agrees on 55 (72%); before it was 86 and the same 55 (64%).
+
+How to read it:
+
+- **The gain holds on resumes the rules never saw**, and is about the size of the gain on the tuning half (+0.12 against +0.13). Its interval does not reach zero.
+- **It is a modest gain.** 0.50 on the plausible pairs is still far under two judges against each other (0.96 to 0.98), and with 32 held-out resumes the interval of the value itself is wide (0.38 to 0.61).
+- **"Strong" is more often right, not more often found.** The checks only take points away. They cannot find a strong fit that the line-by-line score missed.
+- **The best job did not change in a way that can be told from chance**: one resume fewer of 32 on the held-out half, two more of 34 on the tuning half.
+- **Where it helps.** Of the 30 largest gaps of the old engine, the ten with a missing must-have all moved towards the judge, and their mean gap went from 45 to 22 points. The nine fits told in other words did not move ([the list, before and after](eval/results/disagreements_claude-sonnet-5-5_large_v2.md)).
+- **Other judges.** On the 395 pairs all three judges read, the engine agrees with each at Spearman 0.85 to 0.87, up from 0.80 to 0.84. Split by half that is about 200 pairs each: agreement over all pairs and the mean difference improve significantly with `claude-opus-5-5` and `claude-haiku-5-5` too, on both halves. On their 61 to 66 non-trivial held-out pairs the primary measure goes the same way but is not significant by itself (+0.06 and +0.07, intervals from -0.10 to +0.24).
+- **A stricter check.** Every resume meets job posts from the whole set, so the posts could not be held out with the resumes. They were cut in two as well. Held-out resumes against held-out posts only (379 pairs): 0.268 to 0.397 on the primary measure, +0.129 (0.049 to 0.226).
+- **The recall bench moved slightly the other way.** Its first cut is unchanged, since retrieval was not touched. After scoring, with labels by job family: recall@10 0.698 before and after, nDCG@10 0.843 to 0.835 (paired interval of the change: -0.027 to +0.013), reciprocal rank of the first strong fit 0.937 to 0.927. The family labels call a senior post a full fit for a two-year resume of the same track, and that is what the years check marks down: of the 29 same-track pairs on the tuning half that the checks moved, 18 moved towards the judge.
+- **With `--no-rules` the engine gives the old scores again**: all 1,504 rows of the published file, identical in every field.
+
+What is still weak:
+
+- **A fit told in other words is still missed.** That was 9 of the 30 largest gaps and none of the checks touches it. In 24 of the new engine's 30 largest gaps the engine is the lower of the two.
+- **Years are years of any work.** Five years as a delivery driver count as five years for "five years of forklift operation".
+- **Over-qualified is not marked down.** An experienced nurse against a residency for new graduates scores as before. On the tuning half the judge did not mark such pairs down on average, so no rule was written.
+- **Level words in titles are not read.** Every post titled senior or staff in the set also states its years, so a title rule changed no score and could not be tested.
+- **Some cuts are wrong.** A list that happens to hold initials ("subnets, routing, DNS and load balancers") is read as asking for them. So is a line that offers a certification as one way of several. These were seen after the held-out look and left as they are; changing them then would have been tuning on the result.
+- **The skills list is still a software list.** The checks help non-software posts only where a licence, a certification, a degree or years are at stake.
+- **The same limits as before**: one family of judges, made-up texts, nothing checked against real hiring. 32 held-out resumes is a small number.
+
+```bash
+python eval/split.py                      # writes the same cut again (eval/data/split_large.json)
+python eval/run_engine.py large v2        # this engine's scores: eval/results/engine_scores_large_v2.jsonl
+python eval/halves.py --half tuning  --after eval/results/engine_scores_large_v2.jsonl
+python eval/halves.py --half heldout --after eval/results/engine_scores_large_v2.jsonl --note "why"   # every run on this half is logged
+python eval/metrics.py --set large --run v2   # the full tables for this engine: results_claude-sonnet-5-5_large_v2.md
+ENGINE_FLAGS=--no-rules python eval/run_engine.py large norules   # the old scores again
+```
+
+**Six ideas that were tested and dropped**
 
 | Idea | Result | Verdict |
 | :--- | :--- | :--- |
@@ -293,6 +360,8 @@ A language model is a second opinion, not a hiring manager, and three models tha
 | GPT-2 as a second opinion: does the resume line make the requirement more likely? | AUC 0.67 | Dropped |
 | GPT-2 flags garbled text from image uploads | Caught 43% of lightly garbled lines; a check with no model caught 26% | Not worth loading a 500 MB model |
 | Best-hit votes: a resume line counts each job once (its best hit) instead of adding up all its hits | Recall@30 on the recall bench below: meaning-only 0.925 against 0.940, hybrid 0.933 against 0.935 | No gain, removed |
+| A skill that is only in the skills list counts less than one shown in a line of work | Spearman on the non-trivial pairs of the tuning half, nothing else changed: 0.415 at full credit, 0.402 at 0.8 of it, 0.387 at 0.6, 0.343 at none | Read and reported (`skills_listed_only`), not scored |
+| A line with no named skill is scaled by the share of its rarer words that the resume has | A prototype on the tuning half: non-trivial Spearman 0.415 to about 0.47, but the recall of "strong" fell from 60% to 31% and the best job was right less often (62% to 53%) | Dropped: it marks down every fit told in other words |
 
 The reranker still runs and still matches PyTorch. It is optional and off by default; `--reranker` turns it on.
 
@@ -359,6 +428,8 @@ Software against non-software families, any@30: keyword 0.800 / 0.963, dense 0.9
 | Hard resumes | 0.62 | 0.77 | 0.87 |
 
 The first row is the same for keyword, dense and hybrid: recall@10 between 0.696 and 0.704, nDCG between 0.843 and 0.846. Scoring every one of the 120 jobs with no cut at all gives 0.698 / 0.842 / 0.937.
+
+These tables are from before the must-have and years checks. The first cut does not depend on them. End to end, hybrid, on a 2-core CPU machine on 13 December 2026: 0.698 / 0.843 / 0.937 with `--no-rules` and 0.698 / 0.835 / 0.927 with the checks. That is within the noise of 48 resumes, but it leans down, and the reason is in the labels: they count a senior post as a full fit for a two-year resume of the same track. [How Accurate Is It?](#how-accurate-is-it) has the comparison with a judge who reads the years.
 
 **How to read it**
 
@@ -703,10 +774,14 @@ Extra fields for `POST /v1/match`:
 | `"retrieve"` | `"hybrid"`, `"dense"` or `"keyword"`: how the candidate jobs are picked |
 | `"candidates"` | 1 to 3000: how many jobs go on to scoring |
 | `"posted_within_hours"`, `"category"`, `"hide_no_sponsorship"`, `"hide_citizen_only"`, `"hide_title_only"`, `"exclude"`, `"min_fit"` | The job-list filters, see [Live Internship List](#live-internship-list) |
+| `"rules": false` | The line-by-line score alone, without the must-have and years checks |
+| `"today": 202612` | The month that "present" means in the resume's dates, as YYYYMM. Default: now. For results that can be repeated |
 | `"debug": true` | Adds `candidate_ids` to the answer: the job ids in retrieval order |
 | `"dense_weight"`, `"keyword_weight"` | The merge weights for this request. Only read with `"debug": true` |
 
 The answer always has `retrieve` (the mode that was used) and `store_calls` (searches sent to the vector store). `timing_ms` has a `keyword` entry next to the others.
+
+What the two checks did is in the answer too. Every job has `fit_lines` (the line-by-line score, before the checks), `must_have_missing` (the required must-haves the resume does not show), `years_asked`, `years_shown` and `skills_listed_only` (skills the resume has only in its skills list). `fit` is `fit_lines` times the two factors. Every requirement has `must_have` (what the line insists on, or an empty string), `must_have_shown` and `skills_listed_only`. The answer as a whole has `rules`, `resume_years` and `resume_degree` (0 none, 1 associate, 2 bachelor, 3 master, 4 doctorate). All earlier fields are unchanged.
 
 Flags for the same thing when starting the engine:
 
@@ -715,6 +790,7 @@ Flags for the same thing when starting the engine:
 | `--retrieve hybrid\|dense\|keyword` | How candidates are picked. Default `hybrid` |
 | `--dense-weight F` | How much the meaning ranking counts in the merge. Default 1 |
 | `--keyword-weight F` | How much the keyword ranking counts in the merge. Default 1 |
+| `--no-rules` | Score line by line only, without the must-have and years checks |
 
 The server is written on raw POSIX sockets: one thread per connection, size limits and timeouts on everything a client controls, and streaming over server-sent events. It listens on 127.0.0.1 only; `--host 0.0.0.0` opens it up.
 
@@ -753,6 +829,7 @@ src/
 │   ├── bm25.*             # Keyword search (BM25 index) and the rank merge (RRF)
 │   ├── vector_store.*     # Built-in search and the Qdrant client
 │   ├── scorer.*           # Logistic regression: predict, and train
+│   ├── fit_rules.*        # Must-haves (licence, certification, degree), years, listed or used
 │   ├── resume.*           # Resume text to fields
 │   └── embed_cache.h      # LRU cache of embeddings, saved to disk
 └── server/                # The HTTP side
@@ -767,7 +844,7 @@ tools/                     # fetch_jobs.py: reads the internship lists and loads
 scripts/                   # export*.py: weights into flat binary files
                            # verify*.py: check every model against PyTorch
                            # gen_unicode_tables.py: writes the tokenizer's tables
-tests/                     # test_*.cpp: C++ tests with no model (bulk, retrieval)
+tests/                     # test_*.cpp: C++ tests with no model (bulk, retrieval, scoring rules)
                            # test_*.py: against a running server, and the job fetcher
                            # check_*_page.py: the page, driven in a real browser
                            # fake_ollama.py: a stand-in language-model server
@@ -776,7 +853,8 @@ bench/                     # bench_*.py: speed, recall and RAG measurements
                            # eval_llm.py: the language model against labelled lines
                            # jobs.json, resumes.json: 120 made-up posts, 48 resumes
 eval/                      # The engine's scores against an independent judge (Claude):
-                           # the test pairs, run_engine.py, judge.py, metrics.py, and the results
+                           # the test pairs, run_engine.py, judge.py, metrics.py, and the results;
+                           # split.py, halves.py and IMPROVEMENT_PROTOCOL.md: the tuning and held-out halves
 data/                      # The labelled lines the scorer was trained on
 docs/                      # Badge images for this page
 .github/workflows/         # tests.yml: the build and the tests on every push
@@ -800,6 +878,8 @@ python scripts/verify_reranker.py   # reranker (after: python scripts/export_rer
 python tests/test_server.py       # every route, good input and bad
 make test_bulk              # bulk logic: retries, failed list, restart
 make test_retrieval         # keyword search and the rank merge (no model)
+make test_rules             # must-haves, years, listed or used (no model)
+python eval/test_eval.py    # the evaluation scripts: statistics, the split, the comparison of two engines
 python tests/test_bulk_server.py  # bulk on a real server: refused writes, kill -9
 python tests/test_llm_server.py   # language-model step: model down, slow, or nonsense
 python tests/test_fetch_jobs.py   # the job fetcher, with no network and no engine
@@ -811,13 +891,13 @@ python tests/test_fetch_push.py   # the fetcher loading a real server, and remov
 ALL PASSED
 ```
 
-`make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `test_server.py` runs 28, `test_bulk_server.py` 23 and `test_llm_server.py` 34. All pass.
+`make test_retrieval` runs 49 checks with no model: the word splitting (c++, c#, .net, node.js, ci/cd), BM25 ranking and length normalisation, add / replace / remove, the name removal, the merge on a hand-worked example, and that a batch search gives the same hits as a loop. `make test_bulk` runs 31. `make test_rules` runs 119, with texts written for the test: the years a line asks for and the ones it does not ("21 years old", "in the last three years"), licences, certifications, degrees and initials, the lines that are wishes and not demands, initials found as written or spelled out, and what is read from a resume. `test_server.py` runs 39, ten of them on the must-have and years checks through the API, `test_bulk_server.py` 23 and `test_llm_server.py` 34. `eval/test_eval.py` runs 31. All pass.
 
 The live list has three more. `test_fetch_jobs.py` runs 163 checks with no network: both list formats (the JSON file and the README tables, HTML rows and markdown rows), closed and malformed entries, the merge, every hiring system's link and answer, redirects, the cache, and what happens when a site is down, slow or answers rubbish. Its files in `tests/fixtures/` use the lists' real layout with made-up companies. `test_live_server.py` runs 74 on a real server: the fields are stored, survive a restart, wrong types are refused, and each filter alone and together, including that a hidden job never becomes a candidate. `test_fetch_push.py` runs 27 with the fetcher and the server together, including `--live` from start to stop: the list arrives with nobody running a command, a newer list is picked up at the next round, and the helper is gone when the server stops.
 
 The bulk actions on the page have their own check, `tests/check_bulk_page.py`. It needs Python Playwright and a server you start first; the two commands are at the top of the file. `tests/check_live_page.py` does the same for the live list: the filters, the tags on a card, Apply, and the applied marks (36 checks, including a second visitor and a phone-sized window).
 
-Every push to GitHub runs these by itself (GitHub Actions, `.github/workflows/tests.yml`): the build with warnings treated as errors, the two `make` tests, the job fetcher's test, then with the real MiniLM weights the PyTorch check, the five server tests and the recall bench.
+Every push to GitHub runs these by itself (GitHub Actions, `.github/workflows/tests.yml`): the build with warnings treated as errors, the three `make` tests, the job fetcher's test, the evaluation scripts' test, then with the real MiniLM weights the PyTorch check, the five server tests and the recall bench.
 
 The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer with eight clients adding jobs and matching at the same time. So do both bulk tests and the language-model test.
 
@@ -828,6 +908,7 @@ The server tests also pass under AddressSanitizer, UndefinedBehaviorSanitizer an
 - **The score is a guide, not a verdict.** The scorer was trained on 237 lines from four resumes and six posts, labelled by one person, and many of the "not met" lines are easy ones. Nothing has been checked against real hiring outcomes.
 - **Job posts need headings.** Sorting lines into required and preferred relies on headings like "Requirements". Posts without them are scored on every line.
 - **Fixed skills list.** About 220 names. A tool that is not on it is only compared by meaning.
+- **The must-have and years checks are plain text rules.** They find a licence, certification or degree by the words around it and by initials, so one written in a way they do not expect is missed, and a list that happens to hold initials can be read as a demand. Years are years of any work, not of the kind the post asks for. A held-out test showed a modest gain in agreement with a judge, on made-up texts ([How Accurate Is It?](#how-accurate-is-it)).
 - **The resume reader is rules, not a model.** It handles the usual layout and puts what it cannot place under "other". Text copied out of a two-column PDF in the wrong order will confuse it.
 - **Files are read in the browser.** PDFs and images use PDF.js and Tesseract.js from a CDN, and only the text goes to the server. Reading text out of an image can misread letters.
 - **Simple GPU kernels.** One thread per output. Correct and batched, but not tuned.
