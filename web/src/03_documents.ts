@@ -256,12 +256,27 @@ const jobDocsReady = kvGet<Record<string, StoredDoc>>("jobDocs").then(d => { if 
 
 // Ask the server what it could read out of the resume: name, school, projects, jobs, skills.
 let readTimer: number | undefined;
+// When the resume says its owner graduates, as the earliest and latest month it can mean (202812 = December 2028).
+// "Expected Dec 2028" is one month; "Expected Graduation: 2029" is any month of 2029. Null when no year is found.
+let resumeGrad: { from: number; to: number; said: string } | null = null;
+function gradWindow(text: string): { from: number; to: number; said: string } | null {
+  const y = /\b(20[2-4]\d)\b/.exec(text);
+  if (!y) return null;
+  const year = Number(y[1]);
+  const names = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const low = text.toLowerCase();
+  let month = names.findIndex(n => new RegExp("\\b" + n + "[a-z]*\\.?\\s+" + year).test(low)) + 1;
+  if (!month) month = /\bspring\s/.test(low) ? 5 : /\bfall\s/.test(low) ? 12 : /\bsummer\s/.test(low) ? 8 : /\bwinter\s/.test(low) ? 12 : 0;
+  const said = (month ? names[month - 1]!.replace(/^./, c => c.toUpperCase()) + " " : "") + year;
+  return month ? { from: year * 100 + month, to: year * 100 + month, said } : { from: year * 100 + 1, to: year * 100 + 12, said };
+}
 async function readResume() {
   const text = $("resume").value;
   const box = $("readas");
-  if (!text.trim()) { box.hidden = true; return; }
+  if (!text.trim()) { box.hidden = true; resumeGrad = null; return; }
   let r: ParsedResume;
-  try { r = await api<ParsedResume>("/v1/parse", "POST", { resume: text }); } catch (e) { box.hidden = true; return; }
+  try { r = await api<ParsedResume>("/v1/parse", "POST", { resume: text }); } catch (e) { box.hidden = true; resumeGrad = null; return; }
+  resumeGrad = gradWindow(r.education.graduation || "");
   const sum = $("readsum"), list = $("readlist");
   sum.textContent = ""; list.textContent = "";
   const n = (k: number, one: string, many: string) => k + " " + (k === 1 ? one : many);
