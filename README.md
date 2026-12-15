@@ -8,6 +8,12 @@
   <img src="docs/badge-qdrant.svg" alt="Qdrant: optional" />
 </p>
 
+## Try it online
+
+**[noor121-resume-matcher-engine.hf.space](https://noor121-resume-matcher-engine.hf.space)**
+
+Add a resume and press Match. It is ranked against the internships that are open right now, with nothing to install. The page runs on a free CPU server, so the first visit after a quiet spell takes about a minute to wake up. That copy runs with `--public`: it only matches. To add your own job posts or match many resumes at once, run it yourself as below. See [Public Mode](#public-mode).
+
 ## Try it in a few minutes
 
 Paste a resume and some job posts. It ranks the jobs by fit and shows, line by line, what the resume covers and what it is missing. Runs on a laptop, no GPU needed.
@@ -655,6 +661,20 @@ Seven of the 1,410 jobs were refused by the engine on that run: their descriptio
 
 ---
 
+## Public Mode
+
+`./engine --serve --public --live` is how the online copy runs. Without `--public` the server trusts everyone who can reach it, which is right on a laptop and wrong on the internet: any visitor could delete the job list, and a bulk upload of resumes stays on the server where the next visitor could read it.
+
+- **What still works for everyone.** The page, a match, reading a resume into fields, the job list, and the counters.
+- **What is refused (403).** Adding or removing a job, every bulk upload with its results and retries, and GPT-2. So one visitor cannot change what the next one sees.
+- **Resumes are not kept.** A match reads the resume, answers, and forgets it. The server prints one line per match with counts and timings, never the text. PDFs are read in the browser and only their text is sent.
+- **The list still loads.** `--live` starts the fetcher next to the server, and the fetcher has to add jobs. The server makes up a secret at start (32 random hex digits from `/dev/urandom`, or `RME_ADMIN_TOKEN` if it is set), passes it to the fetcher through the environment, and accepts writes that carry it in an `X-Admin-Token` header. The comparison looks at every byte, so the time it takes says nothing about how much of a guess was right.
+- **The page follows.** `/stats` says `"public": true`, and the page hides the job box and the bulk buttons, which would only answer "turned off".
+
+`tests/test_public_server.py` runs 38 checks on a real server: every refused route with no token, a wrong one and an empty one, that the job list is unchanged afterwards, that the right token still writes, and `--public --live` from start to a match.
+
+**Hosting it.** `deploy/huggingface/` holds what a Hugging Face Space needs: a `Dockerfile` that clones this repo, compiles the engine, exports MiniLM once (PyTorch is in the build stage only, not in the image that runs), and embeds the internship list into `embed_cache.bin` during the build. With that cache a restart has 1,352 jobs loaded in 18 seconds; without it the same load took about 15 minutes on a small CPU (measured in a cloud container, CPU only).
+
 ## A Second Opinion from a Language Model
 
 Off by default. With `--llm`, the best three jobs of each match are also read by a language model running locally in [Ollama](https://ollama.com). It reads the whole resume against the job's requirements and gives a score and one sentence.
@@ -860,7 +880,12 @@ docs/                      # Badge images for this page
 .github/workflows/         # tests.yml: the build and the tests on every push
                            # fetch-jobs.yml: re-reads the internship lists every 6 hours
 Makefile                   # make engine, engine_cuda, engine_emu, the C++ tests, and make eval
-demo.html                  # The page (the engine serves this file)
+demo.html                  # The page (the engine serves this file). Built from web/, do not edit by hand
+web/                       # The page's source
+├── page.html              # markup and styles
+├── src/*.ts               # the script, in TypeScript (strict)
+└── build.mjs              # type-checks, compiles and writes demo.html
+deploy/huggingface/        # Dockerfile and card for the online copy
 scorer.txt                 # The trained weights (the engine loads this file)
 ```
 
@@ -885,6 +910,8 @@ python tests/test_llm_server.py   # language-model step: model down, slow, or no
 python tests/test_fetch_jobs.py   # the job fetcher, with no network and no engine
 python tests/test_live_server.py  # job-list fields and every filter on a real server
 python tests/test_fetch_push.py   # the fetcher loading a real server, and removing old roles
+python tests/test_public_server.py   # --public: matching works, every write is refused
+cd web && npm ci && npm run check   # the page: strict TypeScript, and demo.html matches its sources
 ```
 
 ```text
