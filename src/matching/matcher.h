@@ -13,10 +13,13 @@
 //        - meaning: its best cosine similarity with any resume line
 //        - skills:  which named skills in it (Python, AWS, ...) the resume has
 //      and average those into the job's fit.
+//   5. Two checks on the whole job (fit_rules.h): a required licence, certification or degree the
+//      resume does not show, and fewer years than the post asks for, each cut the fit.
 #pragma once
 #include "bm25.h"
 #include "embed_cache.h"
 #include "encoder.h"
+#include "fit_rules.h"
 #include "scorer.h"
 #include "vector_store.h"
 #include <unordered_set>
@@ -33,6 +36,9 @@ const char *kind_name(Kind k);
 struct TextChunk {
     std::string text;
     Kind kind = Kind::Other;
+    // A qualification too short to score on meaning ("RN license", "BLS and ACLS") that names a must-have
+    // (fit_rules.h). Kept for that check only: it is not searched, and without the rules it is not scored.
+    bool rules_only = false;
 };
 
 // Text handling (no model involved; unit-testable on its own).
@@ -57,6 +63,11 @@ struct JobChunk {
     Kind kind = Kind::Other;
     std::vector<float> vec;
     std::vector<std::string> skills;
+    // What fit_rules.h reads from the line, once, when the job is added.
+    MustHave must;                         // a licence, certification, degree or initials the line insists on
+    double years = 0;                      // years of experience the line asks for
+    bool demanded = false;                 // the line is a requirement: under a Requirements heading, or it says "required"
+    bool rules_only = false;               // see TextChunk
 };
 
 // What a job list (tools/fetch_jobs.py) knows about a post besides its text. All optional:
@@ -133,12 +144,20 @@ struct ReqMatch {
     Features feat;                         // the raw measurements the score was computed from
     std::vector<std::string> skills_have, skills_missing;
     bool matched = false;
+    // fit_rules.h. must: what the line insists on ("RN", "bachelor's degree"), empty for most lines.
+    std::string must;
+    bool must_shown = true;                // false: the resume does not show it, and the line's score was capped
+    std::vector<std::string> skills_listed;   // of skills_have: only in the resume's skills list, in no line of work
 };
 
 struct JobMatch {
     std::string id, title, company, url;
     JobMeta meta;
-    float fit = 0;                         // 0..1, weighted average over the requirements
+    float fit = 0;                         // 0..1: fit_lines times the must-have and years factors
+    float fit_lines = 0;                   // the weighted average over the requirements, before those two factors
+    std::vector<std::string> must_missing; // required must-haves the resume does not show
+    double years_asked = 0, years_shown = 0;   // years the post requires; years the resume shows (the same for every job)
+    std::vector<std::string> skills_listed;    // of skills_have: only in the resume's skills list
     int matched = 0, total = 0;
     std::vector<std::string> skills_have, skills_missing;
     // Words of the requirements that were not met and that the resume does not have: what a score under 100% is
@@ -156,6 +175,8 @@ struct MatchOptions {
     bool debug = false;                    // also report the candidates in retrieval order (never changes the result)
     float w_dense = 1, w_keyword = 1;      // weights of the two rankings in the fusion
     JobFilter filter;                      // jobs it hides are left out before candidates are picked
+    bool rules = true;                     // the must-have and years rules of fit_rules.h. false = the line-by-line score alone
+    double today = 0;                      // what "present" means in a resume's dates, as a year with a fraction. 0 = the clock
 };
 const char *retrieve_name(MatchOptions::Retrieve r);
 bool parse_retrieve(const std::string &name, MatchOptions::Retrieve &out);   // "hybrid" | "dense" | "keyword"
@@ -173,6 +194,9 @@ struct MatchResult {
     int store_calls = 0;                   // searches sent to the vector store for this match
     std::vector<std::string> candidate_ids;   // job ids in retrieval order, best first (only with MatchOptions::debug)
     std::string store, warning, scoring;   // scoring: "trained" or "hand-tuned"
+    bool rules = true;                     // were the must-have and years rules applied
+    double resume_years = 0;               // years of work the resume shows (fit_rules.h)
+    int resume_degree = 0;                 // highest degree it shows: 0 none, 1 associate, 2 bachelor, 3 master, 4 doctorate
     bool reranked = false;
     size_t pairs_reranked = 0;
 };

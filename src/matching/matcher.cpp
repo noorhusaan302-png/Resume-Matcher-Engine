@@ -479,12 +479,18 @@ std::vector<TextChunk> split_text(const std::string &text, bool job) {
         if (content_words(r.text) > 45) parts = sentences(r.text);
         else parts.push_back(r.text);
         for (std::string &p : parts) {
-            if (content_words(p) < 3 || p.size() < 15) continue;
+            // Too short to compare by meaning. In a job post such a line is still kept when it is a qualification
+            // that names a must-have ("RN license", "BLS and ACLS"): the rules of fit_rules.h check it, nothing else does.
+            bool tiny = content_words(p) < 3 || p.size() < 15;
+            if (tiny && !(job && p.size() >= 4 && (r.kind == Kind::Required || r.kind == Kind::Preferred || says_required(p)) &&
+                          must_have_of(p, !find_skills(p).empty()).any()))
+                continue;
             if (p.size() > 1000) p.resize(1000);
             Kind k = r.kind;
             if (job && (looks_boilerplate(p) || is_logistics(p) || is_filler(p))) k = Kind::Boilerplate;
             if (job && p.back() == ':' && content_words(p) <= 9) k = Kind::Boilerplate;      // a heading written as a bullet
-            out.push_back({p, k});
+            if (tiny && k == Kind::Boilerplate) continue;
+            out.push_back({p, k, tiny});
             if (out.size() >= 150) return out;
         }
     }
@@ -1104,7 +1110,7 @@ bool Matcher::add_job(const std::string &title, const std::string &company, cons
     // score against everything that is not boilerplate.
     bool labelled = false;
     for (const TextChunk &c : chunks)
-        if (c.kind == Kind::Required || c.kind == Kind::Preferred || c.kind == Kind::Responsibility) labelled = true;
+        if (!c.rules_only && (c.kind == Kind::Required || c.kind == Kind::Preferred || c.kind == Kind::Responsibility)) labelled = true;
 
     Job job;
     job.title = trim(title);
@@ -1129,15 +1135,19 @@ bool Matcher::add_job(const std::string &title, const std::string &company, cons
         jc.kind = chunks[i].kind;
         jc.vec = vecs[i];
         jc.skills = find_skills(jc.text);
+        jc.must = must_have_of(jc.text, !jc.skills.empty());
+        jc.years = years_in(jc.text);
+        jc.demanded = jc.kind == Kind::Required || says_required(jc.text);
+        jc.rules_only = chunks[i].rules_only;
         bool scored = labelled ? (jc.kind != Kind::Other && jc.kind != Kind::Boilerplate) : (jc.kind != Kind::Boilerplate);
         if (!scored && jc.kind == Kind::Other) jc.kind = Kind::Boilerplate;      // intro text outside the sections
-        if (scored) { job.n_scored++; points.push_back({jc.id, job.id, jc.vec}); }
+        if (scored && !jc.rules_only) { job.n_scored++; points.push_back({jc.id, job.id, jc.vec}); }
         job.chunks.push_back(std::move(jc));
     }
     if (job.n_scored == 0) { err = "the job text has no requirements to score (only boilerplate was found)"; return false; }
     // No qualifications section and only a few lines: the intro paragraph of a page, not a description to score.
     bool has_quals = false;
-    for (const TextChunk &c : chunks) if (c.kind == Kind::Required || c.kind == Kind::Preferred) has_quals = true;
+    for (const TextChunk &c : chunks) if (!c.rules_only && (c.kind == Kind::Required || c.kind == Kind::Preferred)) has_quals = true;
     job.meta.incomplete = !job.meta.title_only && !has_quals && job.n_scored < 8;
 
     {
@@ -1158,7 +1168,7 @@ bool Matcher::add_job(const std::string &title, const std::string &company, cons
         // The keyword index reads what scoring reads: the title and the lines that count.
         std::string doc = job.title;
         for (const JobChunk &c : job.chunks)
-            if (c.kind != Kind::Boilerplate) doc += "\n" + c.text;
+            if (c.kind != Kind::Boilerplate && !c.rules_only) doc += "\n" + c.text;
         keywords_.add(job.id, doc);
         jobs_.push_back(std::make_shared<const Job>(std::move(job)));
         phrases_stale_ = true;
@@ -1201,6 +1211,7 @@ std::shared_ptr<const PhraseTable> Matcher::phrase_table() {
     std::unordered_map<std::string, int> lower_seen;
     for (const auto &j : all)
         for (const JobChunk &c : j->chunks) {
+            if (c.rules_only) continue;
             const std::string &t = c.text;
             for (size_t i = 0; i < t.size();) {
                 if (!isalpha((unsigned char)t[i])) { i++; continue; }
@@ -1217,7 +1228,7 @@ std::shared_ptr<const PhraseTable> Matcher::phrase_table() {
         if (j->meta.title_only) continue;
         std::string who = j->company.empty() ? j->id : lower(j->company);
         for (const JobChunk &c : j->chunks) {
-            if (c.kind == Kind::Boilerplate) continue;
+            if (c.kind == Kind::Boilerplate || c.rules_only) continue;
             std::lock_guard<std::mutex> g(mu_);                // keywords_ changes under mu_
             for (const std::string &t : line_phrases(c.text, keywords_, j->company + " " + j->meta.location, &out->ordinary)) said[t].insert(who);
         }
@@ -1340,6 +1351,15 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
     std::vector<std::string> resume_skills = find_skills(resume);
     std::set<std::string> have(resume_skills.begin(), resume_skills.end());
     add_implied(have);
+    // What the rules of fit_rules.h need from the resume: its years, its degree, and which skills it shows in a
+    // line of work and not only in a skills list.
+    ResumeFacts facts = read_resume_facts(resume, opt.today > 0 ? opt.today : this_month());
+    std::set<std::string> used;
+    for (const std::string &sk : find_skills(facts.shown)) used.insert(sk);
+    add_implied(used);
+    res.rules = opt.rules;
+    res.resume_years = facts.years();
+    res.resume_degree = facts.degree;
     std::set<std::string> resume_words;                     // for "which words of this requirement are not in the resume"
     for (const std::string &w : keyword_tokens(resume)) resume_words.insert(w);
     std::shared_ptr<const PhraseTable> table = phrase_table();
@@ -1503,11 +1523,12 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
         const Job &job = *cand[ji];
         JobMatch jm;
         jm.id = job.id; jm.title = job.title; jm.company = job.company; jm.url = job.url; jm.meta = job.meta;
-        std::set<std::string> job_have, job_missing;
+        std::set<std::string> job_have, job_missing, job_listed;
         double sum = 0, wsum = 0;
+        int missing_credentials = 0, missing_initials = 0;         // required must-haves the resume does not show
         for (size_t ci = 0; ci < job.chunks.size(); ci++) {
             const JobChunk &c = job.chunks[ci];
-            if (c.kind == Kind::Boilerplate) continue;
+            if (c.kind == Kind::Boilerplate || (c.rules_only && !opt.rules)) continue;
             const Top &t = tops[ji][ci];
             ReqMatch rm;
             rm.requirement = c.text;
@@ -1533,8 +1554,15 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
                     else rm.skills_missing.push_back(s);
                 }
             // "X, Y or Z" is met by any one of them, so the others are not gaps.
-            float skill_part = use_skills ? (float)rm.skills_have.size() / c.skills.size() : 0;
-            if (!rm.skills_have.empty() && is_any_of(c.text)) { skill_part = 1; rm.skills_missing.clear(); }
+            // A skill that is only in the skills list counts LISTED_SKILL_CREDIT of one shown in a line of work.
+            float n_have = 0;
+            bool any_used = false;
+            for (const std::string &sk : rm.skills_have) {
+                if (used.count(sk)) { n_have += 1; any_used = true; }
+                else { n_have += LISTED_SKILL_CREDIT; rm.skills_listed.push_back(sk); job_listed.insert(sk); }
+            }
+            float skill_part = use_skills ? n_have / c.skills.size() : 0;
+            if (!rm.skills_have.empty() && is_any_of(c.text)) { skill_part = any_used ? 1 : LISTED_SKILL_CREDIT; rm.skills_missing.clear(); }
             rm.feat.skill = skill_part;
             rm.feat.has_skills = use_skills ? 1.0f : 0.0f;
             for (const std::string &s : rm.skills_have) job_have.insert(s);
@@ -1542,6 +1570,29 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
             if (trained) rm.score = scorer_->predict(rm.feat);         // learned from labelled examples
             else if (!use_skills) rm.score = rm.semantic;              // the hand-tuned formula
             else rm.score = W_MEANING * rm.semantic + W_SKILLS * skill_part;
+            if (opt.rules) {
+                // A licence, certification or degree is there or it is not: without it in the resume the line is not
+                // met, however close some other line sounds. Only qualifications are read this way, not duties.
+                if (c.must.any() && (c.demanded || c.kind == Kind::Preferred)) {
+                    // Initials that the saved posts also write as a lower-case word ("LEAD", "CORE") are emphasis, not a name.
+                    MustHave must = c.must;
+                    must.initials.erase(std::remove_if(must.initials.begin(), must.initials.end(),
+                                                       [&](const std::string &x) { return table->ordinary.count(lower(x)) > 0; }),
+                                        must.initials.end());
+                    if (must.any()) {
+                        rm.must = must.label;
+                        rm.must_shown = shows(facts, must);
+                        if (!rm.must_shown) {
+                            rm.score = std::min(rm.score, UNMET_LINE_SCORE);
+                            if (c.demanded && c.kind != Kind::Preferred) {
+                                (must.credential ? missing_credentials : missing_initials)++;
+                                jm.must_missing.push_back(must.label);
+                            }
+                        }
+                    }
+                }
+                if (c.demanded && c.kind != Kind::Preferred) jm.years_asked = std::max(jm.years_asked, c.years);
+            }
             rm.matched = rm.score >= threshold;
             float w = kind_weight(c.kind);
             if (!use_skills && is_soft(c.text)) w *= SOFT_WEIGHT;
@@ -1552,10 +1603,13 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
             jm.reqs.push_back(std::move(rm));
         }
         if (jm.total == 0) continue;
-        jm.fit = wsum > 0 ? (float)(sum / wsum) : 0;
+        jm.fit_lines = wsum > 0 ? (float)(sum / wsum) : 0;
+        jm.years_shown = facts.years();
+        // The two checks on the whole job: required must-haves that are missing, and too few years.
+        jm.fit = jm.fit_lines * must_factor(missing_credentials, missing_initials) * years_factor(jm.years_asked, jm.years_shown);
         // keep lexicon order for display
         for (const std::string &s : find_skills(job.text)) {
-            if (job_have.count(s)) jm.skills_have.push_back(s);
+            if (job_have.count(s)) { jm.skills_have.push_back(s); if (job_listed.count(s)) jm.skills_listed.push_back(s); }
             else if (job_missing.count(s)) jm.skills_missing.push_back(s);
         }
         // A score under 100% has to say what is missing. Named skills come first (above). For a requirement that
