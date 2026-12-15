@@ -1,0 +1,35 @@
+# The public demo on Hugging Face Spaces: the engine, the MiniLM weights and the web page, on CPU.
+# A Space builds this file by itself; only this folder (Dockerfile and README.md) is uploaded there.
+# The code comes from GitHub at REF, so the Space runs exactly what is in the repository.
+ARG REF=main
+
+# ---- build: compile the engine, export the weights, fill the embedding cache
+FROM python:3.12-slim AS build
+ARG REF
+RUN apt-get update && apt-get install -y --no-install-recommends g++ make git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir transformers numpy huggingface_hub
+WORKDIR /src
+RUN git clone --depth 1 --branch "$REF" https://github.com/noorhusaan302-png/Resume-Matcher-Engine.git .
+RUN make engine
+# PyTorch is only used here, once, to write minilm.bin. The image that runs has no PyTorch in it.
+RUN python scripts/export_minilm.py && python scripts/verify_minilm.py
+# Embedding 1,400 job posts takes minutes on a small CPU. Doing it here once means a restart of the
+# Space has the list loaded in seconds. If the list cannot be reached now, the build still goes through
+# and the list is embedded on the first start.
+RUN sh deploy/huggingface/warm_cache.sh || echo "cache not warmed: the first start will embed the list"
+# Only what the server reads when it runs.
+RUN mkdir /out && cp -r engine minilm.bin minilm_vocab.txt scorer.txt demo.html tools /out/ && \
+    (cp embed_cache.bin /out/ 2>/dev/null || true) && rm -rf /out/tools/__pycache__
+
+# ---- run
+FROM python:3.12-slim
+RUN useradd -m -u 1000 user
+WORKDIR /app
+COPY --from=build --chown=user /out ./
+RUN chown user /app
+USER user
+EXPOSE 7860
+# --public: matching only. Nobody can add or remove jobs, upload in bulk or leave a resume on the server.
+# --live: the internship list is loaded at the start and again every 6 hours.
+CMD ["./engine", "--serve", "--host", "0.0.0.0", "--port", "7860", "--public", "--live"]
