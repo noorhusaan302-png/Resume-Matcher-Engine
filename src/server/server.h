@@ -27,6 +27,11 @@ struct ServerOptions {
     bool live = false;
     std::string live_every = "6h";           // a number and m, h or d
     std::string live_url;                    // where the ready-made list is; empty = the script's own default
+    // --public: for a server anyone on the internet can reach. Matching works for everyone; adding or removing
+    // jobs, bulk uploads and GPT-2 are refused, so one visitor cannot change what the next one sees and no
+    // resume is ever kept on the server. The --live helper still loads jobs: it sends a secret header
+    // (X-Admin-Token) that the server makes up at start, or takes from the RME_ADMIN_TOKEN variable.
+    bool public_mode = false;
 };
 
 // Runs until the process is killed. Returns non-zero if it could not start.

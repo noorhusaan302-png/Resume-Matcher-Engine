@@ -91,6 +91,7 @@ struct Server {
     double started = 0;
     std::unique_ptr<LlmJudge> llm;               // the optional language model. Null without --llm.
     std::atomic<long> n_llm{0};                  // verdicts given
+    std::string admin_token;                     // --public: requests with this X-Admin-Token may still write
     std::unique_ptr<BulkManager> bulk;           // background batches. Declared last: its workers stop first.
 
     Server(Engine *e, const Tokenizer *t, const Model *m, Matcher *mt, EmbedCache *c, const ServerOptions &o)
@@ -1152,6 +1153,7 @@ std::string stats_json(Server &sv) {
              sv.matcher ? "true" : "false", sv.n_completions.load(), sv.n_tokens.load(), MAX_NEW_TOKENS,
              sv.model ? sv.model->cfg.max_pos : 0);
     std::string o = b;
+    o += sv.opt.public_mode ? ",\"public\":true" : ",\"public\":false";
     if (sv.matcher) {
         EmbedCache::Stats c = sv.cache->stats();
         snprintf(b, sizeof(b),
@@ -1198,9 +1200,38 @@ std::string stats_json(Server &sv) {
     return o + "}";
 }
 
+// --public: is this a request that changes the server, or reads what another visitor sent? Matching, parsing,
+// the page and the job list are fine. Adding or removing jobs, every bulk upload, retry and result list, and
+// GPT-2 are not. Reading a batch's progress is fine: the only batches are the job list's own.
+bool public_refuses(const std::string &method, const std::string &path) {
+    if (path == "/v1/completions") return true;
+    if (path == "/v1/jobs") return method != "GET";
+    if (starts_with(path, "/v1/jobs/")) return true;
+    if (starts_with(path, "/v1/bulk")) {
+        if (method != "GET") return true;
+        if (path == "/v1/bulk" || path == "/v1/bulk/") return false;
+        return path.find('/', 9) != std::string::npos;      // /v1/bulk/{id} is fine, /v1/bulk/{id}/items is not
+    }
+    return false;
+}
+
+// Compares every byte, so how long the answer takes says nothing about how much of the token was right.
+bool same_token(const std::string &a, const std::string &b) {
+    if (a.empty() || a.size() != b.size()) return false;
+    unsigned char d = 0;
+    for (size_t i = 0; i < a.size(); i++) d |= (unsigned char)(a[i] ^ b[i]);
+    return d == 0;
+}
+
 // Decide what a request is asking for.
-void route(Server &sv, int fd, const std::string &method, const std::string &path, const std::string &body) {
+void route(Server &sv, int fd, const std::string &method, const std::string &path, const std::string &body,
+           const std::string &token) {
     bool get = method == "GET", post = method == "POST";
+    if (sv.opt.public_mode && public_refuses(method, path) && !same_token(token, sv.admin_token)) {
+        send_error(fd, 403, "this is the public demo: matching works, but adding or removing jobs, bulk uploads and "
+                            "GPT-2 are turned off. Run the engine yourself to use your own jobs.");
+        return;
+    }
     const char *no_gpt2 = "GPT-2 is not loaded on this server (run export.py, then restart)";
     const char *no_minilm = "the embedding model is not loaded on this server (run export_minilm.py, then restart)";
 
@@ -1259,7 +1290,7 @@ void route(Server &sv, int fd, const std::string &method, const std::string &pat
 
 // Read one request: headers, then exactly Content-Length bytes of body.
 // Returns 0 on success, or the HTTP error code to send back (-1 = just hang up).
-int read_request(int fd, std::string &method, std::string &path, std::string &body) {
+int read_request(int fd, std::string &method, std::string &path, std::string &body, std::string &token) {
     std::string buf;
     size_t header_end = std::string::npos;
     char tmp[4096];
@@ -1293,6 +1324,10 @@ int read_request(int fd, std::string &method, std::string &path, std::string &bo
             content_length = strtol(value.c_str(), &end, 10);
             if (content_length < 0) return 400;
         } else if (name == "transfer-encoding") chunked = true;
+        else if (name == "x-admin-token") {
+            size_t a = value.find_first_not_of(" \t"), b = value.find_last_not_of(" \t\r");
+            token = a == std::string::npos ? "" : value.substr(a, b - a + 1);
+        }
     }
 
     body = buf.substr(header_end + 4);
@@ -1316,8 +1351,8 @@ void handle_connection(Server &sv, int fd) {
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
-    std::string method, path, body;
-    int rc = read_request(fd, method, path, body);
+    std::string method, path, body, token;
+    int rc = read_request(fd, method, path, body, token);
     sv.n_requests++;
     if (rc > 0) {
         send_response(fd, rc, "application/json", error_json(status_text(rc)));
@@ -1332,7 +1367,7 @@ void handle_connection(Server &sv, int fd) {
         ssize_t n;
         while (swallowed < 1024 * 1024 && (n = recv(fd, sink, sizeof(sink), 0)) > 0) swallowed += (size_t)n;
     } else if (rc == 0) {
-        route(sv, fd, method, path, body);
+        route(sv, fd, method, path, body, token);
     }
     close(fd);
     sv.open_connections--;
@@ -1398,6 +1433,24 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
 
     signal(SIGPIPE, SIG_IGN);    // a client hanging up must not kill the server
 
+    if (o.public_mode) {
+        // The secret the --live helper writes with. Taken from RME_ADMIN_TOKEN when it is set (the tests do
+        // that), else 32 random hex digits. Put in the environment, where the helper started below finds it.
+        const char *given = getenv("RME_ADMIN_TOKEN");
+        if (given && strlen(given) >= 16) sv.admin_token = given;
+        else {
+            unsigned char raw[16];
+            FILE *r = fopen("/dev/urandom", "rb");
+            bool ok = r && fread(raw, 1, sizeof(raw), r) == sizeof(raw);
+            if (r) fclose(r);
+            if (!ok) { fprintf(stderr, "--public: could not read /dev/urandom for the admin token\n"); return 1; }
+            char hex[33];
+            for (int i = 0; i < 16; i++) snprintf(hex + 2 * i, 3, "%02x", raw[i]);
+            sv.admin_token = hex;
+            setenv("RME_ADMIN_TOKEN", hex, 1);
+        }
+    }
+
     if (matcher && !o.llm_url.empty()) {
         LlmOptions lo;
         lo.url = o.llm_url;
@@ -1442,6 +1495,7 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
     if (matcher) printf("  resume matcher: loaded, %s, %zu saved jobs, vector store: %s, reranker: %s, scoring: %s\n", o.embed_backend.c_str(),
                        matcher->jobs().size(), o.vector_store.c_str(), o.reranker ? "on" : "off", o.scoring.c_str());
     else printf("  resume matcher: not loaded (no minilm.bin)\n");
+    if (o.public_mode) printf("  public:         on, matching only. Adding or removing jobs, bulk uploads and GPT-2 are refused\n");
     if (matcher) {
         printf("  bulk uploads:   %d tries per item, first wait %ld ms, written down in %s/\n", sv.bulk->options().max_attempts,
                sv.bulk->options().backoff_ms, o.bulk_dir.c_str());
