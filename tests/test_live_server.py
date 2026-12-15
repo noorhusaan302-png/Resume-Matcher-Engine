@@ -465,6 +465,19 @@ try:
     kw = j["keywords_missing"]
     check("keywords: a post with no headings still says what is missing, from what other companies also ask for",
           ("widget calibration" in kw or "turbine telemetry dashboards" in kw) and not any("heron" in k for k in kw), kw)
+    # ---- "GitHub Actions" is not Git. A post that asks for CI with GitHub Actions is not met by a resume that only lists Git.
+    code, j = call("/v1/jobs", {"title": "CI Intern", "company": "Pipeline Co", "text":
+                   "Requirements\n- Exposure to CI/CD pipelines (e.g., GitHub Actions) or static analysis tools\n- Comfortable with Git and code review"})
+    ci_id = j.get("id")
+    code, r = call("/v1/match", {"resume": "Sam Rivera\nSkills\nTools: VS Code, Git, Debugging\nProjects\n- Built a calculator app in Python", "top_k": 50, "jobs_from": "own"})
+    ci = next((x for x in r.get("jobs", []) if x["id"] == ci_id), None)
+    line = lambda words: next(q for q in ci["requirements"] if words in q["text"])
+    check("a line about GitHub Actions does not count Git as shown", ci is not None and "Git" not in line("GitHub Actions")["skills_have"], ci and line("GitHub Actions"))
+    check("...and a line that asks for Git still does", ci is not None and "Git" in line("Comfortable with Git")["skills_have"], ci and line("Comfortable with Git"))
+    code, r = call("/v1/match", {"resume": "Sam Rivera\nProjects\n- Set up a GitHub Actions pipeline that builds and tests every push", "top_k": 50, "jobs_from": "own"})
+    ci = next((x for x in r.get("jobs", []) if x["id"] == ci_id), None)
+    check("a resume that uses GitHub Actions has it", ci is not None and "GitHub Actions" in line("GitHub Actions")["skills_have"], ci and line("GitHub Actions"))
+    call("/v1/jobs/" + str(ci_id), method="DELETE")
 finally:
     stop()
     shutil.rmtree(work, ignore_errors=True)

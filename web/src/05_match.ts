@@ -156,6 +156,14 @@ function listedParts(job: MatchedJob): { where: string; row: HTMLDivElement } {
     const t = el("span", "tag plain", "graduating " + (a && b ? (a === b ? mon(a) : mon(a) + " to " + mon(b)) : a ? mon(a) + " or later" : "by " + mon(b || 0)));
     t.title = "The graduation dates the post says it accepts.";
     row.append(t);
+    // The resume says when its owner graduates. When that is surely outside what the post accepts, say so on the
+    // card: a high score does not help with a post that will not take the application.
+    const g = resumeGrad;
+    if (g && ((b && g.from > b) || (a && g.to < a))) {
+      const w = el("span", "tag warn", "your resume says " + g.said);
+      w.title = "This post accepts other graduation dates than the one on your resume. Check the post before you apply.";
+      row.append(w);
+    }
   }
   if (job.size) {
     const t = el("span", "tag plain", { startup: "startup or small company", mid: "mid-size company", big: "large company" }[job.size]);
