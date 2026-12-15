@@ -1,0 +1,12 @@
+{
+  "name": "resume-matcher-page",
+  "private": true,
+  "description": "The web page of Resume-Matcher-Engine, in TypeScript. The build writes ../demo.html.",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

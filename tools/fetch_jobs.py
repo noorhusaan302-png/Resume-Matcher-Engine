@@ -734,10 +734,20 @@ def build(records, http, cache, now, days=30, categories=None, limit=0, descript
     return jobs, stats
 
 
+def server_headers():
+    """A server started with --public refuses writes, except from its own helper. It puts a secret in
+    RME_ADMIN_TOKEN before it starts this script, and the secret goes along with every request."""
+    h = {"Content-Type": "application/json"}
+    token = os.environ.get("RME_ADMIN_TOKEN", "")
+    if token:
+        h["X-Admin-Token"] = token
+    return h
+
+
 def _call(base, path, body=None, method=None, timeout=120):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(base.rstrip("/") + path, data=data, method=method or ("POST" if data else "GET"),
-                                 headers={"Content-Type": "application/json"})
+                                 headers=server_headers())
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read().decode() or "{}")

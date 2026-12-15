@@ -12,8 +12,8 @@
 :root{
 --bg:#0b0d13;--panel:#11141d;--ink:#e7eaf3;--muted:#8a91a6;--faint:#5b6277;--rule:#1e2330;--accent:#8ea6ff;--accent-soft:rgba(142,166,255,.12);--bad:#ff9d8a;--hl:rgba(255,214,10,.22);--hl-strong:rgba(255,214,10,.42);--hl-edge:#ffd60a;--gold:#b59a48;--ok:#6fd6a0;--ok-soft:rgba(96,211,148,.14);--mid:#d9bd62;--mid-soft:rgba(232,196,77,.14);--bad-soft:rgba(255,157,138,.12);--gold-soft:rgba(181,154,72,.12);
 --display:'Bricolage Grotesque',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f6f7fa;--panel:#ffffff;--ink:#0d1017;--muted:#555d72;--faint:#8891a6;--rule:#dfe3ec;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}}
-:root[data-theme="light"]{--bg:#f6f7fa;--panel:#ffffff;--ink:#0d1017;--muted:#555d72;--faint:#8891a6;--rule:#dfe3ec;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f8f7f3;--panel:#ffffff;--ink:#1b1a17;--muted:#5a574f;--faint:#8b877d;--rule:#e6e3da;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}}
+:root[data-theme="light"]{--bg:#f8f7f3;--panel:#ffffff;--ink:#1b1a17;--muted:#5a574f;--faint:#8b877d;--rule:#e6e3da;--accent:#3350d6;--accent-soft:rgba(51,80,214,.08);--bad:#b3391f;--hl:#fff3a3;--hl-strong:#ffe24a;--hl-edge:#c79a00;--gold:#7d6418;--ok:#17754a;--ok-soft:rgba(23,117,74,.1);--mid:#7d6418;--mid-soft:rgba(125,100,24,.12);--bad-soft:rgba(179,57,31,.09);--gold-soft:rgba(125,100,24,.1);color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 var(--body);padding-block:0 80px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
 background-image:radial-gradient(900px 500px at 85% -5%,var(--accent-soft),transparent 70%);background-repeat:no-repeat}
@@ -349,6 +349,9 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 @media (hover:hover) and (pointer:fine){.tab,.x,summary{cursor:var(--cur-link)}}
 
 /* bulk upload: two pickers, then one card per batch with its progress, failed list and results */
+/* a public server (--public): only matching against the internship list, so the boxes for adding jobs and bulk uploads are not shown */
+body.public #jpanel,body.public .many,body.public #bulk{display:none}
+body.public .bench{grid-template-columns:1fr}
 .bulk{margin-top:44px}
 .bulk:not(:has(#batches>*)){margin-top:0}.bulk:not(:has(#batches>*)) .eyebrow{display:none}
 .many{margin-top:auto;border-top:1px solid var(--rule);padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
@@ -406,6 +409,16 @@ footer p{max-width:none;flex:1 1 100%;margin:0;line-height:1.7}
 .card .top{grid-template-columns:1fr auto}.rank{display:none}
 nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 }
+/* ---- feel. Light mode is white cards on warm paper. What moves on a click shares one short duration and one curve,
+   and a pressed control gives a little. The best match is tinted with the accent so the eye lands on it first. */
+:root{--t:150ms;--ease:cubic-bezier(.2,0,0,1)}
+.btn,.applybtn,.hlbtn,.markbtn,.chip,.tab,.manybtn,.file .thumb{transition-duration:var(--t);transition-timing-function:var(--ease)}
+.btn:active:not(:disabled),.applybtn:active,.hlbtn:active:not(:disabled),.markbtn:active,.chip:active,.tab:active,.manybtn:active:not(:disabled){transform:scale(.97)}
+.card{transition:border-color var(--t) var(--ease),box-shadow var(--t) var(--ease)}
+.card:hover{border-color:color-mix(in srgb,var(--accent) 30%,var(--rule))}
+.card.best{background:color-mix(in srgb,var(--accent) 5%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 26%,var(--rule))}
+.card .fit b{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.btn:active,.applybtn:active,.hlbtn:active,.markbtn:active,.chip:active,.tab:active,.manybtn:active{transform:none}}
 </style>
 </head>
 <body>
@@ -422,6 +435,7 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 <h1 id="h1m">Resume-Matcher-<span>Engine</span></h1>
 <h1 id="h1g" hidden>GPT-2 <span>Engine</span></h1>
 <p class="lede" id="ledem">Paste a resume and the job posts you are looking at. It reads every requirement, finds the line in the resume that answers it, and ranks the jobs by fit. The model runs on an engine written in <b>C++ and CUDA</b>, with no PyTorch and no libraries.</p>
+<p class="lede" id="ledep" hidden>Add your resume and press Match. It is compared with every internship that is open right now: each requirement is read, the line of your resume that answers it is found, and the jobs are ranked by fit. Your resume is not kept on the server. The model runs on an engine written in <b>C++ and CUDA</b>, with no PyTorch and no libraries.</p>
 <p class="lede" id="ledeg" hidden>No PyTorch and no libraries. <b>C++ and CUDA</b> the whole way down, from the tokenizer to the GPU kernels. Start a sentence and it finishes it.</p>
 </header>
 
@@ -558,1695 +572,2156 @@ nav{gap:16px}nav .name{flex-basis:100%;margin-right:0}
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
-
-// theme toggle, same code path as the portfolio (view transition when the browser has it)
-(function () {
-  const b = document.querySelector(".theme"), root = document.documentElement;
-  const mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)");
-  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const current = () => root.getAttribute("data-theme") || (mq && mq.matches ? "light" : "dark");
-  const sync = () => b.setAttribute("aria-pressed", current() === "light" ? "true" : "false");
-  function apply(n) {
-    root.setAttribute("data-theme", n);
-    try { localStorage.setItem("theme", n); } catch (e) {}
-    sync();
-  }
-  b.addEventListener("click", () => {
-    const n = current() === "light" ? "dark" : "light";
-    if (reduce) { apply(n); return; }
-    if (document.startViewTransition) { document.startViewTransition(() => apply(n)); return; }
-    root.classList.add("theming");
-    apply(n);
-    setTimeout(() => root.classList.remove("theming"), 400);
-  });
-  sync();
-})();
-
-// sliders
-for (const [id, out, fmt] of [["max", "maxv", v => v], ["temp", "tempv", v => (+v).toFixed(2)], ["topk", "topkv", v => v],
-                              ["fmin", "fminv", v => +v ? Math.round(v * 100) + "%" : "off"]]) {
-  const el = $(id);
-  const show = () => {
-    $(out).textContent = fmt(el.value);
-    el.style.setProperty("--fill", ((el.value - el.min) / (el.max - el.min)) * 100 + "%");
-  };
-  $(id).addEventListener("input", show);
-  show();
+"use strict";
+// What the server sends and takes, as types. The routes are listed at the top of src/server/server.cpp.
+// A field marked ? is only there in some answers (a job from a list has more fields than one typed in).
+// What a caught value says. Anything can be thrown, so it is not always an Error.
+function messageOf(e, otherwise) {
+    return e instanceof Error && e.message ? e.message : otherwise;
 }
 
+// The page's script. Compiled as plain scripts and joined in name order by build.mjs, so a name
+// declared in one file is visible in the others. The types of what the server sends are in 00_api.ts.
+// An element of the page by its id. The ids and what kind of element each is on come from page.html
+// (00_ids.ts), so $("resume").value is known to be there and a mistyped id does not compile.
+function $(id) {
+    const e = document.getElementById(id);
+    if (!e)
+        throw new Error("the page has no #" + id);
+    return e;
+}
+function need(e, what) {
+    if (!e)
+        throw new Error("the page has no " + what);
+    return e;
+}
+// theme toggle, same code path as the portfolio (view transition when the browser has it)
+(function () {
+    const b = need(document.querySelector(".theme"), ".theme"), root = document.documentElement;
+    const mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)");
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const current = () => root.getAttribute("data-theme") || (mq && mq.matches ? "light" : "dark");
+    const sync = () => b.setAttribute("aria-pressed", current() === "light" ? "true" : "false");
+    function apply(n) {
+        root.setAttribute("data-theme", n);
+        try {
+            localStorage.setItem("theme", n);
+        }
+        catch (e) { }
+        sync();
+    }
+    b.addEventListener("click", () => {
+        const n = current() === "light" ? "dark" : "light";
+        if (reduce) {
+            apply(n);
+            return;
+        }
+        if (document.startViewTransition) {
+            document.startViewTransition(() => apply(n));
+            return;
+        }
+        root.classList.add("theming");
+        apply(n);
+        setTimeout(() => root.classList.remove("theming"), 400);
+    });
+    sync();
+})();
+// sliders
+const SLIDERS = [
+    ["max", "maxv", v => v], ["temp", "tempv", v => (+v).toFixed(2)], ["topk", "topkv", v => v],
+    ["fmin", "fminv", v => +v ? Math.round(+v * 100) + "%" : "off"]
+];
+for (const [id, out, fmt] of SLIDERS) {
+    const slider = $(id);
+    const show = () => {
+        $(out).textContent = fmt(slider.value);
+        slider.style.setProperty("--fill", ((+slider.value - +slider.min) / (+slider.max - +slider.min)) * 100 + "%");
+    };
+    slider.addEventListener("input", show);
+    show();
+}
 // example prompts
 $("chips").addEventListener("click", e => {
-  if (e.target.classList.contains("chip")) { $("prompt").value = e.target.textContent; $("prompt").focus(); }
+    const chip = e.target;
+    if (chip instanceof HTMLElement && chip.classList.contains("chip")) {
+        $("prompt").value = chip.textContent || "";
+        $("prompt").focus();
+    }
 });
-
 // the two views: match (resume vs jobs) and generate (GPT-2)
 let server = { gpt2: true, matcher: true, backend: "cpu" };
 function statusLine(view) {
-  if (view === "g") {
-    if (!server.gpt2) return "GPT-2 is not loaded";
-    return server.backend === "cuda" ? "GPT-2 is live · NVIDIA GPU (CUDA)" : "GPT-2 is live · CPU";
-  }
-  if (!server.matcher) return "the matcher is not loaded";
-  return "MiniLM is live · " + (server.embed_backend === "cuda" ? "NVIDIA GPU (CUDA)" : "CPU") +
-    (server.vector_store === "qdrant" ? " · Qdrant vector search" : "");
+    if (view === "g") {
+        if (!server.gpt2)
+            return "GPT-2 is not loaded";
+        return server.backend === "cuda" ? "GPT-2 is live · NVIDIA GPU (CUDA)" : "GPT-2 is live · CPU";
+    }
+    if (!server.matcher)
+        return "the matcher is not loaded";
+    return "MiniLM is live · " + (server.embed_backend === "cuda" ? "NVIDIA GPU (CUDA)" : "CPU") +
+        (server.vector_store === "qdrant" ? " · Qdrant vector search" : "");
 }
 function show(view) {
-  for (const v of ["m", "g"]) {
-    const on = v === view;
-    $("view" + v).hidden = !on; $("h1" + v).hidden = !on; $("lede" + v).hidden = !on; $("foot" + v).hidden = !on;
-    $("tab" + v).setAttribute("aria-selected", on ? "true" : "false");
-  }
-  document.title = (view === "g" ? "GPT-2 Engine" : "Resume-Matcher-Engine") + " | Noor";
-  $("backend").textContent = statusLine(view);
-  $("status").classList.toggle("on", view === "g" ? server.gpt2 : server.matcher);
-  for (const el of document.querySelectorAll("#view" + view + " input[type=range]")) el.dispatchEvent(new Event("input"));
+    for (const v of ["m", "g"]) {
+        const on = v === view;
+        $(`view${v}`).hidden = !on;
+        $(`h1${v}`).hidden = !on;
+        $(`lede${v}`).hidden = !on;
+        $(`foot${v}`).hidden = !on;
+        $(`tab${v}`).setAttribute("aria-selected", on ? "true" : "false");
+    }
+    // On a public server the first lede talks about pasting job posts, which is turned off there.
+    if (server.public)
+        $("ledem").hidden = true;
+    $("ledep").hidden = !(server.public && view === "m");
+    document.title = (view === "g" ? "GPT-2 Engine" : "Resume-Matcher-Engine") + " | Noor";
+    $("backend").textContent = statusLine(view);
+    $("status").classList.toggle("on", view === "g" ? server.gpt2 : server.matcher);
+    for (const slider of document.querySelectorAll("#view" + view + " input[type=range]"))
+        slider.dispatchEvent(new Event("input"));
 }
 let view = "m";
 $("tabm").addEventListener("click", () => show(view = "m"));
 $("tabg").addEventListener("click", () => show(view = "g"));
-
-fetch("/stats").then(r => r.json()).then(s => {
-  server = s;
-  if (!s.matcher && s.gpt2) view = "g";
-  $("tabm").hidden = !s.matcher; $("tabg").hidden = !s.gpt2;
-  document.querySelector(".tabs").hidden = !(s.matcher && s.gpt2);      // one view: no need for tabs
-  show(view);
-  if (s.matcher) loadJobs();
-  if (s.matcher) drawLive(s.job_list);
-  if (s.matcher) readResume();
-  if (s.matcher) loadBulk();
+fetch("/stats").then(r => r.json()).then((s) => {
+    server = s;
+    if (!s.matcher && s.gpt2)
+        view = "g";
+    $("tabm").hidden = !s.matcher;
+    $("tabg").hidden = !s.gpt2;
+    need(document.querySelector(".tabs"), ".tabs").hidden = !(s.matcher && s.gpt2); // one view: no need for tabs
+    // A public server (--public) only matches against the internship list: the boxes for adding jobs and for
+    // bulk uploads would only answer "turned off", so they are not shown.
+    document.body.classList.toggle("public", s.public === true);
+    show(view);
+    if (s.matcher)
+        loadJobs();
+    if (s.matcher)
+        drawLive(s.job_list);
+    if (s.matcher)
+        readResume();
+    if (s.matcher)
+        loadBulk();
 }).catch(() => { $("backend").textContent = "the server is offline"; });
-
 // ---------------------------------------------------------------- matcher
-
 async function api(path, method, body) {
-  const res = await fetch(path, {
-    method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data && data.error ? data.error.message : "server said " + res.status);
-  return data;
+    const res = await fetch(path, {
+        method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok)
+        throw new Error(data && data.error ? data.error.message : "server said " + res.status);
+    return data;
 }
 function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
+    const e = document.createElement(tag);
+    if (cls)
+        e.className = cls;
+    if (text !== undefined)
+        e.textContent = text;
+    return e;
 }
-
+function ctx2d(canvas) {
+    const c = canvas.getContext("2d");
+    if (!c)
+        throw new Error("this browser cannot draw here");
+    return c;
+}
 // the resume stays in this browser between visits
-try { $("resume").value = localStorage.getItem("resume") || ""; } catch (e) {}
+try {
+    $("resume").value = localStorage.getItem("resume") || "";
+}
+catch (e) { }
 const showClear = () => { $("rclear").hidden = !$("resume").value.trim(); };
-$("resume").addEventListener("input", () => { showClear(); try { localStorage.setItem("resume", $("resume").value); } catch (e) {} });
-$("rclear").addEventListener("click", () => {          // wipe the box, the saved copy, and the old results
-  removeResume();                                       // the chosen one; the next one, if any, takes its place
-  if (!$("resume").value) { try { localStorage.removeItem("resume"); } catch (e) {} }
-  $("merr").textContent = "";
-  $("cards").textContent = "";
-  $("results").hidden = true;
-  $("readas").hidden = true;
-  showClear();
+$("resume").addEventListener("input", () => { showClear(); try {
+    localStorage.setItem("resume", $("resume").value);
+}
+catch (e) { } });
+$("rclear").addEventListener("click", () => {
+    removeResume(); // the chosen one; the next one, if any, takes its place
+    if (!$("resume").value) {
+        try {
+            localStorage.removeItem("resume");
+        }
+        catch (e) { }
+    }
+    $("merr").textContent = "";
+    $("cards").textContent = "";
+    $("results").hidden = true;
+    $("readas").hidden = true;
+    showClear();
 });
 showClear();
 
 // ---------------------------------------------------------------- reading files (PDF, Word, text)
 // Files are read here in the browser and only their text is sent to the server.
-
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 let pdfjsReady = null;
-function loadPdfjs() {                       // fetched the first time a PDF is opened
-  if (!pdfjsReady) pdfjsReady = new Promise((ok, fail) => {
-    const sc = document.createElement("script");
-    sc.src = PDFJS + "pdf.min.js";
-    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; ok(window.pdfjsLib); };
-    sc.onerror = () => { pdfjsReady = null; fail(new Error("could not load the PDF reader (needs internet the first time)")); };
-    document.head.append(sc);
-  });
-  return pdfjsReady;
+function loadPdfjs() {
+    if (!pdfjsReady)
+        pdfjsReady = new Promise((ok, fail) => {
+            const sc = document.createElement("script");
+            sc.src = PDFJS + "pdf.min.js";
+            sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; ok(window.pdfjsLib); };
+            sc.onerror = () => { pdfjsReady = null; fail(new Error("could not load the PDF reader (needs internet the first time)")); };
+            document.head.append(sc);
+        });
+    return pdfjsReady;
 }
-
 // Pictures have no text in them, so the letters have to be recognised (OCR).
 const TESS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
 let ocrReady = null;
-function loadOcr() {                         // fetched the first time an image is opened
-  if (!ocrReady) ocrReady = new Promise((ok, fail) => {
-    const sc = document.createElement("script");
-    sc.src = TESS;
-    sc.onload = () => window.Tesseract.createWorker("eng").then(ok, e => { ocrReady = null; fail(new Error("could not start the image reader")); });
-    sc.onerror = () => { ocrReady = null; fail(new Error("could not load the image reader (needs internet the first time)")); };
-    document.head.append(sc);
-  });
-  return ocrReady;
+function loadOcr() {
+    if (!ocrReady)
+        ocrReady = new Promise((ok, fail) => {
+            const sc = document.createElement("script");
+            sc.src = TESS;
+            sc.onload = () => window.Tesseract.createWorker("eng").then(ok, () => { ocrReady = null; fail(new Error("could not start the image reader")); });
+            sc.onerror = () => { ocrReady = null; fail(new Error("could not load the image reader (needs internet the first time)")); };
+            document.head.append(sc);
+        });
+    return ocrReady;
 }
-async function ocr(image) {                  // a File, Blob or canvas
-  const worker = await loadOcr();
-  const { data } = await worker.recognize(image);
-  return (data.text || "").trim();
+async function ocr(image) {
+    const worker = await loadOcr();
+    const { data } = await worker.recognize(image);
+    return (data.text || "").trim();
 }
-
 // A PDF stores loose pieces of text with x,y positions, not lines. Put pieces
 // that share a height on one line, left to right, and add spaces across gaps.
 async function pdfText(buf, info) {
-  const lib = await loadPdfjs();
-  if (info) info.bytes = buf.slice(0);       // our own copy: the PDF reader may take the buffer it is given
-  const doc = await lib.getDocument({ data: buf }).promise;
-  if (doc.numPages > 30) throw new Error("that PDF has " + doc.numPages + " pages, the limit is 30");
-  const out = [], where = [];                // where: one entry per text line, with its box on the page
-  for (let n = 1; n <= doc.numPages; n++) {
-    const page = await doc.getPage(n);
-    const vp = page.getViewport({ scale: 1 });
-    const items = (await page.getTextContent()).items.filter(it => it.str && it.str.trim());
-    const rows = [];
-    for (const it of items) {
-      const x = it.transform[4], y = it.transform[5], h = it.height || 10;
-      let row = rows.find(r => Math.abs(r.y - y) < Math.max(2, h * 0.35));
-      if (!row) rows.push(row = { y, parts: [] });
-      row.parts.push({ x, end: x + it.width, str: it.str, h });
-    }
-    rows.sort((a, b) => b.y - a.y);
-    for (const r of rows) {
-      r.parts.sort((a, b) => a.x - b.x);
-      let line = "", last = null;
-      for (const p of r.parts) {
-        if (last && p.x - last.end > p.h * 0.18 && !line.endsWith(" ") && !p.str.startsWith(" ")) line += " ";
-        line += p.str;
-        last = p;
-      }
-      line = line.replace(/\s+/g, " ").trim();
-      out.push(line);
-      // The box as fractions of the page, so it still fits when the page is drawn at any size.
-      const x0 = r.parts[0].x, x1 = Math.max(...r.parts.map(p => p.end)), h = Math.max(...r.parts.map(p => p.h));
-      const a = vp.convertToViewportPoint(x0, r.y + h * 0.86), b = vp.convertToViewportPoint(x1, r.y - h * 0.26);
-      where.push({ page: n, text: line, l: Math.min(a[0], b[0]) / vp.width, t: Math.min(a[1], b[1]) / vp.height,
-                   w: Math.abs(b[0] - a[0]) / vp.width, h: Math.abs(b[1] - a[1]) / vp.height });
-    }
-    out.push("");
-  }
-  if (info && where.length) info.pdf = { doc, rows: where, pages: {} };
-  let text = out.join("\n").trim();
-  if (!text) {                               // a scan: every page is a picture. Draw each page and read it.
-    if (doc.numPages > 5) throw new Error("that PDF is a scan with " + doc.numPages + " pages, the limit for scans is 5");
-    const pages = [];
+    const lib = await loadPdfjs();
+    if (info)
+        info.bytes = buf.slice(0); // our own copy: the PDF reader may take the buffer it is given
+    const doc = await lib.getDocument({ data: buf }).promise;
+    if (doc.numPages > 30)
+        throw new Error("that PDF has " + doc.numPages + " pages, the limit is 30");
+    const out = [], where = []; // where: one entry per text line, with its box on the page
     for (let n = 1; n <= doc.numPages; n++) {
-      const page = await doc.getPage(n);
-      const vp = page.getViewport({ scale: 2 });
-      const canvas = document.createElement("canvas");
-      canvas.width = vp.width; canvas.height = vp.height;
-      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
-      pages.push(await ocr(canvas));
+        const page = await doc.getPage(n);
+        const vp = page.getViewport({ scale: 1 });
+        const items = (await page.getTextContent()).items.filter(it => it.str && it.str.trim());
+        const rows = [];
+        for (const it of items) {
+            const x = it.transform[4], y = it.transform[5], h = it.height || 10;
+            let row = rows.find(r => Math.abs(r.y - y) < Math.max(2, h * 0.35));
+            if (!row)
+                rows.push(row = { y, parts: [] });
+            row.parts.push({ x, end: x + it.width, str: it.str, h });
+        }
+        rows.sort((a, b) => b.y - a.y);
+        for (const r of rows) {
+            r.parts.sort((a, b) => a.x - b.x);
+            let line = "";
+            let last = null;
+            for (const p of r.parts) {
+                if (last && p.x - last.end > p.h * 0.18 && !line.endsWith(" ") && !p.str.startsWith(" "))
+                    line += " ";
+                line += p.str;
+                last = p;
+            }
+            line = line.replace(/\s+/g, " ").trim();
+            out.push(line);
+            // The box as fractions of the page, so it still fits when the page is drawn at any size.
+            const x0 = r.parts[0].x, x1 = Math.max(...r.parts.map(p => p.end)), h = Math.max(...r.parts.map(p => p.h));
+            const a = vp.convertToViewportPoint(x0, r.y + h * 0.86), b = vp.convertToViewportPoint(x1, r.y - h * 0.26);
+            where.push({ page: n, text: line, l: Math.min(a[0], b[0]) / vp.width, t: Math.min(a[1], b[1]) / vp.height,
+                w: Math.abs(b[0] - a[0]) / vp.width, h: Math.abs(b[1] - a[1]) / vp.height });
+        }
+        out.push("");
     }
-    text = pages.join("\n\n").trim();
-  }
-  return text;
+    if (info && where.length)
+        info.pdf = { doc, rows: where, pages: {} };
+    let text = out.join("\n").trim();
+    if (!text) { // a scan: every page is a picture. Draw each page and read it.
+        if (doc.numPages > 5)
+            throw new Error("that PDF is a scan with " + doc.numPages + " pages, the limit for scans is 5");
+        const pages = [];
+        for (let n = 1; n <= doc.numPages; n++) {
+            const page = await doc.getPage(n);
+            const vp = page.getViewport({ scale: 2 });
+            const canvas = document.createElement("canvas");
+            canvas.width = vp.width;
+            canvas.height = vp.height;
+            await page.render({ canvasContext: ctx2d(canvas), viewport: vp }).promise;
+            pages.push(await ocr(canvas));
+        }
+        text = pages.join("\n\n").trim();
+    }
+    return text;
 }
-
 // A .docx is a zip file. The text is in word/document.xml inside it.
 async function docxText(buf) {
-  const v = new DataView(buf), bytes = new Uint8Array(buf);
-  let eocd = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 66000); i--)
-    if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error("that does not look like a Word file");
-  let p = v.getUint32(eocd + 16, true);
-  const count = v.getUint16(eocd + 10, true);
-  for (let k = 0; k < count && p + 46 <= bytes.length; k++) {
-    if (v.getUint32(p, true) !== 0x02014b50) break;
-    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
-    const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true);
-    const local = v.getUint32(p + 42, true);
-    const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nlen));
-    p += 46 + nlen + xlen + clen;
-    if (name !== "word/document.xml") continue;
-    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
-    const raw = bytes.subarray(start, start + csize);
-    let xml;
-    if (method === 0) xml = new TextDecoder().decode(raw);
-    else if (method === 8 && window.DecompressionStream) {
-      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-      xml = await new Response(stream).text();
-    } else throw new Error("this browser cannot open Word files, save it as PDF instead");
-    const dom = new DOMParser().parseFromString(xml, "application/xml");
-    const lines = [];
-    for (const para of dom.getElementsByTagName("w:p")) {
-      let line = "";
-      const walk = node => {
-        for (const c of node.childNodes) {
-          if (c.nodeName === "w:t") line += c.textContent;
-          else if (c.nodeName === "w:tab") line += " ";
-          else if (c.nodeName === "w:br" || c.nodeName === "w:cr") line += "\n";
-          else walk(c);
+    const v = new DataView(buf), bytes = new Uint8Array(buf);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 66000); i--)
+        if (v.getUint32(i, true) === 0x06054b50) {
+            eocd = i;
+            break;
         }
-      };
-      walk(para);
-      const numbered = para.getElementsByTagName("w:numPr").length > 0;
-      if (line.trim()) lines.push((numbered ? "• " : "") + line.trim());
+    if (eocd < 0)
+        throw new Error("that does not look like a Word file");
+    let p = v.getUint32(eocd + 16, true);
+    const count = v.getUint16(eocd + 10, true);
+    for (let k = 0; k < count && p + 46 <= bytes.length; k++) {
+        if (v.getUint32(p, true) !== 0x02014b50)
+            break;
+        const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+        const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true);
+        const local = v.getUint32(p + 42, true);
+        const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nlen));
+        p += 46 + nlen + xlen + clen;
+        if (name !== "word/document.xml")
+            continue;
+        const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+        const raw = bytes.subarray(start, start + csize);
+        let xml;
+        if (method === 0)
+            xml = new TextDecoder().decode(raw);
+        else if (method === 8 && window.DecompressionStream) {
+            const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+            xml = await new Response(stream).text();
+        }
+        else
+            throw new Error("this browser cannot open Word files, save it as PDF instead");
+        const dom = new DOMParser().parseFromString(xml, "application/xml");
+        const lines = [];
+        for (const para of dom.getElementsByTagName("w:p")) {
+            let line = "";
+            const walk = (node) => {
+                for (const c of node.childNodes) {
+                    if (c.nodeName === "w:t")
+                        line += c.textContent;
+                    else if (c.nodeName === "w:tab")
+                        line += " ";
+                    else if (c.nodeName === "w:br" || c.nodeName === "w:cr")
+                        line += "\n";
+                    else
+                        walk(c);
+                }
+            };
+            walk(para);
+            const numbered = para.getElementsByTagName("w:numPr").length > 0;
+            if (line.trim())
+                lines.push((numbered ? "• " : "") + line.trim());
+        }
+        return lines.join("\n");
     }
-    return lines.join("\n");
-  }
-  throw new Error("that Word file has no document text");
+    throw new Error("that Word file has no document text");
 }
-
 async function fileText(file, info) {
-  if (file.size > 10 * 1024 * 1024) throw new Error("that file is over 10 MB");
-  const name = file.name.toLowerCase();
-  const buf = await file.arrayBuffer();
-  const head = new Uint8Array(buf.slice(0, 4));
-  if (name.endsWith(".pdf") || (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46)) {
-    const t = await pdfText(buf, info);
-    if (!t) throw new Error("could not find any text in that PDF");
-    return t;
-  }
-  const png = head[0] === 0x89 && head[1] === 0x50, jpg = head[0] === 0xff && head[1] === 0xd8;
-  if (png || jpg || file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp)$/.test(name)) {
-    if (/\.(heic|heif)$/.test(name) || /hei[cf]/.test(file.type)) throw new Error("HEIC photos are not supported, export it as JPG or PNG");
-    let t;
-    try { t = await ocr(file); } catch (e) { throw new Error(/image reader/.test(e.message) ? e.message : "could not read that image"); }
-    if (!t) throw new Error("could not find any text in that image");
-    return t;
-  }
-  if (name.endsWith(".docx")) return docxText(buf);
-  if (name.endsWith(".doc")) throw new Error("old .doc files are not supported, save it as .docx or PDF");
-  if (head[0] === 0x50 && head[1] === 0x4b) return docxText(buf);
-  return new TextDecoder().decode(buf);
+    if (file.size > 10 * 1024 * 1024)
+        throw new Error("that file is over 10 MB");
+    const name = file.name.toLowerCase();
+    const buf = await file.arrayBuffer();
+    const head = new Uint8Array(buf.slice(0, 4));
+    if (name.endsWith(".pdf") || (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46)) {
+        const t = await pdfText(buf, info);
+        if (!t)
+            throw new Error("could not find any text in that PDF");
+        return t;
+    }
+    const png = head[0] === 0x89 && head[1] === 0x50, jpg = head[0] === 0xff && head[1] === 0xd8;
+    if (png || jpg || file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp)$/.test(name)) {
+        if (/\.(heic|heif)$/.test(name) || /hei[cf]/.test(file.type))
+            throw new Error("HEIC photos are not supported, export it as JPG or PNG");
+        let t;
+        try {
+            t = await ocr(file);
+        }
+        catch (e) {
+            const why = messageOf(e, "");
+            throw new Error(/image reader/.test(why) ? why : "could not read that image");
+        }
+        if (!t)
+            throw new Error("could not find any text in that image");
+        return t;
+    }
+    if (name.endsWith(".docx"))
+        return docxText(buf);
+    if (name.endsWith(".doc"))
+        throw new Error("old .doc files are not supported, save it as .docx or PDF");
+    if (head[0] === 0x50 && head[1] === 0x4b)
+        return docxText(buf);
+    return new TextDecoder().decode(buf);
 }
-
 // Can this kind of file be read? While dragging, the browser only tells us the type.
 function kindOf(type) {
-  if (type === "application/pdf") return "PDF";
-  if (type.startsWith("image/")) return /hei[cf]/.test(type) ? null : "image";
-  if (type.includes("wordprocessingml")) return "Word file";
-  if (type.startsWith("text/") || type === "") return "file";
-  return null;
+    if (type === "application/pdf")
+        return "PDF";
+    if (type.startsWith("image/"))
+        return /hei[cf]/.test(type) ? null : "image";
+    if (type.includes("wordprocessingml"))
+        return "Word file";
+    if (type.startsWith("text/") || type === "")
+        return "file";
+    return null;
 }
-function hasFiles(e) { return e.dataTransfer && [...e.dataTransfer.types].includes("Files"); }
-
-// one "add a file" button per panel, and the whole panel takes a dropped file
+function hasFiles(e) { return !!e.dataTransfer && [...e.dataTransfer.types].includes("Files"); }
 function attachFile(panel, box, button, picker, errId, limit, after, direct) {
-  const label = $(button).querySelector("span"), p = $(panel);
-  const take = async file => {
-    if (!file) return;
-    $(errId).textContent = "";
-    const old = label.textContent;
-    label.textContent = "reading " + (file.name.length > 24 ? file.name.slice(0, 22) + "…" : file.name);
-    $(button).classList.add("busy");
-    $(button).disabled = true;
-    try {
-      const info = {};
-      let t = (await fileText(file, info)).replace(/\r\n?/g, "\n");
-      if (t.length > limit) { t = t.slice(0, limit); $(errId).textContent = "that file was long, kept the first " + limit + " characters"; }
-      if (direct) await direct(file, t, info);             // the panel keeps the file itself (see "documents" below)
-      else {
-        $(box).value = t;
-        $(box).dispatchEvent(new Event("input"));
-        if (after) after(file, info, t);
-      }
-      label.textContent = "added " + (file.name.length > 24 ? file.name.slice(0, 22) + "…" : file.name);
-      setTimeout(() => { label.textContent = old; }, 2500);
-    } catch (e) { $(errId).textContent = e.message || "could not read that file"; label.textContent = old; }
-    $(button).classList.remove("busy");
-    $(button).disabled = false;
-    $(picker).value = "";
-  };
-  $(button).addEventListener("click", () => $(picker).click());
-  const takeAll = async files => { for (const f of files) await take(f); };     // one after the other, in the order picked
-  $(picker).addEventListener("change", () => takeAll([...$(picker).files]));
-
-  let depth = 0;                             // dragenter/leave fire for every child, so count them
-  const over = p.querySelector(".dropover b"), sub = p.querySelector(".dropover span");
-  p.addEventListener("dragenter", e => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    depth++;
-    const item = e.dataTransfer.items && e.dataTransfer.items[0];
-    const kind = item ? kindOf(item.type) : "file";
-    p.classList.add("over");
-    p.classList.toggle("bad", !kind);
-    over.textContent = kind ? "Drop the " + kind + " here" : "Can't read that kind of file";
-    sub.textContent = kind ? "it gets added to this box" : "use a PDF, Word file, image or text file";
-  });
-  p.addEventListener("dragover", e => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = p.classList.contains("bad") ? "none" : "copy"; } });
-  p.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; p.classList.remove("over", "bad"); } });
-  p.addEventListener("drop", e => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    depth = 0;
-    const bad = p.classList.contains("bad");
-    p.classList.remove("over", "bad");
-    if (!bad) takeAll([...e.dataTransfer.files]);
-  });
+    const label = need($(button).querySelector("span"), "label on #" + button), p = $(panel);
+    const take = async (file) => {
+        if (!file)
+            return;
+        $(errId).textContent = "";
+        const old = label.textContent;
+        label.textContent = "reading " + (file.name.length > 24 ? file.name.slice(0, 22) + "…" : file.name);
+        $(button).classList.add("busy");
+        $(button).disabled = true;
+        try {
+            const info = {};
+            let t = (await fileText(file, info)).replace(/\r\n?/g, "\n");
+            if (t.length > limit) {
+                t = t.slice(0, limit);
+                $(errId).textContent = "that file was long, kept the first " + limit + " characters";
+            }
+            if (direct)
+                await direct(file, t, info); // the panel keeps the file itself (see "documents" below)
+            else {
+                $(box).value = t;
+                $(box).dispatchEvent(new Event("input"));
+                if (after)
+                    after(file, info, t);
+            }
+            label.textContent = "added " + (file.name.length > 24 ? file.name.slice(0, 22) + "…" : file.name);
+            setTimeout(() => { label.textContent = old; }, 2500);
+        }
+        catch (e) {
+            $(errId).textContent = messageOf(e, "could not read that file");
+            label.textContent = old;
+        }
+        $(button).classList.remove("busy");
+        $(button).disabled = false;
+        $(picker).value = "";
+    };
+    $(button).addEventListener("click", () => $(picker).click());
+    const takeAll = async (files) => { for (const f of files)
+        await take(f); }; // one after the other, in the order picked
+    $(picker).addEventListener("change", () => takeAll([...($(picker).files || [])]));
+    let depth = 0; // dragenter/leave fire for every child, so count them
+    const over = need(p.querySelector(".dropover b"), ".dropover b"), sub = need(p.querySelector(".dropover span"), ".dropover span");
+    p.addEventListener("dragenter", e => {
+        if (!hasFiles(e))
+            return;
+        e.preventDefault();
+        depth++;
+        const item = e.dataTransfer.items && e.dataTransfer.items[0];
+        const kind = item ? kindOf(item.type) : "file";
+        p.classList.add("over");
+        p.classList.toggle("bad", !kind);
+        over.textContent = kind ? "Drop the " + kind + " here" : "Can't read that kind of file";
+        sub.textContent = kind ? "it gets added to this box" : "use a PDF, Word file, image or text file";
+    });
+    p.addEventListener("dragover", e => { if (hasFiles(e)) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = p.classList.contains("bad") ? "none" : "copy";
+    } });
+    p.addEventListener("dragleave", () => { if (--depth <= 0) {
+        depth = 0;
+        p.classList.remove("over", "bad");
+    } });
+    p.addEventListener("drop", e => {
+        if (!hasFiles(e))
+            return;
+        e.preventDefault();
+        depth = 0;
+        const bad = p.classList.contains("bad");
+        p.classList.remove("over", "bad");
+        if (!bad)
+            takeAll([...e.dataTransfer.files]);
+    });
 }
 // While a file is being dragged anywhere over the page, both panels show they take files.
 // A file dropped outside them is ignored (the browser would otherwise open it and leave the page).
 (function () {
-  let depth = 0;
-  const mark = on => { for (const id of ["rpanel", "jpanel"]) $(id).classList.toggle("cando", on); };
-  window.addEventListener("dragenter", e => { if (hasFiles(e)) { depth++; mark(true); } });
-  window.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; mark(false); } });
-  window.addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
-  window.addEventListener("drop", e => { if (hasFiles(e)) e.preventDefault(); depth = 0; mark(false); });
+    let depth = 0;
+    const mark = (on) => { for (const id of ["rpanel", "jpanel"])
+        $(id).classList.toggle("cando", on); };
+    window.addEventListener("dragenter", e => { if (hasFiles(e)) {
+        depth++;
+        mark(true);
+    } });
+    window.addEventListener("dragleave", () => { if (--depth <= 0) {
+        depth = 0;
+        mark(false);
+    } });
+    window.addEventListener("dragover", e => { if (hasFiles(e))
+        e.preventDefault(); });
+    window.addEventListener("drop", e => { if (hasFiles(e))
+        e.preventDefault(); depth = 0; mark(false); });
 })();
+
 // ---------------------------------------------------------------- documents (resumes and job posts as files)
 // Both panels show what was added as small page icons. A PDF is shown as the PDF itself, never
 // retyped: the icon is its first page, the preview under the icons is that page, and a click opens
 // the whole thing. Everything here is kept in this browser only (IndexedDB), never sent anywhere.
 // The server still only ever gets text.
 function shelf(mode) {
-  return new Promise((ok, fail) => {
-    const open = indexedDB.open("resume-matcher", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("kv");
-    open.onsuccess = () => ok(open.result.transaction("kv", mode).objectStore("kv"));
-    open.onerror = () => fail(open.error);
-  });
+    return new Promise((ok, fail) => {
+        const open = indexedDB.open("resume-matcher", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("kv");
+        open.onsuccess = () => ok(open.result.transaction("kv", mode).objectStore("kv"));
+        open.onerror = () => fail(open.error);
+    });
 }
 async function kvGet(key) {
-  try {
-    const sh = await shelf("readonly");
-    return await new Promise(ok => { const g = sh.get(key); g.onsuccess = () => ok(g.result === undefined ? null : g.result); g.onerror = () => ok(null); });
-  } catch (e) { return null; }
+    try {
+        const sh = await shelf("readonly");
+        return await new Promise(ok => { const g = sh.get(key); g.onsuccess = () => ok(g.result === undefined ? null : g.result); g.onerror = () => ok(null); });
+    }
+    catch (e) {
+        return null;
+    }
 }
 async function kvSet(key, value) {
-  try { const sh = await shelf("readwrite"); if (value === null) sh.delete(key); else sh.put(value, key); } catch (e) {}
+    try {
+        const sh = await shelf("readwrite");
+        if (value === null)
+            sh.delete(key);
+        else
+            sh.put(value, key);
+    }
+    catch (e) { }
 }
-
 // A PDF read into what the page needs: its pdf.js document and where every line sits (see pdfText).
-const parsedPdfs = new Map();                 // bytes -> promise of that
+const parsedPdfs = new Map(); // bytes -> promise of that
 function parsePdf(bytes) {
-  if (!parsedPdfs.has(bytes)) parsedPdfs.set(bytes, (async () => { const info = {}; await pdfText(bytes.slice(0), info); return info.pdf || null; })().catch(() => null));
-  return parsedPdfs.get(bytes);
+    let known = parsedPdfs.get(bytes);
+    if (!known) {
+        known = (async () => { const info = {}; await pdfText(bytes.slice(0), info); return info.pdf || null; })().catch(() => null);
+        parsedPdfs.set(bytes, known);
+    }
+    return known;
 }
-async function pdfThumb(pdf) {                // first page, small, for the icon
-  try {
-    const page = await pdf.doc.getPage(1), base = page.getViewport({ scale: 1 });
-    const vp = page.getViewport({ scale: 220 / base.width });
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
-    await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
-    return canvas.toDataURL("image/jpeg", 0.82);
-  } catch (e) { return ""; }
+async function pdfThumb(pdf) {
+    try {
+        const page = await pdf.doc.getPage(1), base = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: 220 / base.width });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        await page.render({ canvasContext: ctx2d(canvas), viewport: vp }).promise;
+        return canvas.toDataURL("image/jpeg", 0.82);
+    }
+    catch (e) {
+        return "";
+    }
 }
 function fileTile(label, thumb, on, title) {
-  const b = el("button", "file" + (on ? " on" : ""));
-  b.type = "button";
-  b.title = title;
-  b.setAttribute("aria-pressed", on ? "true" : "false");
-  const t = el("span", "thumb" + (thumb ? "" : " text"));
-  if (thumb) t.style.backgroundImage = "url(" + thumb + ")";
-  b.append(t, el("span", "nm", label));
-  return b;
+    const b = el("button", "file" + (on ? " on" : ""));
+    b.type = "button";
+    b.title = title;
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    const t = el("span", "thumb" + (thumb ? "" : " text"));
+    if (thumb)
+        t.style.backgroundImage = "url(" + thumb + ")";
+    b.append(t, el("span", "nm", label));
+    return b;
 }
 function addTile(label, picker) {
-  const b = el("button", "file add");
-  b.type = "button";
-  b.append(el("span", "thumb", "+"), el("span", "nm", label));
-  b.addEventListener("click", () => $(picker).click());
-  return b;
+    const b = el("button", "file add");
+    b.type = "button";
+    b.append(el("span", "thumb", "+"), el("span", "nm", label));
+    b.addEventListener("click", () => $(picker).click());
+    return b;
 }
 // The whole document, full screen: the same viewer the highlights use, without the side panel.
 async function openDoc(name, bytes, text, opener) {
-  const v = viewerParts(), run = ++v.run;
-  v.opener = opener;
-  v.root.classList.add("plain");
-  v.name.textContent = name;
-  v.job.textContent = "";
-  v.tag.textContent = "";
-  v.sheets.textContent = "";
-  v.side.textContent = "";
-  v.root.classList.add("on");
-  document.documentElement.style.overflow = "hidden";
-  v.sheets.scrollTop = 0;
-  v.x.focus();
-  const pdf = bytes ? await parsePdf(bytes) : null;
-  if (v.run !== run) return;
-  if (!pdf) { const pre = el("div", "textsheet", text || "Nothing to show."); pre.style.whiteSpace = "pre-wrap"; v.sheets.append(pre); return; }
-  for (let p = 1; p <= Math.min(pdf.doc.numPages, 30); p++) {
-    const src = await pdfPageImage(pdf, p);
-    if (v.run !== run) return;
-    const sheet = el("div", "pdfpage"), img = el("img");
-    img.alt = "Page " + p + " of " + name;
-    img.src = src;
-    sheet.append(img);
-    v.sheets.append(sheet);
-  }
+    const v = viewerParts(), run = ++v.run;
+    v.opener = opener;
+    v.root.classList.add("plain");
+    v.name.textContent = name;
+    v.job.textContent = "";
+    v.tag.textContent = "";
+    v.sheets.textContent = "";
+    v.side.textContent = "";
+    v.root.classList.add("on");
+    document.documentElement.style.overflow = "hidden";
+    v.sheets.scrollTop = 0;
+    v.x.focus();
+    const pdf = bytes ? await parsePdf(bytes) : null;
+    if (v.run !== run)
+        return;
+    if (!pdf) {
+        const pre = el("div", "textsheet", text || "Nothing to show.");
+        pre.style.whiteSpace = "pre-wrap";
+        v.sheets.append(pre);
+        return;
+    }
+    for (let p = 1; p <= Math.min(pdf.doc.numPages, 30); p++) {
+        const src = await pdfPageImage(pdf, p);
+        if (v.run !== run)
+            return;
+        const sheet = el("div", "pdfpage"), img = el("img");
+        img.alt = "Page " + p + " of " + name;
+        img.src = src;
+        sheet.append(img);
+        v.sheets.append(sheet);
+    }
 }
-
 // ---- resumes. The text box stays the thing that gets matched; choosing a resume fills it.
 // `resumePdf` is the chosen resume's PDF, and only counts while the box still holds its text.
 let resumePdf = null;
-const R = { list: [], sel: null, asText: false, setting: false };     // list items: { id, name, text, bytes, thumb }
+const R = { list: [], sel: null, asText: false, setting: false }; // list items: { id, name, text, bytes, thumb }
 const MAX_RESUMES = 20;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const chosen = () => R.list.find(r => r.id === R.sel) || null;
 function saveResumes() { kvSet("resumes", R.list); kvSet("resumeSel", R.sel); }
-function setBox(text) {                       // fill the text box without it counting as typing
-  R.setting = true;
-  $("resume").value = text;
-  $("resume").dispatchEvent(new Event("input"));
-  R.setting = false;
+function setBox(text) {
+    R.setting = true;
+    $("resume").value = text;
+    $("resume").dispatchEvent(new Event("input"));
+    R.setting = false;
 }
 async function chooseResume(id) {
-  R.sel = id;
-  R.asText = false;
-  const r = chosen();
-  resumePdf = null;
-  setBox(r ? r.text : "");
-  drawResumes();
-  kvSet("resumeSel", R.sel);
-  if (r && r.bytes) {
-    const pdf = await parsePdf(r.bytes);
-    if (pdf && R.sel === id) { resumePdf = Object.assign(pdf, { text: r.text, name: r.name }); drawResumes(); }
-  }
+    R.sel = id;
+    R.asText = false;
+    const r = chosen();
+    resumePdf = null;
+    setBox(r ? r.text : "");
+    drawResumes();
+    kvSet("resumeSel", R.sel);
+    if (r && r.bytes) {
+        const pdf = await parsePdf(r.bytes);
+        if (pdf && R.sel === id) {
+            resumePdf = Object.assign(pdf, { text: r.text, name: r.name });
+            drawResumes();
+        }
+    }
 }
 async function addResume(file, text, info) {
-  const r = { id: newId(), name: file.name, text, bytes: info.pdf && info.bytes ? info.bytes : null, thumb: "" };
-  if (r.bytes) { parsedPdfs.set(r.bytes, Promise.resolve(info.pdf)); r.thumb = await pdfThumb(info.pdf); }
-  R.list.push(r);
-  if (R.list.length > MAX_RESUMES) R.list.shift();
-  saveResumes();
-  await chooseResume(r.id);
+    const r = { id: newId(), name: file.name, text, bytes: info.pdf && info.bytes ? info.bytes : null, thumb: "" };
+    if (r.bytes && info.pdf) {
+        parsedPdfs.set(r.bytes, Promise.resolve(info.pdf));
+        r.thumb = await pdfThumb(info.pdf);
+    }
+    R.list.push(r);
+    if (R.list.length > MAX_RESUMES)
+        R.list.shift();
+    saveResumes();
+    await chooseResume(r.id);
 }
 function removeResume() {
-  const i = R.list.findIndex(r => r.id === R.sel);
-  if (i >= 0) R.list.splice(i, 1);
-  const next = R.list[Math.min(i, R.list.length - 1)] || null;
-  saveResumes();
-  chooseResume(next ? next.id : null);
+    const i = R.list.findIndex(r => r.id === R.sel);
+    if (i >= 0)
+        R.list.splice(i, 1);
+    const next = R.list[Math.min(i, R.list.length - 1)] || null;
+    saveResumes();
+    chooseResume(next ? next.id : null);
 }
 function drawResumes() {
-  const r = chosen(), box = $("rfiles");
-  const pdfView = !!(r && r.bytes) && !R.asText;
-  $("rdocs").hidden = !R.list.length;
-  $("rtext").hidden = pdfView;
-  $("rmode").hidden = !(r && r.bytes);
-  $("rmode").textContent = R.asText ? "show the PDF" : "show as text";
-  box.textContent = "";
-  for (const x of R.list) {
-    const b = fileTile(x.name, x.thumb, x.id === R.sel, "Click to use this resume. Double-click to see all of it.");
-    b.addEventListener("click", () => { if (x.id !== R.sel) chooseResume(x.id); });
-    b.addEventListener("dblclick", () => openDoc(x.name, x.bytes, x.text, b));
-    box.append(b);
-  }
-  box.append(addTile("add a resume", "rpick"));
-  $("rname").textContent = r ? r.name : "";
-  $("rinfo").textContent = !r ? "" : r.bytes ? (resumePdf && resumePdf.name === r.name ? count(resumePdf.doc.numPages, "page", "pages") : "PDF") : "text";
-  const prev = $("rprev");
-  prev.hidden = !pdfView;
-  if (pdfView && resumePdf && resumePdf.text === r.text) pdfPageImage(resumePdf, 1).then(src => { if (R.sel === r.id) prev.querySelector("img").src = src; }, () => {});
-  else if (pdfView && r.thumb) prev.querySelector("img").src = r.thumb;       // until the full page is ready
+    const r = chosen(), box = $("rfiles");
+    const pdfView = !!(r && r.bytes) && !R.asText;
+    $("rdocs").hidden = !R.list.length;
+    $("rtext").hidden = pdfView;
+    $("rmode").hidden = !(r && r.bytes);
+    $("rmode").textContent = R.asText ? "show the PDF" : "show as text";
+    box.textContent = "";
+    for (const x of R.list) {
+        const b = fileTile(x.name, x.thumb, x.id === R.sel, "Click to use this resume. Double-click to see all of it.");
+        b.addEventListener("click", () => { if (x.id !== R.sel)
+            chooseResume(x.id); });
+        b.addEventListener("dblclick", () => openDoc(x.name, x.bytes, x.text, b));
+        box.append(b);
+    }
+    box.append(addTile("add a resume", "rpick"));
+    $("rname").textContent = r ? r.name : "";
+    $("rinfo").textContent = !r ? "" : r.bytes ? (resumePdf && resumePdf.name === r.name ? count(resumePdf.doc.numPages, "page", "pages") : "PDF") : "text";
+    const prev = $("rprev"), shot = need(prev.querySelector("img"), "#rprev img");
+    prev.hidden = !pdfView;
+    if (r && pdfView && resumePdf && resumePdf.text === r.text)
+        pdfPageImage(resumePdf, 1).then(src => { if (R.sel === r.id)
+            shot.src = src; }, () => { });
+    else if (r && pdfView && r.thumb)
+        shot.src = r.thumb; // until the full page is ready
 }
-$("rprev").addEventListener("click", () => { const r = chosen(); if (r) openDoc(r.name, r.bytes, r.text, $("rprev")); });
+$("rprev").addEventListener("click", () => { const r = chosen(); if (r)
+    openDoc(r.name, r.bytes, r.text, $("rprev")); });
 $("rmode").addEventListener("click", () => {
-  R.asText = !R.asText;
-  drawResumes();
-  if (!R.asText) return;
-  // Focus put the cursor at the end of the text, and the browser scrolled the box and the page down to it.
-  const t = $("resume");
-  t.focus({ preventScroll: true });
-  t.setSelectionRange(0, 0);
-  t.scrollTop = 0;
+    R.asText = !R.asText;
+    drawResumes();
+    if (!R.asText)
+        return;
+    // Focus put the cursor at the end of the text, and the browser scrolled the box and the page down to it.
+    const t = $("resume");
+    t.focus({ preventScroll: true });
+    t.setSelectionRange(0, 0);
+    t.scrollTop = 0;
 });
 // Typing in the box. A typed-in resume is a resume too, so it gets its own icon. Typing over a PDF
 // does not change the PDF: it makes a text copy, because the PDF would no longer be what is matched.
 $("resume").addEventListener("input", () => {
-  if (R.setting) return;
-  const text = $("resume").value, r = chosen();
-  if (r && !r.bytes) {
-    if (text.trim()) r.text = text;
-    else { R.list.splice(R.list.indexOf(r), 1); R.sel = null; }
-  } else if (text.trim()) {
-    const copy = { id: newId(), name: r ? r.name.replace(/\.[^.]+$/, "") + " (edited)" : "Pasted resume", text, bytes: null, thumb: "" };
-    R.list.push(copy);
-    R.sel = copy.id;
-    R.asText = false;
-    resumePdf = null;
-  } else return;
-  clearTimeout(R.saveTimer);
-  R.saveTimer = setTimeout(saveResumes, 400);
-  drawResumes();
+    if (R.setting)
+        return;
+    const text = $("resume").value, r = chosen();
+    if (r && !r.bytes) {
+        if (text.trim())
+            r.text = text;
+        else {
+            R.list.splice(R.list.indexOf(r), 1);
+            R.sel = null;
+        }
+    }
+    else if (text.trim()) {
+        const copy = { id: newId(), name: r ? r.name.replace(/\.[^.]+$/, "") + " (edited)" : "Pasted resume", text, bytes: null, thumb: "" };
+        R.list.push(copy);
+        R.sel = copy.id;
+        R.asText = false;
+        resumePdf = null;
+    }
+    else
+        return;
+    clearTimeout(R.saveTimer);
+    R.saveTimer = setTimeout(saveResumes, 400);
+    drawResumes();
 });
 attachFile("rpanel", "resume", "rfile", "rpick", "merr", 30000, null, addResume);
-(async () => {                                // on load: bring back what was added before
-  const list = await kvGet("resumes"), sel = await kvGet("resumeSel");
-  if (Array.isArray(list)) R.list = list.filter(r => r && r.id && typeof r.text === "string");
-  if (!R.list.length) {                       // from before resumes were kept as a list
-    const old = await kvGet("resumePdf"), text = $("resume").value;
-    if (old && old.bytes && old.text === text) R.list.push({ id: newId(), name: old.name || "Resume.pdf", text, bytes: old.bytes, thumb: "" });
-    else if (text.trim()) R.list.push({ id: newId(), name: "Pasted resume", text, bytes: null, thumb: "" });
-    kvSet("resumePdf", null);
-  }
-  if (!R.list.length) { drawResumes(); return; }
-  for (const r of R.list) if (r.bytes && !r.thumb) { const pdf = await parsePdf(r.bytes); if (pdf) r.thumb = await pdfThumb(pdf); }
-  saveResumes();
-  await chooseResume(R.list.some(r => r.id === sel) ? sel : R.list[0].id);
+(async () => {
+    const list = await kvGet("resumes"), sel = await kvGet("resumeSel");
+    if (Array.isArray(list))
+        R.list = list.filter(r => r && r.id && typeof r.text === "string");
+    if (!R.list.length) { // from before resumes were kept as a list
+        const old = await kvGet("resumePdf"), text = $("resume").value;
+        if (old && old.bytes && old.text === text)
+            R.list.push({ id: newId(), name: old.name || "Resume.pdf", text, bytes: old.bytes, thumb: "" });
+        else if (text.trim())
+            R.list.push({ id: newId(), name: "Pasted resume", text, bytes: null, thumb: "" });
+        kvSet("resumePdf", null);
+    }
+    if (!R.list.length) {
+        drawResumes();
+        return;
+    }
+    for (const r of R.list)
+        if (r.bytes && !r.thumb) {
+            const pdf = await parsePdf(r.bytes);
+            if (pdf)
+                r.thumb = await pdfThumb(pdf);
+        }
+    saveResumes();
+    await chooseResume(sel && R.list.some(r => r.id === sel) ? sel : R.list[0].id);
 })();
-
 // ---- job posts. The server keeps the jobs (as text). This browser keeps the file each one came from.
-const J = { docs: {}, sel: null, jobs: [], form: false };              // docs: job id -> { name, text, bytes, thumb }
+const J = { docs: {}, sel: null, jobs: [], form: false }; // docs: job id -> { name, text, bytes, thumb }
 async function addJobFile(file, text, info) {
-  const title = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 120) || "Job post";
-  const job = await api("/v1/jobs", "POST", { title, company: "", url: "", text });
-  const d = { name: file.name, text, bytes: info.pdf && info.bytes ? info.bytes : null, thumb: "" };
-  if (d.bytes) { parsedPdfs.set(d.bytes, Promise.resolve(info.pdf)); d.thumb = await pdfThumb(info.pdf); }
-  J.docs[job.id] = d;
-  J.sel = job.id;
-  kvSet("jobDocs", J.docs);
-  await loadJobs();
+    const title = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 120) || "Job post";
+    const job = await api("/v1/jobs", "POST", { title, company: "", url: "", text });
+    const d = { name: file.name, text, bytes: info.pdf && info.bytes ? info.bytes : null, thumb: "" };
+    if (d.bytes && info.pdf) {
+        parsedPdfs.set(d.bytes, Promise.resolve(info.pdf));
+        d.thumb = await pdfThumb(info.pdf);
+    }
+    J.docs[job.id] = d;
+    J.sel = job.id;
+    kvSet("jobDocs", J.docs);
+    await loadJobs();
 }
 function drawJobs() {
-  const jobs = J.jobs, box = $("jfiles");
-  if (!jobs.some(j => j.id === J.sel)) J.sel = jobs.length ? jobs[0].id : null;
-  const j = jobs.find(x => x.id === J.sel) || null, d = j ? J.docs[j.id] : null;
-  $("jdocs").hidden = !jobs.length;
-  $("jform").hidden = !!jobs.length && !J.form;
-  $("jmode").hidden = !jobs.length;
-  $("jmode").textContent = J.form ? "hide the form" : "add as text";
-  const all = jobs.length + (J.listed || 0);                 // the listed jobs are matched too, they are just not shown as tiles
-  $("mnote").textContent = all ? "against " + count(all, "saved job", "saved jobs") : "";
-  box.textContent = "";
-  for (const x of jobs) {
-    const xd = J.docs[x.id];
-    const b = fileTile(xd ? xd.name : x.title, xd ? xd.thumb : "", x.id === J.sel, "Click to look at this job post. Double-click to see all of it.");
-    b.addEventListener("click", () => { J.sel = x.id; drawJobs(); });
-    b.addEventListener("dblclick", () => openDoc(xd ? xd.name : x.title, xd && xd.bytes, xd ? xd.text : "", b));
-    box.append(b);
-  }
-  box.append(addTile("add a job", "jpick"));
-  if (!j) return;
-  $("jname").textContent = d ? d.name : j.title;
-  $("jinfo").textContent = (d && d.name !== j.title ? j.title + " · " : "") + (j.company ? j.company + " · " : "") + count(j.requirements, "line", "lines");
-  $("jsel").textContent = jobs.length + " of " + jobs.length + " included";
-  const prev = $("jprev"), note = $("jnote");
-  prev.hidden = !(d && d.bytes);
-  note.hidden = !!(d && d.bytes);
-  if (d && d.bytes) {
-    if (d.thumb) prev.querySelector("img").src = d.thumb;
-    parsePdf(d.bytes).then(pdf => pdf && pdfPageImage(pdf, 1)).then(src => { if (src && J.sel === j.id) prev.querySelector("img").src = src; }, () => {});
-  } else note.textContent = d && d.text ? d.text : "This job was added as text somewhere else, so only its title is kept here. Its " + count(j.requirements, "line is", "lines are") + " still matched.";
+    const jobs = J.jobs, box = $("jfiles");
+    if (!jobs.some(j => j.id === J.sel))
+        J.sel = jobs[0] ? jobs[0].id : null;
+    const j = jobs.find(x => x.id === J.sel) || null, d = (j && J.docs[j.id]) || null;
+    $("jdocs").hidden = !jobs.length;
+    $("jform").hidden = !!jobs.length && !J.form;
+    $("jmode").hidden = !jobs.length;
+    $("jmode").textContent = J.form ? "hide the form" : "add as text";
+    const all = jobs.length + (J.listed || 0); // the listed jobs are matched too, they are just not shown as tiles
+    $("mnote").textContent = all ? "against " + count(all, "saved job", "saved jobs") : "";
+    box.textContent = "";
+    for (const x of jobs) {
+        const xd = J.docs[x.id];
+        const b = fileTile(xd ? xd.name : x.title, xd ? xd.thumb : "", x.id === J.sel, "Click to look at this job post. Double-click to see all of it.");
+        b.addEventListener("click", () => { J.sel = x.id; drawJobs(); });
+        b.addEventListener("dblclick", () => openDoc(xd ? xd.name : x.title, xd ? xd.bytes : null, xd ? xd.text : "", b));
+        box.append(b);
+    }
+    box.append(addTile("add a job", "jpick"));
+    if (!j)
+        return;
+    $("jname").textContent = d ? d.name : j.title;
+    $("jinfo").textContent = (d && d.name !== j.title ? j.title + " · " : "") + (j.company ? j.company + " · " : "") + count(j.requirements, "line", "lines");
+    $("jsel").textContent = jobs.length + " of " + jobs.length + " included";
+    const prev = $("jprev"), note = $("jnote"), shot = need(prev.querySelector("img"), "#jprev img");
+    prev.hidden = !(d && d.bytes);
+    note.hidden = !!(d && d.bytes);
+    if (d && d.bytes) {
+        if (d.thumb)
+            shot.src = d.thumb;
+        parsePdf(d.bytes).then(pdf => pdf && pdfPageImage(pdf, 1)).then(src => { if (src && J.sel === j.id)
+            shot.src = src; }, () => { });
+    }
+    else
+        note.textContent = d && d.text ? d.text : "This job was added as text somewhere else, so only its title is kept here. Its " + count(j.requirements, "line is", "lines are") + " still matched.";
 }
-$("jprev").addEventListener("click", () => { const d = J.docs[J.sel]; if (d) openDoc(d.name, d.bytes, d.text, $("jprev")); });
-$("jmode").addEventListener("click", () => { J.form = !J.form; drawJobs(); if (J.form) $("jtitle").focus(); });
+$("jprev").addEventListener("click", () => { const d = J.sel ? J.docs[J.sel] : null; if (d)
+    openDoc(d.name, d.bytes, d.text, $("jprev")); });
+$("jmode").addEventListener("click", () => { J.form = !J.form; drawJobs(); if (J.form)
+    $("jtitle").focus(); });
 $("jdel").addEventListener("click", async () => {
-  const id = J.sel;
-  if (!id) return;
-  $("jdel").disabled = true;
-  try { await api("/v1/jobs/" + encodeURIComponent(id), "DELETE"); delete J.docs[id]; kvSet("jobDocs", J.docs); } catch (e) { $("jerr").textContent = e.message; }
-  $("jdel").disabled = false;
-  loadJobs();
+    const id = J.sel;
+    if (!id)
+        return;
+    $("jdel").disabled = true;
+    try {
+        await api("/v1/jobs/" + encodeURIComponent(id), "DELETE");
+        delete J.docs[id];
+        kvSet("jobDocs", J.docs);
+    }
+    catch (e) {
+        $("jerr").textContent = messageOf(e, "could not remove that job");
+    }
+    $("jdel").disabled = false;
+    loadJobs();
 });
 attachFile("jpanel", "jobtext", "jfile", "jpick", "jerr", 60000, null, addJobFile);
-const jobDocsReady = kvGet("jobDocs").then(d => { if (d && typeof d === "object") J.docs = d; });
-
+const jobDocsReady = kvGet("jobDocs").then(d => { if (d && typeof d === "object")
+    J.docs = d; });
 // Ask the server what it could read out of the resume: name, school, projects, jobs, skills.
-let readTimer = null;
+let readTimer;
 async function readResume() {
-  const text = $("resume").value;
-  const box = $("readas");
-  if (!text.trim()) { box.hidden = true; return; }
-  let r;
-  try { r = await api("/v1/parse", "POST", { resume: text }); } catch (e) { box.hidden = true; return; }
-  const sum = $("readsum"), list = $("readlist");
-  sum.textContent = ""; list.textContent = "";
-  const n = (k, one, many) => k + " " + (k === 1 ? one : many);
-  const bits = [];
-  if (r.education.school) bits.push(r.education.school);
-  bits.push(n(r.projects.length, "project", "projects"), n(r.experience.length, "job", "jobs"), n(r.recognised_skills.length, "skill", "skills"));
-  sum.append(el("b", "", r.name || "name not found"), " · " + bits.join(" · "));
-  const row = (label, value, dim) => {
-    if (!value) return;
-    const dd = el("dd", "", value);
-    if (dim) dd.append(el("span", "", "  " + dim));
-    list.append(el("dt", "", label), dd);
-  };
-  row("email", r.email); row("phone", r.phone);
-  row("school", r.education.school, r.education.location);
-  row("degree", r.education.degree, r.education.graduation);
-  for (const p of r.projects) row("project", p.title || "(untitled)", [p.tech, p.dates, n(p.bullets.length, "bullet", "bullets")].filter(Boolean).join(" · "));
-  for (const x of r.experience) row("job", [x.title, x.org].filter(Boolean).join(", ") || "(untitled)", [x.dates, n(x.bullets.length, "bullet", "bullets")].filter(Boolean).join(" · "));
-  row("skills", r.recognised_skills.join(", "));
-  box.hidden = false;
+    const text = $("resume").value;
+    const box = $("readas");
+    if (!text.trim()) {
+        box.hidden = true;
+        return;
+    }
+    let r;
+    try {
+        r = await api("/v1/parse", "POST", { resume: text });
+    }
+    catch (e) {
+        box.hidden = true;
+        return;
+    }
+    const sum = $("readsum"), list = $("readlist");
+    sum.textContent = "";
+    list.textContent = "";
+    const n = (k, one, many) => k + " " + (k === 1 ? one : many);
+    const bits = [];
+    if (r.education.school)
+        bits.push(r.education.school);
+    bits.push(n(r.projects.length, "project", "projects"), n(r.experience.length, "job", "jobs"), n(r.recognised_skills.length, "skill", "skills"));
+    sum.append(el("b", "", r.name || "name not found"), " · " + bits.join(" · "));
+    const row = (label, value, dim) => {
+        if (!value)
+            return;
+        const dd = el("dd", "", value);
+        if (dim)
+            dd.append(el("span", "", "  " + dim));
+        list.append(el("dt", "", label), dd);
+    };
+    row("email", r.email);
+    row("phone", r.phone);
+    row("school", r.education.school, r.education.location);
+    row("degree", r.education.degree, r.education.graduation);
+    for (const p of r.projects)
+        row("project", p.title || "(untitled)", [p.tech, p.dates, n(p.bullets.length, "bullet", "bullets")].filter(Boolean).join(" · "));
+    for (const x of r.experience)
+        row("job", [x.title, x.org].filter(Boolean).join(", ") || "(untitled)", [x.dates, n(x.bullets.length, "bullet", "bullets")].filter(Boolean).join(" · "));
+    row("skills", r.recognised_skills.join(", "));
+    box.hidden = false;
 }
 $("resume").addEventListener("input", () => { clearTimeout(readTimer); readTimer = setTimeout(readResume, 600); });
-
 async function loadJobs() {
-  let jobs = [];
-  try { jobs = (await api("/v1/jobs", "GET")).data; } catch (e) { $("jerr").textContent = e.message; return; }
-  await jobDocsReady;
-  // Jobs that came from a job list (they have a source) can be a thousand and more: they are counted, not listed.
-  const listed = jobs.filter(j => j.source).length;
-  jobs = jobs.filter(j => !j.source);
-  J.jobs = jobs;
-  J.listed = listed;
-  for (const id of Object.keys(J.docs)) if (!jobs.some(j => j.id === id)) delete J.docs[id];    // files of jobs that are gone
-  drawJobs();
-  const list = $("joblist");
-  list.textContent = "";
-  $("jobcount").textContent = [jobs.length ? jobs.length + " saved" : "", listed ? listed.toLocaleString() + " from the lists" : ""].filter(Boolean).join(" · ");
-  if (!jobs.length) { list.append(el("li", "empty", listed ? "No jobs of your own yet. The " + listed.toLocaleString() + " from the lists are matched too." : "No jobs saved yet.")); return; }
-  for (const j of jobs) {
-    const li = el("li");
-    const t = el("span", "t", j.title);
-    if (j.company) t.append(el("span", "c", "  " + j.company));
-    const x = el("button", "x", "remove");
-    x.type = "button";
-    x.setAttribute("aria-label", "Remove " + j.title);
-    x.addEventListener("click", async () => {
-      x.disabled = true;
-      try { await api("/v1/jobs/" + encodeURIComponent(j.id), "DELETE"); } catch (e) { $("jerr").textContent = e.message; }
-      loadJobs();
-    });
-    li.append(t, el("span", "n", j.requirements + " lines"), x);
-    list.append(li);
-  }
+    let jobs = [];
+    try {
+        jobs = (await api("/v1/jobs", "GET")).data;
+    }
+    catch (e) {
+        $("jerr").textContent = messageOf(e, "could not load the jobs");
+        return;
+    }
+    await jobDocsReady;
+    // Jobs that came from a job list (they have a source) can be a thousand and more: they are counted, not listed.
+    const listed = jobs.filter(j => j.source).length;
+    jobs = jobs.filter(j => !j.source);
+    J.jobs = jobs;
+    J.listed = listed;
+    for (const id of Object.keys(J.docs))
+        if (!jobs.some(j => j.id === id))
+            delete J.docs[id]; // files of jobs that are gone
+    drawJobs();
+    const list = $("joblist");
+    list.textContent = "";
+    $("jobcount").textContent = [jobs.length ? jobs.length + " saved" : "", listed ? listed.toLocaleString() + " from the lists" : ""].filter(Boolean).join(" · ");
+    if (!jobs.length) {
+        list.append(el("li", "empty", listed ? "No jobs of your own yet. The " + listed.toLocaleString() + " from the lists are matched too." : "No jobs saved yet."));
+        return;
+    }
+    for (const j of jobs) {
+        const li = el("li");
+        const t = el("span", "t", j.title);
+        if (j.company)
+            t.append(el("span", "c", "  " + j.company));
+        const x = el("button", "x", "remove");
+        x.type = "button";
+        x.setAttribute("aria-label", "Remove " + j.title);
+        x.addEventListener("click", async () => {
+            x.disabled = true;
+            try {
+                await api("/v1/jobs/" + encodeURIComponent(j.id), "DELETE");
+            }
+            catch (e) {
+                $("jerr").textContent = messageOf(e, "could not remove that job");
+            }
+            loadJobs();
+        });
+        li.append(t, el("span", "n", j.requirements + " lines"), x);
+        list.append(li);
+    }
 }
-
 $("jadd").addEventListener("click", async () => {
-  $("jerr").textContent = "";
-  const body = { title: $("jtitle").value.trim(), company: $("jco").value.trim(), url: $("jurl").value.trim(), text: $("jobtext").value };
-  if (!body.title) { $("jerr").textContent = "give it a title"; return; }
-  if (!body.text.trim()) { $("jerr").textContent = "paste the job description"; return; }
-  $("jadd").disabled = true;
-  try {
-    const job = await api("/v1/jobs", "POST", body);
-    J.docs[job.id] = { name: body.title, text: body.text, bytes: null, thumb: "" };      // typed in: kept as text
-    J.sel = job.id;
-    J.form = false;
-    kvSet("jobDocs", J.docs);
-    for (const id of ["jtitle", "jco", "jurl", "jobtext"]) $(id).value = "";
-    await loadJobs();
-  } catch (e) { $("jerr").textContent = e.message; }
-  $("jadd").disabled = false;
+    $("jerr").textContent = "";
+    const body = { title: $("jtitle").value.trim(), company: $("jco").value.trim(), url: $("jurl").value.trim(), text: $("jobtext").value };
+    if (!body.title) {
+        $("jerr").textContent = "give it a title";
+        return;
+    }
+    if (!body.text.trim()) {
+        $("jerr").textContent = "paste the job description";
+        return;
+    }
+    $("jadd").disabled = true;
+    try {
+        const job = await api("/v1/jobs", "POST", body);
+        J.docs[job.id] = { name: body.title, text: body.text, bytes: null, thumb: "" }; // typed in: kept as text
+        J.sel = job.id;
+        J.form = false;
+        kvSet("jobDocs", J.docs);
+        for (const id of ["jtitle", "jco", "jurl", "jobtext"])
+            $(id).value = "";
+        await loadJobs();
+    }
+    catch (e) {
+        $("jerr").textContent = messageOf(e, "could not add that job");
+    }
+    $("jadd").disabled = false;
 });
 
 // The keywords a card shows as missing: named skills first, then the words of unmet requirements.
 function missingOf(job) {
-  // First what cut the score as a whole: a required licence, certification or degree, and years of experience.
-  const words = [...(job.must_have_missing || [])];
-  if (job.years_asked > 0 && job.years_shown < job.years_asked) {
-    const n = x => String(Math.round(x * 10) / 10);
-    words.push(n(job.years_asked) + " years (resume shows " + n(job.years_shown) + ")");
-  }
-  for (const w of job.skills_missing || []) if (!words.includes(w)) words.push(w);
-  for (const w of job.keywords_missing || []) if (!words.includes(w)) words.push(w);
-  if (words.length) return { words, weak: false };
-  return { words: [...(job.keywords_weak || [])], weak: true };
+    // First what cut the score as a whole: a required licence, certification or degree, and years of experience.
+    const words = [...(job.must_have_missing || [])];
+    if (job.years_asked > 0 && job.years_shown < job.years_asked) {
+        const n = (x) => String(Math.round(x * 10) / 10);
+        words.push(n(job.years_asked) + " years (resume shows " + n(job.years_shown) + ")");
+    }
+    for (const w of job.skills_missing || [])
+        if (!words.includes(w))
+            words.push(w);
+    for (const w of job.keywords_missing || [])
+        if (!words.includes(w))
+            words.push(w);
+    if (words.length)
+        return { words, weak: false };
+    return { words: [...(job.keywords_weak || [])], weak: true };
 }
 function tags(label, names, cls) {
-  const row = el("div", "tags");
-  row.append(el("span", "lab", label));
-  for (const n of names) row.append(el("span", "tag" + (cls ? " " + cls : ""), n));
-  return row;
+    const row = el("div", "tags");
+    row.append(el("span", "lab", label));
+    for (const n of names)
+        row.append(el("span", "tag" + (cls ? " " + cls : ""), n));
+    return row;
 }
-
 // The matcher's lines are pieces of the pasted text (bullets stripped, wrapped lines joined).
 // Find each one again in the PDF's lines by comparing letters and digits only.
 function rowsOfLines(lines, rows) {
-  const norm = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  let hay = "";
-  const owner = [];                           // owner[k] = which PDF line character k came from
-  rows.forEach((r, i) => { const t = norm(r.text); hay += t; for (let k = 0; k < t.length; k++) owner.push(i); });
-  let from = 0;
-  return lines.map(line => {
-    const t = norm(line);
-    if (!t) return [];
-    let at = hay.indexOf(t, from);
-    if (at < 0) at = hay.indexOf(t);
-    if (at < 0) return [];
-    from = at + t.length;
-    const set = new Set();
-    for (let k = at; k < at + t.length; k++) set.add(owner[k]);
-    return [...set];
-  });
+    const norm = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    let hay = "";
+    const owner = []; // owner[k] = which PDF line character k came from
+    rows.forEach((r, i) => { const t = norm(r.text); hay += t; for (let k = 0; k < t.length; k++)
+        owner.push(i); });
+    let from = 0;
+    return lines.map(line => {
+        const t = norm(line);
+        if (!t)
+            return [];
+        let at = hay.indexOf(t, from);
+        if (at < 0)
+            at = hay.indexOf(t);
+        if (at < 0)
+            return [];
+        from = at + t.length;
+        const set = new Set();
+        for (let k = at; k < at + t.length; k++)
+            set.add(owner[k]);
+        return [...set];
+    });
 }
-
-function pdfPageImage(pdf, n) {               // each page is drawn once and reused by every card
-  if (!pdf.pages[n]) pdf.pages[n] = (async () => {
-    const page = await pdf.doc.getPage(n);
-    const base = page.getViewport({ scale: 1 });
-    const vp = page.getViewport({ scale: Math.min(3, 1700 / base.width) });
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
-    await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
-    return canvas.toDataURL("image/png");
-  })();
-  return pdf.pages[n];
+function pdfPageImage(pdf, n) {
+    var _a;
+    return (_a = pdf.pages)[n] ?? (_a[n] = (async () => {
+        const page = await pdf.doc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: Math.min(3, 1700 / base.width) });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        await page.render({ canvasContext: ctx2d(canvas), viewport: vp }).promise;
+        return canvas.toDataURL("image/png");
+    })());
 }
-
 // The highlighted resume: a full-screen view over the page. The resume is on the left (the PDF
 // pages if it came from a PDF, else its lines), with the lines that answered this job marked in
 // yellow. The panel on the right says why: click a mark and it lists the requirements it answered.
 const PDF_VIEW_PAGES = 6;
 const plural = (k, one, many) => k + " " + (k === 1 ? one : many);
-
 // A word for the score, so nobody has to judge a bare number. A requirement counts as met at MATCH_AT
 // (the bar the scorer was trained around). A job at that bar has about half of what it asks for: that is a
 // fair match, not a strong one, which starts at STRONG_AT. Up to 15 points under the bar is partial, further
 // under is weak. The one slider on the page is "minimum match".
 const MATCH_AT = 0.5, STRONG_AT = 0.7, NEAR = 0.15;
 function verdictOf(fit) {
-  const f = Math.round(fit * 100) / 100;                          // compare what is shown: 70% at a 70% bar is strong
-  return f >= STRONG_AT ? ["strong", "Strong match"] : f >= MATCH_AT ? ["fair", "Fair match"]
-       : f >= MATCH_AT - NEAR ? ["part", "Partial match"] : ["weak", "Weak match"];
+    const f = Math.round(fit * 100) / 100; // compare what is shown: 70% at a 70% bar is strong
+    return f >= STRONG_AT ? ["strong", "Strong match"] : f >= MATCH_AT ? ["fair", "Fair match"]
+        : f >= MATCH_AT - NEAR ? ["part", "Partial match"] : ["weak", "Weak match"];
 }
 function verdict(fit) {
-  const v = verdictOf(fit), e = el("span", "verdict " + v[0], v[1]);
-  e.dataset.fit = fit;
-  return e;
+    const v = verdictOf(fit), e = el("span", "verdict " + v[0], v[1]);
+    e.dataset.fit = String(fit);
+    return e;
 }
-
 // resume line index -> the matched requirements that landed on it, best first
 function marksOf(job) {
-  const by = new Map();
-  for (const r of job.requirements) {
-    if (!r.matched || !(r.resume_line_index >= 0)) continue;
-    if (!by.has(r.resume_line_index)) by.set(r.resume_line_index, []);
-    by.get(r.resume_line_index).push(r);
-  }
-  for (const reqs of by.values()) reqs.sort((a, b) => b.score - a.score);
-  return by;
+    const by = new Map();
+    for (const r of job.requirements) {
+        if (!r.matched || !(r.resume_line_index >= 0))
+            continue;
+        const there = by.get(r.resume_line_index);
+        if (there)
+            there.push(r);
+        else
+            by.set(r.resume_line_index, [r]);
+    }
+    for (const reqs of by.values())
+        reqs.sort((a, b) => b.score - a.score);
+    return by;
 }
-
 let viewer = null;
 function viewerParts() {
-  if (viewer) return viewer;
-  const root = el("div", "viewer");
-  root.setAttribute("role", "dialog");
-  root.setAttribute("aria-modal", "true");
-  root.setAttribute("aria-label", "Highlighted resume");
-  const bar = el("div", "vbar"), name = el("span", "vname"), job = el("span", "vjob"), tag = el("span"), x = el("button", "vx", "Close (Esc)");
-  x.type = "button";
-  bar.append(name, job, tag, el("span", "vgap"), x);
-  const body = el("div", "vbody"), sheets = el("div", "vsheets"), side = el("aside", "vside");
-  body.append(sheets, side);
-  root.append(bar, body);
-  document.body.append(root);
-  viewer = { root, name, job, tag, x, sheets, side, opener: null, run: 0 };
-  x.addEventListener("click", closeViewer);
-  // Esc is heard on the whole page: after a click on the sheet the focus is on nothing inside the viewer,
-  // and a listener on the viewer alone never got the key.
-  document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && root.classList.contains("on")) { e.preventDefault(); closeViewer(); }
-  });
-  root.addEventListener("keydown", e => {
-    if (e.key !== "Tab") return;                            // keep Tab inside the viewer while it is open
-    const stops = [...root.querySelectorAll("button, [tabindex='0']")].filter(n => !n.disabled && n.offsetParent !== null);
-    if (!stops.length) return;
-    const first = stops[0], last = stops[stops.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  });
-  return viewer;
+    if (viewer)
+        return viewer;
+    const root = el("div", "viewer");
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-modal", "true");
+    root.setAttribute("aria-label", "Highlighted resume");
+    const bar = el("div", "vbar"), name = el("span", "vname"), job = el("span", "vjob"), tag = el("span"), x = el("button", "vx", "Close (Esc)");
+    x.type = "button";
+    bar.append(name, job, tag, el("span", "vgap"), x);
+    const body = el("div", "vbody"), sheets = el("div", "vsheets"), side = el("aside", "vside");
+    body.append(sheets, side);
+    root.append(bar, body);
+    document.body.append(root);
+    viewer = { root, name, job, tag, x, sheets, side, opener: null, run: 0 };
+    x.addEventListener("click", closeViewer);
+    // Esc is heard on the whole page: after a click on the sheet the focus is on nothing inside the viewer,
+    // and a listener on the viewer alone never got the key.
+    document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && root.classList.contains("on")) {
+            e.preventDefault();
+            closeViewer();
+        }
+    });
+    root.addEventListener("keydown", e => {
+        if (e.key !== "Tab")
+            return; // keep Tab inside the viewer while it is open
+        const stops = [...root.querySelectorAll("button, [tabindex='0']")].filter(n => !(n instanceof HTMLButtonElement && n.disabled) && n.offsetParent !== null);
+        if (!stops.length)
+            return;
+        const first = stops[0], last = stops[stops.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        }
+        else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+        }
+    });
+    return viewer;
 }
 function closeViewer() {
-  if (!viewer || !viewer.root.classList.contains("on")) return;
-  viewer.root.classList.remove("on");
-  viewer.run++;                                             // stops a page that is still being drawn
-  document.documentElement.style.overflow = "";
-  if (viewer.opener && document.contains(viewer.opener)) viewer.opener.focus();
+    if (!viewer || !viewer.root.classList.contains("on"))
+        return;
+    viewer.root.classList.remove("on");
+    viewer.run++; // stops a page that is still being drawn
+    document.documentElement.style.overflow = "";
+    if (viewer.opener && document.contains(viewer.opener))
+        viewer.opener.focus();
 }
-
 function openViewer(job, lines, pdf, opener) {
-  const v = viewerParts(), run = ++v.run;
-  const by = marksOf(job);
-  // On a PDF a mark needs a place on the page. If the lines cannot be found there, show them as text.
-  let place = null;
-  if (pdf && pdf.doc.numPages <= PDF_VIEW_PAGES) {
-    place = pdf.lineRows || (pdf.lineRows = rowsOfLines(lines, pdf.rows));
-    // Nothing to mark is fine: the plain PDF is shown. Only give up on the PDF when there are marks and none can be placed.
-    if (by.size && ![...by.keys()].some(idx => (place[idx] || []).length)) place = null;
-  }
-  v.opener = opener;
-  v.root.classList.remove("plain");
-  v.name.textContent = place ? (pdf.name || "Resume.pdf") : "Resume";
-  v.job.textContent = "matched against " + job.title + (job.company ? ", " + job.company : "") + " · ";
-  v.job.append(el("span", "vpct", Math.round(job.fit * 100) + "%"));
-  v.tag.textContent = "";
-  v.tag.append(verdict(job.fit));
-  v.sheets.textContent = "";
-  v.side.textContent = "";
-
-  // ---- the panel on the right
-  const gone = missingOf(job);
-  if (gone.words.length) {
-    const sec = el("div", "vsec"), h = el("h3", "gap", gone.weak ? "Weakest on" : "Missing keywords"), row = el("div", "tags");
-    for (const s of gone.words) row.append(el("span", "tag miss", s));
-    sec.append(h, row);
-    v.side.append(sec);
-  }
-  const whySec = el("div", "vsec"), detail = el("div");
-  detail.setAttribute("aria-live", "polite");
-  whySec.append(el("h3", "", "Why this line is highlighted"), detail);
-  const allSec = el("div", "vsec"), all = el("ul", "vall");
-  allSec.append(el("h3", "", "All highlighted lines"), all);
-  v.side.append(whySec, allSec);
-  v.side.append(el("p", "vnote", "A line is highlighted when it is the closest line in the resume to at least one requirement that scored over the bar. A lighter yellow means its best score is under 75%."));
-
-  let chosen = -1;
-  const rest = () => { detail.textContent = ""; detail.append(el("p", "vpick", by.size ? "Click a yellow line on the resume." : "No line of the resume cleared the bar for this job.")); };
-  const pick = (idx, scroll) => {
-    chosen = chosen === idx ? -1 : idx;
-    for (const m of v.sheets.querySelectorAll("[data-line]")) m.classList.toggle("on", +m.dataset.line === chosen);
-    for (const b of all.querySelectorAll("button")) b.classList.toggle("on", +b.dataset.line === chosen);
-    if (chosen < 0) { rest(); return; }
-    detail.textContent = "";
-    detail.append(el("p", "vq", lines[chosen]));
-    const list = el("ul", "vwhy");
-    for (const r of by.get(chosen)) {
-      const li = el("li");
-      li.append(el("b", "", Math.round(r.score * 100) + "%"), el("span", "", "The job asks: " + r.text));
-      list.append(li);
+    const v = viewerParts(), run = ++v.run;
+    const by = marksOf(job);
+    // On a PDF a mark needs a place on the page. If the lines cannot be found there, show them as text.
+    let place = null;
+    if (pdf && pdf.doc.numPages <= PDF_VIEW_PAGES) {
+        const found = pdf.lineRows || (pdf.lineRows = rowsOfLines(lines, pdf.rows));
+        place = found;
+        // Nothing to mark is fine: the plain PDF is shown. Only give up on the PDF when there are marks and none can be placed.
+        if (by.size && ![...by.keys()].some(idx => (found[idx] || []).length))
+            place = null;
     }
-    detail.append(list);
-    if (scroll) { const m = v.sheets.querySelector('[data-line="' + chosen + '"]'); if (m) m.scrollIntoView({ block: "center", behavior: "smooth" }); }
-  };
-  rest();
-  const order = [...by.keys()].sort((a, b) => by.get(b)[0].score - by.get(a)[0].score);
-  for (const idx of order) {
-    const li = el("li"), b = el("button");
-    b.type = "button";
-    b.dataset.line = idx;
-    const t = lines[idx];
-    b.append(el("b", "", Math.round(by.get(idx)[0].score * 100) + "%"), el("span", "", t.length > 80 ? t.slice(0, 78) + "…" : t));
-    b.addEventListener("click", () => pick(idx, true));
-    li.append(b);
-    all.append(li);
-  }
-  if (!order.length) all.append(el("li", "vpick", "None."));
-
-  // one stop for the keyboard per marked line
-  const stop = (m, idx) => {
-    const reqs = by.get(idx);
-    m.tabIndex = 0;
-    m.setAttribute("role", "button");
-    m.setAttribute("aria-label", lines[idx] + ". Answers " + plural(reqs.length, "requirement", "requirements") + ".");
-    m.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(idx); } });
-  };
-
-  // ---- the resume on the left
-  if (place) {
-    (async () => {
-      try {
-        for (let p = 1; p <= pdf.doc.numPages; p++) {
-          const src = await pdfPageImage(pdf, p);
-          if (v.run !== run) return;                         // closed, or another job opened, while drawing
-          const sheet = el("div", "pdfpage"), img = el("img");
-          img.alt = "Page " + p + " of " + (pdf.name || "the resume");
-          img.src = src;
-          sheet.append(img);
-          for (const [idx, reqs] of by) {
-            let first = true;
-            for (const ri of place[idx] || []) {
-              const row = pdf.rows[ri];
-              if (row.page !== p) continue;
-              const m = el("div", "hl" + (reqs[0].score >= 0.75 ? "" : " weak"));
-              m.style.left = (row.l * 100 - 0.4) + "%"; m.style.top = row.t * 100 + "%";
-              m.style.width = (row.w * 100 + 0.8) + "%"; m.style.height = row.h * 100 + "%";
-              m.dataset.line = idx;
-              m.title = "answers " + plural(reqs.length, "requirement", "requirements") + " - click to see";
-              if (first) { stop(m, idx); first = false; }
-              m.addEventListener("click", () => pick(idx));
-              sheet.append(m);
-            }
-          }
-          v.sheets.append(sheet);
+    v.opener = opener;
+    v.root.classList.remove("plain");
+    v.name.textContent = place && pdf ? (pdf.name || "Resume.pdf") : "Resume";
+    v.job.textContent = "matched against " + job.title + (job.company ? ", " + job.company : "") + " · ";
+    v.job.append(el("span", "vpct", Math.round(job.fit * 100) + "%"));
+    v.tag.textContent = "";
+    v.tag.append(verdict(job.fit));
+    v.sheets.textContent = "";
+    v.side.textContent = "";
+    // ---- the panel on the right
+    const gone = missingOf(job);
+    if (gone.words.length) {
+        const sec = el("div", "vsec"), h = el("h3", "gap", gone.weak ? "Weakest on" : "Missing keywords"), row = el("div", "tags");
+        for (const s of gone.words)
+            row.append(el("span", "tag miss", s));
+        sec.append(h, row);
+        v.side.append(sec);
+    }
+    const whySec = el("div", "vsec"), detail = el("div");
+    detail.setAttribute("aria-live", "polite");
+    whySec.append(el("h3", "", "Why this line is highlighted"), detail);
+    const allSec = el("div", "vsec"), all = el("ul", "vall");
+    allSec.append(el("h3", "", "All highlighted lines"), all);
+    v.side.append(whySec, allSec);
+    v.side.append(el("p", "vnote", "A line is highlighted when it is the closest line in the resume to at least one requirement that scored over the bar. A lighter yellow means its best score is under 75%."));
+    let chosen = -1;
+    const rest = () => { detail.textContent = ""; detail.append(el("p", "vpick", by.size ? "Click a yellow line on the resume." : "No line of the resume cleared the bar for this job.")); };
+    const pick = (idx, scroll) => {
+        chosen = chosen === idx ? -1 : idx;
+        for (const m of v.sheets.querySelectorAll("[data-line]"))
+            m.classList.toggle("on", Number(m.dataset.line) === chosen);
+        for (const b of all.querySelectorAll("button"))
+            b.classList.toggle("on", Number(b.dataset.line) === chosen);
+        if (chosen < 0) {
+            rest();
+            return;
         }
-      } catch (e) {
-        if (v.run === run) { v.sheets.textContent = ""; v.sheets.append(el("p", "vnote", "Could not draw the PDF here. The list on the right still shows every highlighted line.")); }
-      }
-    })();
-  } else {
-    const list = el("ul", "textsheet");
-    lines.forEach((text, idx) => {
-      const li = el("li"), reqs = by.get(idx);
-      if (!reqs) { li.textContent = text; list.append(li); return; }
-      li.className = "hit";
-      const m = el("mark", reqs[0].score >= 0.75 ? "" : "weak", text);
-      m.dataset.line = idx;
-      m.title = "answers " + plural(reqs.length, "requirement", "requirements") + " - click to see";
-      stop(m, idx);
-      m.addEventListener("click", () => pick(idx));
-      li.append(m);
-      list.append(li);
-    });
-    v.sheets.append(list);
-    if (!pdf) v.sheets.append(el("p", "vnote", "To see the marks on the resume itself, press \"remove resume\" and add the PDF file instead of pasting its text."));
-  }
-
-  v.root.classList.add("on");
-  document.documentElement.style.overflow = "hidden";       // the page behind does not scroll
-  v.sheets.scrollTop = 0;
-  v.x.focus();
+        detail.textContent = "";
+        detail.append(el("p", "vq", lines[chosen]));
+        const list = el("ul", "vwhy");
+        for (const r of by.get(chosen) || []) {
+            const li = el("li");
+            li.append(el("b", "", Math.round(r.score * 100) + "%"), el("span", "", "The job asks: " + r.text));
+            list.append(li);
+        }
+        detail.append(list);
+        if (scroll) {
+            const m = v.sheets.querySelector('[data-line="' + chosen + '"]');
+            if (m)
+                m.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+    };
+    rest();
+    const best = (idx) => by.get(idx)[0].score; // every line in `by` has at least one requirement
+    const order = [...by.keys()].sort((a, b) => best(b) - best(a));
+    for (const idx of order) {
+        const li = el("li"), b = el("button");
+        b.type = "button";
+        b.dataset.line = String(idx);
+        const t = lines[idx] || "";
+        b.append(el("b", "", Math.round(best(idx) * 100) + "%"), el("span", "", t.length > 80 ? t.slice(0, 78) + "…" : t));
+        b.addEventListener("click", () => pick(idx, true));
+        li.append(b);
+        all.append(li);
+    }
+    if (!order.length)
+        all.append(el("li", "vpick", "None."));
+    // one stop for the keyboard per marked line
+    const stop = (m, idx) => {
+        const reqs = by.get(idx) || [];
+        m.tabIndex = 0;
+        m.setAttribute("role", "button");
+        m.setAttribute("aria-label", lines[idx] + ". Answers " + plural(reqs.length, "requirement", "requirements") + ".");
+        m.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            pick(idx);
+        } });
+    };
+    // ---- the resume on the left
+    if (place && pdf) {
+        const at = place;
+        (async () => {
+            try {
+                for (let p = 1; p <= pdf.doc.numPages; p++) {
+                    const src = await pdfPageImage(pdf, p);
+                    if (v.run !== run)
+                        return; // closed, or another job opened, while drawing
+                    const sheet = el("div", "pdfpage"), img = el("img");
+                    img.alt = "Page " + p + " of " + (pdf.name || "the resume");
+                    img.src = src;
+                    sheet.append(img);
+                    for (const [idx, reqs] of by) {
+                        let first = true;
+                        for (const ri of at[idx] || []) {
+                            const row = pdf.rows[ri];
+                            if (!row || row.page !== p)
+                                continue;
+                            const m = el("div", "hl" + (best(idx) >= 0.75 ? "" : " weak"));
+                            m.style.left = (row.l * 100 - 0.4) + "%";
+                            m.style.top = row.t * 100 + "%";
+                            m.style.width = (row.w * 100 + 0.8) + "%";
+                            m.style.height = row.h * 100 + "%";
+                            m.dataset.line = String(idx);
+                            m.title = "answers " + plural(reqs.length, "requirement", "requirements") + " - click to see";
+                            if (first) {
+                                stop(m, idx);
+                                first = false;
+                            }
+                            m.addEventListener("click", () => pick(idx));
+                            sheet.append(m);
+                        }
+                    }
+                    v.sheets.append(sheet);
+                }
+            }
+            catch (e) {
+                if (v.run === run) {
+                    v.sheets.textContent = "";
+                    v.sheets.append(el("p", "vnote", "Could not draw the PDF here. The list on the right still shows every highlighted line."));
+                }
+            }
+        })();
+    }
+    else {
+        const list = el("ul", "textsheet");
+        lines.forEach((text, idx) => {
+            const li = el("li"), reqs = by.get(idx);
+            if (!reqs) {
+                li.textContent = text;
+                list.append(li);
+                return;
+            }
+            li.className = "hit";
+            const m = el("mark", best(idx) >= 0.75 ? "" : "weak", text);
+            m.dataset.line = String(idx);
+            m.title = "answers " + plural(reqs.length, "requirement", "requirements") + " - click to see";
+            stop(m, idx);
+            m.addEventListener("click", () => pick(idx));
+            li.append(m);
+            list.append(li);
+        });
+        v.sheets.append(list);
+        if (!pdf)
+            v.sheets.append(el("p", "vnote", "To see the marks on the resume itself, press \"remove resume\" and add the PDF file instead of pasting its text."));
+    }
+    v.root.classList.add("on");
+    document.documentElement.style.overflow = "hidden"; // the page behind does not scroll
+    v.sheets.scrollTop = 0;
+    v.x.focus();
 }
 
 // ---------------------------------------------------------------- the live job list
 // Jobs that tools/fetch_jobs.py loaded carry a posted date, a location, the list they came from and two flags.
 // The filters above the Match button are sent with the match, so the server leaves hidden jobs out before it ranks.
-
 function ago(seconds) {
-  const s = Math.max(0, Date.now() / 1000 - seconds);
-  if (s < 90) return "just now";
-  if (s < 3600) return Math.round(s / 60) + " min ago";
-  if (s < 36 * 3600) return Math.round(s / 3600) + " h ago";
-  return Math.round(s / 86400) + " days ago";
+    const s = Math.max(0, Date.now() / 1000 - seconds);
+    if (s < 90)
+        return "just now";
+    if (s < 3600)
+        return Math.round(s / 60) + " min ago";
+    if (s < 36 * 3600)
+        return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " days ago";
 }
-
 function drawLive(list) {
-  const on = !!(list && list.jobs > 0);
-  $("live").hidden = !on;
-  if (!on) return;
-  $("livecount").textContent = list.jobs.toLocaleString() + " open internships";
-  $("liveupd").textContent = J.loading ? "still loading the list…" : list.updated ? "updated " + ago(list.updated) : "";
-  $("liveupd").title = list.updated ? new Date(list.updated * 1000).toLocaleString() : "";
-  drawAppliedCount();
+    const on = !!(list && list.jobs > 0);
+    $("live").hidden = !on;
+    if (!list || !on)
+        return;
+    $("livecount").textContent = list.jobs.toLocaleString() + " open internships";
+    $("liveupd").textContent = J.loading ? "still loading the list…" : list.updated ? "updated " + ago(list.updated) : "";
+    $("liveupd").title = list.updated ? new Date(list.updated * 1000).toLocaleString() : "";
+    drawAppliedCount();
 }
-
 // "Applied" marks live in this browser only (localStorage): no account, nothing sent to the server
 // except the ids to leave out when "hide roles I marked applied" is ticked.
 const APPLIED_KEY = "applied-jobs";
-const MAX_APPLIED = 3000;                    // as many ids as the server takes in "exclude"
+const MAX_APPLIED = 3000; // as many ids as the server takes in "exclude"
 function appliedMap() {
-  try {
-    const d = JSON.parse(localStorage.getItem(APPLIED_KEY) || "{}");
-    return d && typeof d === "object" && !Array.isArray(d) ? d : {};
-  } catch (e) { return {}; }                 // storage is off or holds something else: start empty
+    try {
+        const d = JSON.parse(localStorage.getItem(APPLIED_KEY) || "{}");
+        return d && typeof d === "object" && !Array.isArray(d) ? d : {};
+    }
+    catch (e) {
+        return {};
+    } // storage is off or holds something else: start empty
 }
 function setApplied(job, on) {
-  const d = appliedMap();
-  if (on) d[job.id] = { t: Math.round(Date.now() / 1000), title: job.title, company: job.company || "" };
-  else delete d[job.id];
-  const ids = Object.keys(d);
-  if (ids.length > MAX_APPLIED)              // keep the newest marks
-    for (const id of ids.sort((a, b) => (d[a].t || 0) - (d[b].t || 0)).slice(0, ids.length - MAX_APPLIED)) delete d[id];
-  try { localStorage.setItem(APPLIED_KEY, JSON.stringify(d)); return true; } catch (e) { return false; }
+    const d = appliedMap();
+    if (on)
+        d[job.id] = { t: Math.round(Date.now() / 1000), title: job.title, company: job.company || "" };
+    else
+        delete d[job.id];
+    const ids = Object.keys(d);
+    if (ids.length > MAX_APPLIED) // keep the newest marks
+        for (const id of ids.sort((a, b) => ((d[a] || {}).t || 0) - ((d[b] || {}).t || 0)).slice(0, ids.length - MAX_APPLIED))
+            delete d[id];
+    try {
+        localStorage.setItem(APPLIED_KEY, JSON.stringify(d));
+        return true;
+    }
+    catch (e) {
+        return false;
+    }
 }
 // The list fills and refreshes by itself on the server (--live), so the line is brought up to date now and then
 // without a reload. Only the count and the time: the page's own boxes are left alone.
 function liveTick() {
-  if (document.hidden) return;
-  fetch("/stats").then(r => r.json()).then(s => { if (s && s.matcher) { drawLive(s.job_list); J.listed = s.job_list ? s.job_list.jobs : 0; liveNote(); } }).catch(() => {});
+    if (document.hidden)
+        return;
+    fetch("/stats").then(r => r.json()).then((s) => { if (s && s.matcher) {
+        drawLive(s.job_list);
+        J.listed = s.job_list ? s.job_list.jobs : 0;
+        liveNote();
+    } }).catch(() => { });
 }
 setInterval(liveTick, 30000);
 // While the list is still being loaded the count is brought up to date every few seconds, and the
 // line says so. One note for the whole load, however many batches it takes.
 let liveFast = 0;
 function liveLoading(on) {
-  J.loading = on;
-  if (on && !liveFast) liveFast = setInterval(async () => {
-    liveTick();
-    try {
-      const kept = bulkKept(), list = (await bulkApi("/v1/bulk", "GET")).data;
-      liveLoading(list.some(b => b.state === "running" && b.kind === "jobs" && !kept.includes(b.id)));
-    } catch (e) {}
-  }, 4000);
-  if (!on && liveFast) { clearInterval(liveFast); liveFast = 0; liveTick(); }
+    J.loading = on;
+    if (on && !liveFast)
+        liveFast = setInterval(async () => {
+            liveTick();
+            try {
+                const kept = bulkKept(), list = (await bulkApi("/v1/bulk", "GET")).data;
+                liveLoading(list.some(b => b.state === "running" && b.kind === "jobs" && !kept.includes(b.id)));
+            }
+            catch (e) { }
+        }, 4000);
+    if (!on && liveFast) {
+        clearInterval(liveFast);
+        liveFast = 0;
+        liveTick();
+    }
 }
 function liveNote() {
-  const all = (J.jobs ? J.jobs.length : 0) + (J.listed || 0);
-  $("mnote").textContent = all ? "against " + all.toLocaleString() + (all === 1 ? " saved job" : " saved jobs") : "";
+    const all = (J.jobs ? J.jobs.length : 0) + (J.listed || 0);
+    $("mnote").textContent = all ? "against " + all.toLocaleString() + (all === 1 ? " saved job" : " saved jobs") : "";
 }
 function drawAppliedCount() {
-  const n = Object.keys(appliedMap()).length;
-  $("appliedn").textContent = n ? "(" + n + ")" : "";
+    const n = Object.keys(appliedMap()).length;
+    $("appliedn").textContent = n ? "(" + n + ")" : "";
 }
-
 // What the filters add to a match request. Nothing at all when no filter is set.
 function liveFilters() {
-  const f = {};
-  if ($("live").hidden) return f;
-  if ($("fwithin").value) f.posted_within_hours = +$("fwithin").value;
-  if ($("fcat").value) f.category = $("fcat").value;
-  if (+$("fmin").value > 0) f.min_fit = +$("fmin").value;
-  if ($("fspons").checked) f.hide_no_sponsorship = true;
-  if ($("fcit").checked) f.hide_citizen_only = true;
-  if ($("floc").value) f.location = $("floc").value;
-  if ($("fsize").value) f.company_size = $("fsize").value;
-  if ($("flevel").value) f.level = $("flevel").value;
-  if ($("fgrad").value) f.graduating = +$("fgrad").value;
-  if ($("fdesc").checked) f.hide_title_only = true;
-  if ($("fapplied").checked) {
-    const ids = Object.keys(appliedMap()).filter(id => /^[0-9a-f]{1,32}$/.test(id)).slice(0, MAX_APPLIED);
-    if (ids.length) f.exclude = ids;
-  }
-  return f;
+    const f = {};
+    if ($("live").hidden)
+        return f;
+    if ($("fwithin").value)
+        f.posted_within_hours = +$("fwithin").value;
+    if ($("fcat").value)
+        f.category = $("fcat").value;
+    if (+$("fmin").value > 0)
+        f.min_fit = +$("fmin").value;
+    if ($("fspons").checked)
+        f.hide_no_sponsorship = true;
+    if ($("fcit").checked)
+        f.hide_citizen_only = true;
+    if ($("floc").value)
+        f.location = $("floc").value;
+    if ($("fsize").value)
+        f.company_size = $("fsize").value;
+    if ($("flevel").value)
+        f.level = $("flevel").value;
+    if ($("fgrad").value)
+        f.graduating = +$("fgrad").value;
+    if ($("fdesc").checked)
+        f.hide_title_only = true;
+    if ($("fapplied").checked) {
+        const ids = Object.keys(appliedMap()).filter(id => /^[0-9a-f]{1,32}$/.test(id)).slice(0, MAX_APPLIED);
+        if (ids.length)
+            f.exclude = ids;
+    }
+    return f;
 }
 // The filters are remembered between visits (not the applied marks: those have their own key).
 const FILTER_KEY = "live-filters";
 function saveFilters() {
-  try {
-    localStorage.setItem(FILTER_KEY, JSON.stringify({ within: $("fwithin").value, cat: $("fcat").value, min: $("fmin").value,
-      loc: $("floc").value, size: $("fsize").value, level: $("flevel").value, grad: $("fgrad").value,
-      spons: $("fspons").checked, cit: $("fcit").checked, desc: $("fdesc").checked, applied: $("fapplied").checked }));
-  } catch (e) {}
+    try {
+        localStorage.setItem(FILTER_KEY, JSON.stringify({ within: $("fwithin").value, cat: $("fcat").value, min: $("fmin").value,
+            loc: $("floc").value, size: $("fsize").value, level: $("flevel").value, grad: $("fgrad").value,
+            spons: $("fspons").checked, cit: $("fcit").checked, desc: $("fdesc").checked, applied: $("fapplied").checked }));
+    }
+    catch (e) { }
 }
 // "I graduate": the months people graduate in, for the classes an internship list is about.
 (function gradOptions() {
-  const y0 = new Date().getFullYear();
-  for (let y = y0; y <= y0 + 5; y++)
-    for (const [m, name] of [[5, "May"], [8, "August"], [12, "December"]]) {
-      const o = el("option", "", name + " " + y);
-      o.value = String(y * 100 + m);
-      $("fgrad").append(o);
-    }
+    const y0 = new Date().getFullYear();
+    for (let y = y0; y <= y0 + 5; y++)
+        for (const [m, name] of [[5, "May"], [8, "August"], [12, "December"]]) {
+            const o = el("option", "", name + " " + y);
+            o.value = String(y * 100 + m);
+            $("fgrad").append(o);
+        }
 })();
 (function restoreFilters() {
-  let f = null;
-  try { f = JSON.parse(localStorage.getItem(FILTER_KEY) || "null"); } catch (e) {}
-  if (f && typeof f === "object") {
-    if (["", "48", "168", "720"].includes(f.within)) $("fwithin").value = f.within;
-    if (["", "software", "ai", "hardware", "quant", "product"].includes(f.cat)) $("fcat").value = f.cat;
-    for (const [id, v] of [["floc", f.loc], ["fsize", f.size], ["flevel", f.level], ["fgrad", f.grad]])
-      if (typeof v === "string" && [...$(id).options].some(o => o.value === v)) $(id).value = v;       // only a choice the list still has
-    if (+f.min >= 0 && +f.min <= 0.95) { $("fmin").value = f.min; $("fmin").dispatchEvent(new Event("input")); }
-    $("fspons").checked = f.spons === true; $("fcit").checked = f.cit === true; $("fdesc").checked = f.desc === true; $("fapplied").checked = f.applied === true;
-  }
-  for (const id of ["fwithin", "fcat", "floc", "fsize", "flevel", "fgrad", "fmin", "fspons", "fcit", "fdesc", "fapplied"]) $(id).addEventListener("change", saveFilters);
+    // What was saved could be from an older page, or not ours at all: every field is checked before it is used.
+    let f = null;
+    try {
+        f = JSON.parse(localStorage.getItem(FILTER_KEY) || "null");
+    }
+    catch (e) { }
+    if (f && typeof f === "object") {
+        const choices = [["fwithin", f.within], ["fcat", f.cat], ["floc", f.loc], ["fsize", f.size], ["flevel", f.level], ["fgrad", f.grad]];
+        for (const [id, v] of choices)
+            if (typeof v === "string" && [...$(id).options].some(o => o.value === v))
+                $(id).value = v; // only a choice the list still has
+        const min = Number(f.min);
+        if (f.min !== null && f.min !== "" && min >= 0 && min <= 0.95) {
+            $("fmin").value = String(min);
+            $("fmin").dispatchEvent(new Event("input"));
+        }
+        $("fspons").checked = f.spons === true;
+        $("fcit").checked = f.cit === true;
+        $("fdesc").checked = f.desc === true;
+        $("fapplied").checked = f.applied === true;
+    }
+    for (const id of ["fwithin", "fcat", "floc", "fsize", "flevel", "fgrad", "fmin", "fspons", "fcit", "fdesc", "fapplied"])
+        $(id).addEventListener("change", saveFilters);
 })();
-
 // The line under a listed job's company, and its tags.
 function listedParts(job) {
-  const where = [job.location, job.posted ? "posted " + ago(job.posted) : ""].filter(Boolean).join(" · ");
-  const row = el("div", "tags");
-  if (job.posted && Date.now() / 1000 - job.posted < 48 * 3600) row.append(el("span", "tag new", "new"));
-  if (job.citizen_only) row.append(el("span", "tag warn", "U.S. citizens only"));
-  else if (job.no_sponsorship) row.append(el("span", "tag warn", "no sponsorship"));
-  if (job.title_only) {
-    const t = el("span", "tag plain", "description not available");
-    t.title = "The job description could not be fetched, so this score is from the title alone. Open the post to read the real requirements.";
-    row.append(t);
-  }
-  if (job.incomplete) {
-    const t = el("span", "tag plain", "description incomplete");
-    t.title = "Only a few lines of this post could be read and none of them is a qualifications list, so the score says little. Open the post to read what it asks for.";
-    row.append(t);
-  }
-  // What the post itself says about who it is for, and an estimate of the company's size.
-  if (job.levels) {
-    const names = { freshman: "freshmen", sophomore: "sophomores", junior: "juniors", senior: "seniors", grad: "grad students" };
-    const all = job.levels.split(",");
-    const t = el("span", "tag plain", all.length >= 4 && !all.includes("grad") ? "undergraduates" : "for " + all.map(l => names[l] || l).join(", "));
-    t.title = "The class years the post names. \"Rising juniors\" are counted as this year's sophomores.";
-    row.append(t);
-  }
-  if (job.grad_from || job.grad_to) {
-    const mon = v => ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][v % 100] + " " + Math.floor(v / 100);
-    const a = job.grad_from, b = job.grad_to;
-    const t = el("span", "tag plain", "graduating " + (a && b ? (a === b ? mon(a) : mon(a) + " to " + mon(b)) : a ? mon(a) + " or later" : "by " + mon(b)));
-    t.title = "The graduation dates the post says it accepts.";
-    row.append(t);
-  }
-  if (job.size) {
-    const t = el("span", "tag plain", { startup: "startup or small company", mid: "mid-size company", big: "large company" }[job.size]);
-    t.title = "An estimate, from the company's name, what the post says about the company and the hiring system it uses.";
-    row.append(t);
-  }
-  if (job.source) row.append(el("span", "tag plain", "from " + job.source.replace(", ", " and ")));
-  return { where, row };
+    const where = [job.location, job.posted ? "posted " + ago(job.posted) : ""].filter(Boolean).join(" · ");
+    const row = el("div", "tags");
+    if (job.posted && Date.now() / 1000 - job.posted < 48 * 3600)
+        row.append(el("span", "tag new", "new"));
+    if (job.citizen_only)
+        row.append(el("span", "tag warn", "U.S. citizens only"));
+    else if (job.no_sponsorship)
+        row.append(el("span", "tag warn", "no sponsorship"));
+    if (job.title_only) {
+        const t = el("span", "tag plain", "description not available");
+        t.title = "The job description could not be fetched, so this score is from the title alone. Open the post to read the real requirements.";
+        row.append(t);
+    }
+    if (job.incomplete) {
+        const t = el("span", "tag plain", "description incomplete");
+        t.title = "Only a few lines of this post could be read and none of them is a qualifications list, so the score says little. Open the post to read what it asks for.";
+        row.append(t);
+    }
+    // What the post itself says about who it is for, and an estimate of the company's size.
+    if (job.levels) {
+        const names = { freshman: "freshmen", sophomore: "sophomores", junior: "juniors", senior: "seniors", grad: "grad students" };
+        const all = job.levels.split(",");
+        const t = el("span", "tag plain", all.length >= 4 && !all.includes("grad") ? "undergraduates" : "for " + all.map(l => names[l] || l).join(", "));
+        t.title = "The class years the post names. \"Rising juniors\" are counted as this year's sophomores.";
+        row.append(t);
+    }
+    if (job.grad_from || job.grad_to) {
+        const mon = (v) => ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][v % 100] + " " + Math.floor(v / 100);
+        const a = job.grad_from, b = job.grad_to;
+        const t = el("span", "tag plain", "graduating " + (a && b ? (a === b ? mon(a) : mon(a) + " to " + mon(b)) : a ? mon(a) + " or later" : "by " + mon(b || 0)));
+        t.title = "The graduation dates the post says it accepts.";
+        row.append(t);
+    }
+    if (job.size) {
+        const t = el("span", "tag plain", { startup: "startup or small company", mid: "mid-size company", big: "large company" }[job.size]);
+        t.title = "An estimate, from the company's name, what the post says about the company and the hiring system it uses.";
+        row.append(t);
+    }
+    if (job.source)
+        row.append(el("span", "tag plain", "from " + job.source.replace(", ", " and ")));
+    return { where, row };
 }
-
 function card(job, i, lines, pdf) {
-  const c = el("article", "card");
-  c.style.animationDelay = Math.min(i, 8) * 60 + "ms";
-  const top = el("div", "top");
-  const mid = el("div");
-  const h = el("h2");
-  if (/^https?:\/\//i.test(job.url)) {
-    const a = el("a", "", job.title);
-    a.href = job.url; a.target = "_blank"; a.rel = "noopener noreferrer";
-    h.append(a);
-  } else h.textContent = job.title;
-  mid.append(h);
-  if (job.company) mid.append(el("div", "co", job.company));
-  const listed = job.source ? listedParts(job) : null;
-  if (listed && listed.where) mid.append(el("div", "where", listed.where));
-  const fit = el("div", "fit");
-  // No description was fetched: the score compares the resume with the job's title, nothing more. Say that
-  // instead of counting "requirements" and calling it a strong match.
-  if (job.title_only) fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", "from the title only"), el("span", "verdict plain", "title match"));
-  else if (job.incomplete) fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", "from " + job.total + (job.total === 1 ? " line" : " lines") + " of the post"), el("span", "verdict plain", "partial description"));
-  else fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", job.matched + " of " + job.total + " requirements met"), verdict(job.fit));
-  top.append(el("span", "rank", String(i + 1).padStart(2, "0")), mid, fit);
-  const meter = el("div", "meter"), bar = el("i");
-  meter.append(bar);
-  requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = Math.round(job.fit * 100) + "%"; }));
-  c.append(top, meter);
-  if (listed && listed.row.childElementCount) c.append(listed.row);
-  if (job.skills_have.length) c.append(tags("in the resume", job.skills_have));
-  // What a score under 100% is missing: the skills the job names and the resume does not, then the words of the
-  // requirements that were not met. When the resume has all the words and a line still matched poorly, the
-  // row says "weakest on" and names that line's words.
-  const gone = missingOf(job);
-  if (gone.words.length) {
-    const gap = tags(gone.weak ? "weakest on" : "missing keywords", gone.words, "miss");
-    gap.classList.add("gap");
-    gap.title = gone.weak ? "The resume has these words, but its lines answer this part of the job least well."
-                          : "This job names these and the resume does not. Add the ones you really have.";
-    c.append(gap);
-  }
-  if (job.llm && job.llm.reason) {
-    const op = el("div", "llm");
-    op.append(el("span", "kind", "second opinion " + job.llm.score + "%"), el("span", "", job.llm.reason));
-    // With --llm-rag the model only read retrieved resume lines, and says which ones it used.
-    const cites = job.llm.cites || [], gaps = job.llm.gaps || [];
-    if (cites.length || gaps.length) {
-      const ev = el("ul", "ev");
-      for (const ct of cites) {
-        const li = el("li", ""), q = el("q", "", ct.text);
-        li.append(el("span", "lab", "from line " + (ct.line + 1)), q);
-        ev.append(li);
-      }
-      for (const g of gaps.slice(0, 3)) {
-        const li = el("li", "");
-        li.append(el("span", "lab", "not covered"), document.createTextNode(g));
-        ev.append(li);
-      }
-      if (gaps.length > 3) ev.append(el("li", "", "and " + (gaps.length - 3) + " more not covered"));
-      op.append(ev);
+    const c = el("article", "card");
+    c.style.animationDelay = Math.min(i, 8) * 60 + "ms";
+    const top = el("div", "top");
+    const mid = el("div");
+    const h = el("h2");
+    if (/^https?:\/\//i.test(job.url)) {
+        const a = el("a", "", job.title);
+        a.href = job.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        h.append(a);
     }
-    c.append(op);
-  }
-
-  const acts = el("div", "acts");
-  if (listed && /^https?:\/\//i.test(job.url)) {
-    const a = el("a", "applybtn", "Apply \u2197");
-    a.href = job.url; a.target = "_blank"; a.rel = "noopener noreferrer";
-    acts.append(a);
-  }
-  if (lines && lines.length) {
-    const view = el("button", "hlbtn", "View highlights");
-    view.type = "button";
-    view.setAttribute("aria-haspopup", "dialog");
-    view.addEventListener("click", () => openViewer(job, lines, pdf, view));
-    acts.append(view);
-  }
-  if (listed) {
-    const mark = el("button", "markbtn"), draw = on => {
-      mark.textContent = on ? "Applied \u2713" : "Mark applied";
-      mark.setAttribute("aria-pressed", on ? "true" : "false");
-      c.classList.toggle("applied", on);
-    };
-    mark.type = "button";
-    draw(!!appliedMap()[job.id]);
-    mark.addEventListener("click", () => {
-      const on = mark.getAttribute("aria-pressed") !== "true";
-      if (!setApplied(job, on)) { mark.textContent = "could not save"; return; }    // storage is off (private window)
-      draw(on);
-      drawAppliedCount();
-    });
-    acts.append(mark);
-  }
-  if (acts.childElementCount) c.append(acts);
-
-  const d = el("details"), list = el("ul", "reqs");
-  d.append(el("summary", "", job.title_only ? "what this score is from" : "line by line"));
-  if (job.incomplete && !job.title_only) {
-    c.classList.add("incomplete");
-    d.append(el("p", "titlenote", "Only these few lines of the post could be read, and none of them is a list of qualifications. The score compares your resume with them and says little about the job. Open the post to read what it really asks for."));
-  }
-  if (job.title_only) {
-    c.classList.add("titleonly");
-    d.append(el("p", "titlenote", "The description of this job could not be fetched, so these are not its requirements. The lines below are made from the job title, and the score only says how close your resume is to that title. Open the post to read what it really asks for."));
-  }
-  for (const r of job.requirements) {
-    const li = el("li", r.matched ? "" : "no");
-    const right = el("div");
-    const rq = el("div", "rq", r.text);
-    rq.append(el("span", "kind", job.title_only ? "from the title" : r.kind));
-    right.append(rq);
-    right.append(r.matched ? el("div", "from", r.resume_line) : el("div", "from none", "nothing in the resume comes close"));
-    li.append(el("span", "sc", Math.round(r.score * 100) + "%"), right);
-    list.append(li);
-  }
-  d.append(list);
-  c.append(d);
-  return c;
+    else
+        h.textContent = job.title;
+    mid.append(h);
+    if (job.company)
+        mid.append(el("div", "co", job.company));
+    const listed = job.source ? listedParts(job) : null;
+    if (listed && listed.where)
+        mid.append(el("div", "where", listed.where));
+    const fit = el("div", "fit");
+    // No description was fetched: the score compares the resume with the job's title, nothing more. Say that
+    // instead of counting "requirements" and calling it a strong match.
+    if (job.title_only)
+        fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", "from the title only"), el("span", "verdict plain", "title match"));
+    else if (job.incomplete)
+        fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", "from " + job.total + (job.total === 1 ? " line" : " lines") + " of the post"), el("span", "verdict plain", "partial description"));
+    else
+        fit.append(el("b", "", Math.round(job.fit * 100) + "%"), el("span", "", job.matched + " of " + job.total + " requirements met"), verdict(job.fit));
+    top.append(el("span", "rank", String(i + 1).padStart(2, "0")), mid, fit);
+    const meter = el("div", "meter"), bar = el("i");
+    meter.append(bar);
+    requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = Math.round(job.fit * 100) + "%"; }));
+    c.append(top, meter);
+    if (listed && listed.row.childElementCount)
+        c.append(listed.row);
+    if (job.skills_have.length)
+        c.append(tags("in the resume", job.skills_have));
+    // What a score under 100% is missing: the skills the job names and the resume does not, then the words of the
+    // requirements that were not met. When the resume has all the words and a line still matched poorly, the
+    // row says "weakest on" and names that line's words.
+    const gone = missingOf(job);
+    if (gone.words.length) {
+        const gap = tags(gone.weak ? "weakest on" : "missing keywords", gone.words, "miss");
+        gap.classList.add("gap");
+        gap.title = gone.weak ? "The resume has these words, but its lines answer this part of the job least well."
+            : "This job names these and the resume does not. Add the ones you really have.";
+        c.append(gap);
+    }
+    if (job.llm && job.llm.reason) {
+        const op = el("div", "llm");
+        op.append(el("span", "kind", "second opinion " + job.llm.score + "%"), el("span", "", job.llm.reason));
+        // With --llm-rag the model only read retrieved resume lines, and says which ones it used.
+        const cites = job.llm.cites || [], gaps = job.llm.gaps || [];
+        if (cites.length || gaps.length) {
+            const ev = el("ul", "ev");
+            for (const ct of cites) {
+                const li = el("li", ""), q = el("q", "", ct.text);
+                li.append(el("span", "lab", "from line " + (ct.line + 1)), q);
+                ev.append(li);
+            }
+            for (const g of gaps.slice(0, 3)) {
+                const li = el("li", "");
+                li.append(el("span", "lab", "not covered"), document.createTextNode(g));
+                ev.append(li);
+            }
+            if (gaps.length > 3)
+                ev.append(el("li", "", "and " + (gaps.length - 3) + " more not covered"));
+            op.append(ev);
+        }
+        c.append(op);
+    }
+    const acts = el("div", "acts");
+    if (listed && /^https?:\/\//i.test(job.url)) {
+        const a = el("a", "applybtn", "Apply \u2197");
+        a.href = job.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        acts.append(a);
+    }
+    if (lines && lines.length) {
+        const view = el("button", "hlbtn", "View highlights");
+        view.type = "button";
+        view.setAttribute("aria-haspopup", "dialog");
+        view.addEventListener("click", () => openViewer(job, lines, pdf, view));
+        acts.append(view);
+    }
+    if (listed) {
+        const mark = el("button", "markbtn"), draw = (on) => {
+            mark.textContent = on ? "Applied \u2713" : "Mark applied";
+            mark.setAttribute("aria-pressed", on ? "true" : "false");
+            c.classList.toggle("applied", on);
+        };
+        mark.type = "button";
+        draw(!!appliedMap()[job.id]);
+        mark.addEventListener("click", () => {
+            const on = mark.getAttribute("aria-pressed") !== "true";
+            if (!setApplied(job, on)) {
+                mark.textContent = "could not save";
+                return;
+            } // storage is off (private window)
+            draw(on);
+            drawAppliedCount();
+        });
+        acts.append(mark);
+    }
+    if (acts.childElementCount)
+        c.append(acts);
+    const d = el("details"), list = el("ul", "reqs");
+    d.append(el("summary", "", job.title_only ? "what this score is from" : "line by line"));
+    if (job.incomplete && !job.title_only) {
+        c.classList.add("incomplete");
+        d.append(el("p", "titlenote", "Only these few lines of the post could be read, and none of them is a list of qualifications. The score compares your resume with them and says little about the job. Open the post to read what it really asks for."));
+    }
+    if (job.title_only) {
+        c.classList.add("titleonly");
+        d.append(el("p", "titlenote", "The description of this job could not be fetched, so these are not its requirements. The lines below are made from the job title, and the score only says how close your resume is to that title. Open the post to read what it really asks for."));
+    }
+    for (const r of job.requirements) {
+        const li = el("li", r.matched ? "" : "no");
+        const right = el("div");
+        const rq = el("div", "rq", r.text);
+        rq.append(el("span", "kind", job.title_only ? "from the title" : r.kind));
+        right.append(rq);
+        right.append(r.matched ? el("div", "from", r.resume_line) : el("div", "from none", "nothing in the resume comes close"));
+        li.append(el("span", "sc", Math.round(r.score * 100) + "%"), right);
+        list.append(li);
+    }
+    d.append(list);
+    c.append(d);
+    return c;
 }
-
 async function match() {
-  $("merr").textContent = "";
-  const resume = $("resume").value;
-  if (!resume.trim()) { $("merr").textContent = "paste a resume first"; return; }
-  const go = $("mgo");
-  go.classList.remove("fire"); void go.offsetWidth; go.classList.add("fire");
-  go.disabled = true;
-  $("mbench").classList.add("running");
-  try {
-    const filters = liveFilters();
-    // Jobs a person added themselves are what they came for. With a job list loaded they would sink among a thousand
-    // listed roles, so they are matched in a request of their own (no list filters apply to them) and shown first.
-    const ownN = J.jobs ? J.jobs.length : 0, split = !$("live").hidden && ownN > 0;
-    const r = await api("/v1/match", "POST", Object.assign({ resume, threshold: MATCH_AT, top_k: $("live").hidden ? 25 : 50 }, filters,
-      split ? { jobs_from: "lists" } : {}));
-    const mine = split ? await api("/v1/match", "POST", { resume, threshold: MATCH_AT, top_k: 50, jobs_from: "own" }) : null;
-    if (split) { r.jobs_hidden = Math.max(0, r.jobs_hidden - ownN); r.listed_total = Math.max(0, r.jobs_total - ownN); }   // the own jobs are not "hidden by your filters"
-    const cards = $("cards");
-    cards.textContent = "";
-    $("results").hidden = false;
-    // Filters can leave a handful out of a thousand: say so in plain sight, with one click to undo it.
-    const cutBy = [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by your filters" : "",
-      r.below_min_fit ? r.below_min_fit.toLocaleString() + " under your " + Math.round(+$("fmin").value * 100) + "% minimum match" : ""].filter(Boolean);
-    $("narrow").hidden = !cutBy.length;
-    $("narrowtext").textContent = cutBy.length ? "Showing " + r.jobs.length + " of " + (split ? r.listed_total : r.jobs_total || 0).toLocaleString() + (split ? " listed jobs: " : " jobs: ") + cutBy.join(", ") + "." : "";
-    if (!r.jobs_total) $("meta").textContent = "Add a job post on the right first.";
-    else if (!r.jobs.length && (r.jobs_hidden || r.below_min_fit) && !(mine && mine.jobs.length)) {
-      $("meta").textContent = "Nothing passes your filters: " + [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by them" : "",
-        r.below_min_fit ? r.below_min_fit + " under the minimum match" : ""].filter(Boolean).join(", ") + ". Loosen one and match again.";
-    } else {
-      if (r.scoring === "trained") $("footm").textContent = "Each line gets a score from a small model trained on hand-labelled examples. It looks at how close the line is in meaning to the resume and whether the tools it names are there. A low score on one line is a prompt to look, not a verdict.";
-      const cached = r.cache.misses === 0 ? "every line came from the cache" : r.cache.misses + " lines embedded, " + r.cache.hits + " from the cache";
-      $("meta").textContent = r.resume_lines + " resume lines against " + r.jobs_total + (r.jobs_total === 1 ? " job" : " jobs") +
-        " in " + (r.seconds < 1 ? Math.max(1, Math.round(r.seconds * 1000)) + " ms" : r.seconds.toFixed(1) + " s") + " · " + cached +
-        (r.jobs_hidden ? " · " + r.jobs_hidden.toLocaleString() + " hidden by your filters" : "") +
-        (r.below_min_fit ? " · " + r.below_min_fit + " under the minimum match" : "") +
-        (r.jobs_total > r.jobs.length && r.jobs.length >= 25 && !r.below_min_fit ? " · showing the best " + r.jobs.length : "") +
-        (r.llm_jobs ? " · second opinion on the top " + r.llm_jobs + " from " + r.llm_model : "") +
-        (r.warning ? " · " + r.warning : "");
+    $("merr").textContent = "";
+    const resume = $("resume").value;
+    if (!resume.trim()) {
+        $("merr").textContent = "paste a resume first";
+        return;
     }
-    const pdf = resumePdf && resumePdf.text === resume ? resumePdf : null;   // only if the box still holds that PDF's text
-    if (pdf) pdf.lineRows = null;
-    if (mine && mine.jobs.length) {
-      cards.append(el("div", "grouphead", mine.jobs.length === 1 ? "Your job" : "Your " + mine.jobs.length + " jobs"));
-      mine.jobs.forEach((j, i) => { const c = card(j, i, mine.resume_text_lines, pdf); c.classList.add("own"); cards.append(c); });
-      if (r.jobs.length) cards.append(el("div", "grouphead", "From the internship lists"));
+    const go = $("mgo");
+    go.classList.remove("fire");
+    void go.offsetWidth;
+    go.classList.add("fire");
+    go.disabled = true;
+    $("mbench").classList.add("running");
+    try {
+        const filters = liveFilters();
+        // Jobs a person added themselves are what they came for. With a job list loaded they would sink among a thousand
+        // listed roles, so they are matched in a request of their own (no list filters apply to them) and shown first.
+        const ownN = J.jobs ? J.jobs.length : 0, split = !$("live").hidden && ownN > 0;
+        const r = await api("/v1/match", "POST", Object.assign({ resume, threshold: MATCH_AT, top_k: $("live").hidden ? 25 : 50 }, filters, split ? { jobs_from: "lists" } : {}));
+        const mine = split ? await api("/v1/match", "POST", { resume, threshold: MATCH_AT, top_k: 50, jobs_from: "own" }) : null;
+        if (split) {
+            r.jobs_hidden = Math.max(0, r.jobs_hidden - ownN);
+            r.listed_total = Math.max(0, r.jobs_total - ownN);
+        } // the own jobs are not "hidden by your filters"
+        const cards = $("cards");
+        cards.textContent = "";
+        $("results").hidden = false;
+        // Filters can leave a handful out of a thousand: say so in plain sight, with one click to undo it.
+        const cutBy = [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by your filters" : "",
+            r.below_min_fit ? r.below_min_fit.toLocaleString() + " under your " + Math.round(+$("fmin").value * 100) + "% minimum match" : ""].filter(Boolean);
+        $("narrow").hidden = !cutBy.length;
+        $("narrowtext").textContent = cutBy.length ? "Showing " + r.jobs.length + " of " + ((split ? r.listed_total : r.jobs_total) || 0).toLocaleString() + (split ? " listed jobs: " : " jobs: ") + cutBy.join(", ") + "." : "";
+        if (!r.jobs_total)
+            $("meta").textContent = "Add a job post on the right first.";
+        else if (!r.jobs.length && (r.jobs_hidden || r.below_min_fit) && !(mine && mine.jobs.length)) {
+            $("meta").textContent = "Nothing passes your filters: " + [r.jobs_hidden ? r.jobs_hidden.toLocaleString() + " hidden by them" : "",
+                r.below_min_fit ? r.below_min_fit + " under the minimum match" : ""].filter(Boolean).join(", ") + ". Loosen one and match again.";
+        }
+        else {
+            if (r.scoring === "trained")
+                $("footm").textContent = "Each line gets a score from a small model trained on hand-labelled examples. It looks at how close the line is in meaning to the resume and whether the tools it names are there. A low score on one line is a prompt to look, not a verdict.";
+            const cached = r.cache.misses === 0 ? "every line came from the cache" : r.cache.misses + " lines embedded, " + r.cache.hits + " from the cache";
+            $("meta").textContent = r.resume_lines + " resume lines against " + r.jobs_total + (r.jobs_total === 1 ? " job" : " jobs") +
+                " in " + (r.seconds < 1 ? Math.max(1, Math.round(r.seconds * 1000)) + " ms" : r.seconds.toFixed(1) + " s") + " · " + cached +
+                (r.jobs_hidden ? " · " + r.jobs_hidden.toLocaleString() + " hidden by your filters" : "") +
+                (r.below_min_fit ? " · " + r.below_min_fit + " under the minimum match" : "") +
+                (r.jobs_total > r.jobs.length && r.jobs.length >= 25 && !r.below_min_fit ? " · showing the best " + r.jobs.length : "") +
+                (r.llm_jobs ? " · second opinion on the top " + r.llm_jobs + " from " + r.llm_model : "") +
+                (r.warning ? " · " + r.warning : "");
+        }
+        const pdf = resumePdf && resumePdf.text === resume ? resumePdf : null; // only if the box still holds that PDF's text
+        if (pdf)
+            pdf.lineRows = null;
+        if (mine && mine.jobs.length) {
+            cards.append(el("div", "grouphead", mine.jobs.length === 1 ? "Your job" : "Your " + mine.jobs.length + " jobs"));
+            mine.jobs.forEach((j, i) => { const c = card(j, i, mine.resume_text_lines, pdf); c.classList.add("own"); cards.append(c); });
+            if (r.jobs.length)
+                cards.append(el("div", "grouphead", "From the internship lists"));
+        }
+        r.jobs.forEach((j, i) => {
+            const c = card(j, i, r.resume_text_lines, pdf);
+            if (i === 0 && !j.title_only && !j.incomplete)
+                c.classList.add("best"); // the top match, when its score is from a real description
+            cards.append(c);
+        });
+        if (r.jobs.length || (mine && mine.jobs.length))
+            $("results").scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    r.jobs.forEach((j, i) => cards.append(card(j, i, r.resume_text_lines, pdf)));
-    if (r.jobs.length || (mine && mine.jobs.length)) $("results").scrollIntoView({ behavior: "smooth", block: "start" });
-  } catch (e) { $("merr").textContent = e.message || "something broke"; }
-  go.disabled = false;
-  $("mbench").classList.remove("running");
+    catch (e) {
+        $("merr").textContent = messageOf(e, "something broke");
+    }
+    go.disabled = false;
+    $("mbench").classList.remove("running");
 }
 $("mgo").addEventListener("click", match);
 $("narrowclear").addEventListener("click", () => {
-  for (const id of ["fwithin", "fcat", "floc", "fsize", "flevel", "fgrad"]) $(id).value = "";
-  $("fmin").value = 0; $("fmin").dispatchEvent(new Event("input"));
-  $("fspons").checked = $("fcit").checked = $("fdesc").checked = $("fapplied").checked = false;
-  saveFilters();
-  match();
+    for (const id of ["fwithin", "fcat", "floc", "fsize", "flevel", "fgrad"])
+        $(id).value = "";
+    $("fmin").value = "0";
+    $("fmin").dispatchEvent(new Event("input"));
+    $("fspons").checked = $("fcit").checked = $("fdesc").checked = $("fapplied").checked = false;
+    saveFilters();
+    match();
 });
 $("resume").addEventListener("keydown", e => {
-  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !$("mgo").disabled) match();
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !$("mgo").disabled)
+        match();
 });
 
 // ---------------------------------------------------------------- bulk upload
 // Many resumes or many job posts go to the server in one request. The server answers
 // at once with a batch id and works through the items in the background, so the page
 // asks how far it is about once a second.
-
-const BULK_MAX_ITEMS = 500;                  // per batch (max_items in bulk.h)
-const BULK_MAX_BYTES = 8 * 1024 * 1024;      // per request (MAX_BODY_BULK in server.cpp)
+const BULK_MAX_ITEMS = 500; // per batch (max_items in bulk.h)
+const BULK_MAX_BYTES = 8 * 1024 * 1024; // per request (MAX_BODY_BULK in server.cpp)
 const count = (k, one, many) => k + " " + (k === 1 ? one : many);
-const bulkCards = new Map();                 // batch id -> its card on the page
-
+const bulkCards = new Map(); // batch id -> its card on the page
 async function bulkApi(path, method, body) {
-  let res;
-  try {
-    res = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body });
-  } catch (e) { const err = new Error("cannot reach the server"); err.offline = true; throw err; }
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = new Error(res.status === 413 ? "that upload is too big, the limit is 8 MB" :
-                          data && data.error && data.error.message ? data.error.message : "server said " + res.status);
-    err.status = res.status;
-    throw err;
-  }
-  if (!data) throw new Error("could not read the server's answer");
-  return data;
+    let res;
+    try {
+        res = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body });
+    }
+    catch (e) {
+        const err = new Error("cannot reach the server");
+        err.offline = true;
+        throw err;
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+        const err = new Error(res.status === 413 ? "that upload is too big, the limit is 8 MB" :
+            data && data.error && data.error.message ? data.error.message : "server said " + res.status);
+        err.status = res.status;
+        throw err;
+    }
+    if (!data)
+        throw new Error("could not read the server's answer");
+    return data;
 }
-
 // The batches this browser started stay listed here, so their results are still shown after a reload.
 function bulkKept() {
-  try { const v = JSON.parse(localStorage.getItem("bulk") || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string") : []; }
-  catch (e) { return []; }
+    try {
+        const v = JSON.parse(localStorage.getItem("bulk") || "[]");
+        return Array.isArray(v) ? v.filter(x => typeof x === "string") : [];
+    }
+    catch (e) {
+        return [];
+    }
 }
 function bulkKeep(id, on) {
-  const ids = bulkKept().filter(x => x !== id);
-  if (on) ids.push(id);
-  try { localStorage.setItem("bulk", JSON.stringify(ids.slice(-20))); } catch (e) {}
+    const ids = bulkKept().filter(x => x !== id);
+    if (on)
+        ids.push(id);
+    try {
+        localStorage.setItem("bulk", JSON.stringify(ids.slice(-20)));
+    }
+    catch (e) { }
 }
-
-const shortName = name => name.length > 40 ? name.slice(0, 38) + "…" : name;
-const titleOf = file => file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 120);
-
+const shortName = (name) => name.length > 40 ? name.slice(0, 38) + "…" : name;
+const titleOf = (file) => file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 120);
 // A .json file holds the whole list. {"resumes": [...]} and {"jobs": [...]} work too.
 async function bulkJson(file, key) {
-  if (file.size > BULK_MAX_BYTES) throw new Error(shortName(file.name) + " is over 8 MB");
-  let v;
-  try { v = JSON.parse(await file.text()); } catch (e) { throw new Error(shortName(file.name) + " is not a valid .json file"); }
-  if (v && !Array.isArray(v) && Array.isArray(v[key])) v = v[key];
-  if (!Array.isArray(v)) throw new Error(shortName(file.name) + " must hold a list of " + (key === "jobs" ? "job posts" : "resumes"));
-  return v;
+    if (file.size > BULK_MAX_BYTES)
+        throw new Error(shortName(file.name) + " is over 8 MB");
+    let v;
+    try {
+        v = JSON.parse(await file.text());
+    }
+    catch (e) {
+        throw new Error(shortName(file.name) + " is not a valid .json file");
+    }
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+        const inner = v[key];
+        if (Array.isArray(inner))
+            v = inner;
+    }
+    if (!Array.isArray(v))
+        throw new Error(shortName(file.name) + " must hold a list of " + (key === "jobs" ? "job posts" : "resumes"));
+    return v;
 }
-
 // Turn the picked files into the list the server wants. Files that cannot be read are
 // left out and named in `skipped`, so nothing goes missing without a word.
 async function bulkRead(files, kind, say) {
-  const key = kind === "jobs" ? "jobs" : "resumes", limit = kind === "jobs" ? 60000 : 30000;
-  const isJson = f => /\.json$/i.test(f.name) || f.type === "application/json";
-  if (files.some(isJson)) {
-    if (files.length > 1) throw new Error("pick one .json file on its own, or only PDF and text files");
-    return { items: await bulkJson(files[0], key), skipped: [], cut: 0 };
-  }
-  const items = [], skipped = [];
-  let cut = 0;
-  for (let i = 0; i < files.length; i++) {
-    const f = files[i];
-    say("reading " + (i + 1) + " of " + files.length);
-    try {
-      let t = (await fileText(f)).replace(/\r\n?/g, "\n");
-      if (!t.trim()) throw new Error("it is empty");
-      if (t.length > limit) { t = t.slice(0, limit); cut++; }
-      items.push(kind === "jobs" ? { title: titleOf(f) || "(no title)", company: "", url: "", text: t } : { name: titleOf(f) || f.name, resume: t });
-    } catch (e) { skipped.push(shortName(f.name) + " (" + (e.message || "could not read that file") + ")"); }
-  }
-  return { items, skipped, cut };
+    const key = kind === "jobs" ? "jobs" : "resumes", limit = kind === "jobs" ? 60000 : 30000;
+    const isJson = (f) => /\.json$/i.test(f.name) || f.type === "application/json";
+    if (files.some(isJson)) {
+        if (files.length > 1)
+            throw new Error("pick one .json file on its own, or only PDF and text files");
+        return { items: await bulkJson(files[0], key), skipped: [], cut: 0 };
+    }
+    const items = [], skipped = [];
+    let cut = 0;
+    for (const [i, f] of files.entries()) {
+        say("reading " + (i + 1) + " of " + files.length);
+        try {
+            let t = (await fileText(f)).replace(/\r\n?/g, "\n");
+            if (!t.trim())
+                throw new Error("it is empty");
+            if (t.length > limit) {
+                t = t.slice(0, limit);
+                cut++;
+            }
+            items.push(kind === "jobs" ? { title: titleOf(f) || "(no title)", company: "", url: "", text: t } : { name: titleOf(f) || f.name, resume: t });
+        }
+        catch (e) {
+            skipped.push(shortName(f.name) + " (" + messageOf(e, "could not read that file") + ")");
+        }
+    }
+    return { items, skipped, cut };
 }
-
 function bulkPicker(kind, button, picker, errId) {
-  const b = $(button), p = $(picker), err = $(errId), old = b.textContent;
-  const what = kind === "jobs" ? ["job post", "job posts"] : ["resume", "resumes"];
-  b.addEventListener("click", () => p.click());
-  p.addEventListener("change", async () => {
-    const files = [...p.files];
-    p.value = "";
-    err.textContent = "";
-    if (!files.length) { err.textContent = "pick at least one file"; return; }
-    b.disabled = true;
-    try {
-      const r = await bulkRead(files, kind, text => { b.textContent = text; });
-      const notes = [];
-      if (r.skipped.length) notes.push("left out " + count(r.skipped.length, "file", "files") + ": " + r.skipped.join(", "));
-      if (r.cut) notes.push(count(r.cut, "file was", "files were") + " long, kept the first " + (kind === "jobs" ? 60000 : 30000) + " characters");
-      if (!r.items.length) throw new Error(r.skipped.length ? notes[0] : "that file has no " + what[1] + " in it");
-      if (r.items.length > BULK_MAX_ITEMS)
-        throw new Error("that is " + r.items.length + " " + what[1] + ", the limit is " + BULK_MAX_ITEMS + " in one go. Split them up and send them in parts.");
-      const body = JSON.stringify(kind === "jobs" ? { jobs: r.items } : { resumes: r.items, top_k: 5, threshold: MATCH_AT });
-      if (new Blob([body]).size > BULK_MAX_BYTES) throw new Error("that is more than 8 MB of text, the limit for one go. Split them up and send them in parts.");
-      b.textContent = "sending";
-      const made = await bulkApi("/v1/bulk/" + (kind === "jobs" ? "jobs" : "match"), "POST", body);
-      if (made.existing) notes.push("these were sent before, so nothing was started again. The batch is shown below.");
-      err.textContent = notes.join(". ");
-      bulkKeep(made.id, true);
-      bulkShow(made.id, made.kind, made.total, true);
-    } catch (e) { err.textContent = e.message || "something broke"; }
-    b.textContent = old;
-    b.disabled = false;
-  });
+    const b = $(button), p = $(picker), err = $(errId), old = b.textContent;
+    const what = kind === "jobs" ? ["job post", "job posts"] : ["resume", "resumes"];
+    b.addEventListener("click", () => p.click());
+    p.addEventListener("change", async () => {
+        const files = [...(p.files || [])];
+        p.value = "";
+        err.textContent = "";
+        if (!files.length) {
+            err.textContent = "pick at least one file";
+            return;
+        }
+        b.disabled = true;
+        try {
+            const r = await bulkRead(files, kind, text => { b.textContent = text; });
+            const notes = [];
+            if (r.skipped.length)
+                notes.push("left out " + count(r.skipped.length, "file", "files") + ": " + r.skipped.join(", "));
+            if (r.cut)
+                notes.push(count(r.cut, "file was", "files were") + " long, kept the first " + (kind === "jobs" ? 60000 : 30000) + " characters");
+            if (!r.items.length)
+                throw new Error(r.skipped.length ? notes[0] || "none of those files could be read" : "that file has no " + what[1] + " in it");
+            if (r.items.length > BULK_MAX_ITEMS)
+                throw new Error("that is " + r.items.length + " " + what[1] + ", the limit is " + BULK_MAX_ITEMS + " in one go. Split them up and send them in parts.");
+            const body = JSON.stringify(kind === "jobs" ? { jobs: r.items } : { resumes: r.items, top_k: 5, threshold: MATCH_AT });
+            if (new Blob([body]).size > BULK_MAX_BYTES)
+                throw new Error("that is more than 8 MB of text, the limit for one go. Split them up and send them in parts.");
+            b.textContent = "sending";
+            const made = await bulkApi("/v1/bulk/" + (kind === "jobs" ? "jobs" : "match"), "POST", body);
+            if (made.existing)
+                notes.push("these were sent before, so nothing was started again. The batch is shown below.");
+            err.textContent = notes.join(". ");
+            bulkKeep(made.id, true);
+            bulkShow(made.id, made.kind, made.total, true);
+        }
+        catch (e) {
+            err.textContent = messageOf(e, "something broke");
+        }
+        b.textContent = old;
+        b.disabled = false;
+    });
 }
 bulkPicker("match", "bmgo", "bmpick", "bmerr");
 bulkPicker("jobs", "bjgo", "bjpick", "bjerr");
-
-// One card per batch: the progress bar, the failed list, and for resumes the results table.
 function bulkShow(id, kind, total, scroll) {
-  let c = bulkCards.get(id);
-  if (!c) {
-    c = { id, kind, timer: null, gone: false, failedKey: "" };
-    c.wrap = el("div", "bwrap running");
-    const card = el("article", "term");
-    const bar = el("div", "bar");
-    c.title = el("span");
-    c.hide = el("button", "copy", "hide");
-    c.hide.type = "button";
-    c.hide.hidden = true;
-    c.hide.addEventListener("click", () => { c.gone = true; clearTimeout(c.timer); c.wrap.remove(); bulkCards.delete(id); bulkKeep(id, false); });
-    const right = el("span", "right");
-    right.append(c.hide);
-    bar.append(el("i"), el("i"), el("i"), c.title, right);
-
-    const body = el("div", "bbody"), state = el("div", "bstate");
-    c.state = el("b", "", "Working");
-    c.state.setAttribute("role", "status");
-    c.cnt = el("span", "cnt");
-    state.append(c.state, c.cnt);
-    c.bar = el("div", "pbar");
-    c.bar.setAttribute("role", "progressbar");
-    c.bar.setAttribute("aria-valuemin", "0");
-    c.ok = el("i"); c.bad = el("i", "bad");
-    c.bar.append(c.ok, c.bad);
-    c.note = el("p", "bnote");
-    body.append(state, c.bar, c.note);
-
-    c.fail = el("div", "bfail");
-    c.fail.hidden = true;
-    const head = el("div", "head");
-    c.failTitle = el("span");
-    c.retry = el("button", "ghost", "Retry failed");
-    c.retry.type = "button";
-    c.retry.addEventListener("click", () => bulkRetry(c));
-    head.append(c.failTitle, c.retry);
-    c.failList = el("ul");
-    c.fail.append(head, c.failList);
-
-    c.table = el("table", "btable");
-    c.table.hidden = true;
-    card.append(bar, body, c.fail, c.table);
-    c.wrap.append(card);
-    $("batches").prepend(c.wrap);
-    bulkCards.set(id, c);
-    bulkDraw(c, { state: "running", total, done: 0, failed: 0, duplicates: 0, retrying: 0, failed_items: [], waiting_to_retry: [] });
-    bulkPoll(c);
-  }
-  if (scroll) c.wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    let c = bulkCards.get(id);
+    if (!c) {
+        const made = {
+            id, kind, timer: undefined, gone: false, failedKey: "",
+            wrap: el("div", "bwrap running"), title: el("span"), hide: el("button", "copy", "hide"), state: el("b", "", "Working"), cnt: el("span", "cnt"),
+            bar: el("div", "pbar"), ok: el("i"), bad: el("i", "bad"), note: el("p", "bnote"),
+            fail: el("div", "bfail"), failTitle: el("span"), retry: el("button", "ghost", "Retry failed"), failList: el("ul"), table: el("table", "btable"),
+        };
+        c = made;
+        const card = el("article", "term");
+        const bar = el("div", "bar");
+        made.hide.type = "button";
+        made.hide.hidden = true;
+        made.hide.addEventListener("click", () => { made.gone = true; clearTimeout(made.timer); made.wrap.remove(); bulkCards.delete(id); bulkKeep(id, false); });
+        const right = el("span", "right");
+        right.append(made.hide);
+        bar.append(el("i"), el("i"), el("i"), made.title, right);
+        const body = el("div", "bbody"), state = el("div", "bstate");
+        made.state.setAttribute("role", "status");
+        state.append(made.state, made.cnt);
+        made.bar.setAttribute("role", "progressbar");
+        made.bar.setAttribute("aria-valuemin", "0");
+        made.bar.append(made.ok, made.bad);
+        body.append(state, made.bar, made.note);
+        made.fail.hidden = true;
+        const head = el("div", "head");
+        made.retry.type = "button";
+        made.retry.addEventListener("click", () => bulkRetry(made));
+        head.append(made.failTitle, made.retry);
+        made.fail.append(head, made.failList);
+        made.table.hidden = true;
+        card.append(bar, body, made.fail, made.table);
+        made.wrap.append(card);
+        $("batches").prepend(made.wrap);
+        bulkCards.set(id, made);
+        bulkDraw(made, { state: "running", total, done: 0, failed: 0, duplicates: 0, retrying: 0, failed_items: [], waiting_to_retry: [] });
+        bulkPoll(made);
+    }
+    if (scroll)
+        c.wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-
 function bulkDraw(c, s) {
-  const jobs = c.kind === "jobs", fin = s.state === "finished";
-  const done = s.done + s.duplicates, settled = done + s.failed, total = s.total;
-  const things = jobs ? count(total, "job post", "job posts") : count(total, "resume", "resumes");
-  c.title.textContent = (jobs ? "adding " : "matching ") + things;
-  c.wrap.classList.toggle("running", !fin);
-  c.wrap.classList.toggle("fin", fin);
-  c.wrap.classList.toggle("hasfail", s.failed > 0);
-  c.wrap.classList.remove("lost");
-  const clean = fin && !s.failed;                                          // everything went through
-  const state = !fin ? "Working" : s.failed ? "Finished, " + s.failed + " failed"
-    : "Successfully " + (jobs ? "added " + count(s.done, "job post", "job posts") : "matched " + count(s.done, "resume", "resumes"));
-  if (c.state.textContent !== state) c.state.textContent = state;          // only announced when it changes
-  const line = done + " of " + total + " done · " + s.retrying + " retrying · " + s.failed + " failed" +
-    (s.duplicates ? " · " + count(s.duplicates, "repeat", "repeats") + " skipped" : "");
-  // Once it all went through there is nothing to count: say so, and only mention repeats that were skipped.
-  c.cnt.textContent = clean ? (s.duplicates ? count(s.duplicates, "repeat", "repeats") + " skipped" : "") : line;
-  c.bar.setAttribute("aria-label", "Progress of " + things);
-  c.bar.setAttribute("aria-valuemax", String(total));
-  c.bar.setAttribute("aria-valuenow", String(settled));
-  c.bar.setAttribute("aria-valuetext", line);
-  c.ok.style.width = (total ? done / total * 100 : 0) + "%";
-  c.bad.style.width = (total ? s.failed / total * 100 : 0) + "%";
-  c.hide.hidden = !fin;
-
-  const wait = s.waiting_to_retry[0];
-  c.note.className = "bnote";
-  c.note.textContent = wait ? "Trying " + (s.retrying === 1 ? "one" : s.retrying) + " again soon. The last try said: " + wait.error : "";
-
-  const key = JSON.stringify(s.failed_items);
-  if (key !== c.failedKey) {
-    c.failedKey = key;
-    c.failList.textContent = "";
-    for (const f of s.failed_items) {
-      const li = el("li", "", f.label);
-      li.append(el("span", "why", f.error));
-      c.failList.append(li);
+    const jobs = c.kind === "jobs", fin = s.state === "finished";
+    const done = s.done + s.duplicates, settled = done + s.failed, total = s.total;
+    const things = jobs ? count(total, "job post", "job posts") : count(total, "resume", "resumes");
+    c.title.textContent = (jobs ? "adding " : "matching ") + things;
+    c.wrap.classList.toggle("running", !fin);
+    c.wrap.classList.toggle("fin", fin);
+    c.wrap.classList.toggle("hasfail", s.failed > 0);
+    c.wrap.classList.remove("lost");
+    const clean = fin && !s.failed; // everything went through
+    const state = !fin ? "Working" : s.failed ? "Finished, " + s.failed + " failed"
+        : "Successfully " + (jobs ? "added " + count(s.done, "job post", "job posts") : "matched " + count(s.done, "resume", "resumes"));
+    if (c.state.textContent !== state)
+        c.state.textContent = state; // only announced when it changes
+    const line = done + " of " + total + " done · " + s.retrying + " retrying · " + s.failed + " failed" +
+        (s.duplicates ? " · " + count(s.duplicates, "repeat", "repeats") + " skipped" : "");
+    // Once it all went through there is nothing to count: say so, and only mention repeats that were skipped.
+    c.cnt.textContent = clean ? (s.duplicates ? count(s.duplicates, "repeat", "repeats") + " skipped" : "") : line;
+    c.bar.setAttribute("aria-label", "Progress of " + things);
+    c.bar.setAttribute("aria-valuemax", String(total));
+    c.bar.setAttribute("aria-valuenow", String(settled));
+    c.bar.setAttribute("aria-valuetext", line);
+    c.ok.style.width = (total ? done / total * 100 : 0) + "%";
+    c.bad.style.width = (total ? s.failed / total * 100 : 0) + "%";
+    c.hide.hidden = !fin;
+    const wait = s.waiting_to_retry[0];
+    c.note.className = "bnote";
+    c.note.textContent = wait ? "Trying " + (s.retrying === 1 ? "one" : s.retrying) + " again soon. The last try said: " + wait.error : "";
+    const key = JSON.stringify(s.failed_items);
+    if (key !== c.failedKey) {
+        c.failedKey = key;
+        c.failList.textContent = "";
+        for (const f of s.failed_items) {
+            const li = el("li", "", f.label);
+            li.append(el("span", "why", f.error));
+            c.failList.append(li);
+        }
     }
-  }
-  c.failTitle.textContent = count(s.failed, "item", "items") + " failed";
-  c.fail.hidden = !s.failed_items.length;
-  c.retry.disabled = !fin;
+    c.failTitle.textContent = count(s.failed, "item", "items") + " failed";
+    c.fail.hidden = !s.failed_items.length;
+    c.retry.disabled = !fin;
 }
-
 async function bulkPoll(c) {
-  clearTimeout(c.timer);
-  if (c.gone) return;
-  let s;
-  try { s = await bulkApi("/v1/bulk/" + c.id, "GET"); }
-  catch (e) {
-    if (c.gone) return;
-    c.note.className = "bnote msg";
-    if (e.status === 404) {                    // the server was restarted without its saved batches, or dropped an old one
-      c.note.textContent = "The server no longer has this batch.";
-      c.state.textContent = "Lost";
-      c.wrap.classList.remove("running");
-      c.wrap.classList.add("lost");
-      c.hide.hidden = false;
-      c.retry.disabled = true;
-      bulkKeep(c.id, false);
-      return;
+    clearTimeout(c.timer);
+    if (c.gone)
+        return;
+    let s;
+    try {
+        s = await bulkApi("/v1/bulk/" + c.id, "GET");
     }
-    c.note.textContent = e.message + ". Trying again in a few seconds.";
-    c.timer = setTimeout(() => bulkPoll(c), 3000);
-    return;
-  }
-  if (c.gone) return;
-  bulkDraw(c, s);
-  if (s.state !== "finished") { c.timer = setTimeout(() => bulkPoll(c), 1000); return; }
-  if (c.kind === "jobs") { loadJobs(); return; }
-  try { bulkTable(c, (await bulkApi("/v1/bulk/" + c.id + "/items", "GET")).items); }
-  catch (e) { c.note.className = "bnote msg"; c.note.textContent = "Could not get the results: " + e.message + "."; }
+    catch (caught) {
+        const e = caught instanceof Error ? caught : new Error("something broke");
+        if (c.gone)
+            return;
+        c.note.className = "bnote msg";
+        if (e.status === 404) { // the server was restarted without its saved batches, or dropped an old one
+            c.note.textContent = "The server no longer has this batch.";
+            c.state.textContent = "Lost";
+            c.wrap.classList.remove("running");
+            c.wrap.classList.add("lost");
+            c.hide.hidden = false;
+            c.retry.disabled = true;
+            bulkKeep(c.id, false);
+            return;
+        }
+        c.note.textContent = e.message + ". Trying again in a few seconds.";
+        c.timer = setTimeout(() => bulkPoll(c), 3000);
+        return;
+    }
+    if (c.gone)
+        return;
+    bulkDraw(c, s);
+    if (s.state !== "finished") {
+        c.timer = setTimeout(() => bulkPoll(c), 1000);
+        return;
+    }
+    if (c.kind === "jobs") {
+        loadJobs();
+        return;
+    }
+    try {
+        bulkTable(c, (await bulkApi("/v1/bulk/" + c.id + "/items", "GET")).items);
+    }
+    catch (e) {
+        c.note.className = "bnote msg";
+        c.note.textContent = "Could not get the results: " + messageOf(e, "something broke") + ".";
+    }
 }
-
 async function bulkRetry(c) {
-  c.retry.disabled = true;
-  try {
-    await bulkApi("/v1/bulk/" + c.id + "/retry", "POST");
-    bulkPoll(c);
-  } catch (e) {
-    c.note.className = "bnote msg";
-    c.note.textContent = "Could not retry: " + e.message + ".";
-    c.retry.disabled = false;
-  }
+    c.retry.disabled = true;
+    try {
+        await bulkApi("/v1/bulk/" + c.id + "/retry", "POST");
+        bulkPoll(c);
+    }
+    catch (e) {
+        c.note.className = "bnote msg";
+        c.note.textContent = "Could not retry: " + messageOf(e, "something broke") + ".";
+        c.retry.disabled = false;
+    }
 }
-
 // Results of a finished batch of resumes: one row each, best job first, the rest behind "top jobs".
 function bulkTable(c, items) {
-  const t = c.table;
-  t.textContent = "";
-  const rows = items.filter(it => it.status === "done" || it.status === "duplicate");
-  t.hidden = !rows.length;
-  if (!rows.length) return;
-  const head = el("tr");
-  for (const h of ["Resume", "Best job", "Fit"]) { const th = el("th", "", h); th.scope = "col"; head.append(th); }
-  const last = el("th"); last.scope = "col"; last.append(el("span", "sr", "More"));
-  head.append(last);
-  const thead = el("thead"), tbody = el("tbody");
-  thead.append(head);
-  for (const it of rows) {
-    const tr = el("tr", "brow");
-    const jobs = it.result && Array.isArray(it.result.jobs) ? it.result.jobs : [];
-    const best = jobs[0];
-    const job = el("td");
-    if (best) {
-      job.append(el("span", "jt", best.title));
-      if (best.company) job.append(el("span", "c", best.company));
-    } else job.append(el("span", "none", it.status === "duplicate" ? "same as another resume in this batch" : "no saved jobs to compare with"));
-    const tog = el("td", "tog");
-    tr.append(el("td", "", it.label), job, el("td", "f", best ? Math.round(best.fit * 100) + "%" : ""), tog);
-    tbody.append(tr);
-    if (!best) continue;
-    const more = el("tr", "more"), cell = el("td"), list = el("ol");
-    more.hidden = true;
-    more.id = "bm-" + c.id + "-" + it.index;
-    cell.colSpan = 4;
-    for (const j of jobs) {
-      const li = el("li"), right = el("div", "", j.title);
-      if (j.company) right.append(el("span", "c", j.company));
-      right.append(el("span", "n", j.matched + " of " + j.total + " requirements met"));
-      li.append(el("span", "f", Math.round(j.fit * 100) + "%"), right);
-      list.append(li);
+    const t = c.table;
+    t.textContent = "";
+    const rows = items.filter(it => it.status === "done" || it.status === "duplicate");
+    t.hidden = !rows.length;
+    if (!rows.length)
+        return;
+    const head = el("tr");
+    for (const h of ["Resume", "Best job", "Fit"]) {
+        const th = el("th", "", h);
+        th.scope = "col";
+        head.append(th);
     }
-    cell.append(list);
-    more.append(cell);
-    tbody.append(more);
-    const b = el("button", "ghost", "top jobs");
-    b.type = "button";
-    b.setAttribute("aria-expanded", "false");
-    b.setAttribute("aria-controls", more.id);
-    b.setAttribute("aria-label", "Top jobs for " + it.label);
-    b.addEventListener("click", () => {
-      more.hidden = !more.hidden;
-      b.setAttribute("aria-expanded", more.hidden ? "false" : "true");
-      b.textContent = more.hidden ? "top jobs" : "hide";
-    });
-    tog.append(b);
-  }
-  t.append(thead, tbody);
+    const last = el("th");
+    last.scope = "col";
+    last.append(el("span", "sr", "More"));
+    head.append(last);
+    const thead = el("thead"), tbody = el("tbody");
+    thead.append(head);
+    for (const it of rows) {
+        const tr = el("tr", "brow");
+        const jobs = it.result && Array.isArray(it.result.jobs) ? it.result.jobs : [];
+        const best = jobs[0];
+        const job = el("td");
+        if (best) {
+            job.append(el("span", "jt", best.title));
+            if (best.company)
+                job.append(el("span", "c", best.company));
+        }
+        else
+            job.append(el("span", "none", it.status === "duplicate" ? "same as another resume in this batch" : "no saved jobs to compare with"));
+        const tog = el("td", "tog");
+        tr.append(el("td", "", it.label), job, el("td", "f", best ? Math.round(best.fit * 100) + "%" : ""), tog);
+        tbody.append(tr);
+        if (!best)
+            continue;
+        const more = el("tr", "more"), cell = el("td"), list = el("ol");
+        more.hidden = true;
+        more.id = "bm-" + c.id + "-" + it.index;
+        cell.colSpan = 4;
+        for (const j of jobs) {
+            const li = el("li"), right = el("div", "", j.title);
+            if (j.company)
+                right.append(el("span", "c", j.company));
+            right.append(el("span", "n", j.matched + " of " + j.total + " requirements met"));
+            li.append(el("span", "f", Math.round(j.fit * 100) + "%"), right);
+            list.append(li);
+        }
+        cell.append(list);
+        more.append(cell);
+        tbody.append(more);
+        const b = el("button", "ghost", "top jobs");
+        b.type = "button";
+        b.setAttribute("aria-expanded", "false");
+        b.setAttribute("aria-controls", more.id);
+        b.setAttribute("aria-label", "Top jobs for " + it.label);
+        b.addEventListener("click", () => {
+            more.hidden = !more.hidden;
+            b.setAttribute("aria-expanded", more.hidden ? "false" : "true");
+            b.textContent = more.hidden ? "top jobs" : "hide";
+        });
+        tog.append(b);
+    }
+    t.append(thead, tbody);
 }
-
 // On page load: show every batch that is still running, and the ones this browser started.
 async function loadBulk() {
-  let list;
-  try { list = (await bulkApi("/v1/bulk", "GET")).data; }
-  catch (e) { $("bmerr").textContent = "could not check for running batches: " + e.message; return; }
-  const kept = bulkKept();
-  // Only batches started from this browser get a card. The live list (--live) loads through the same
-  // door in batches of 100: those are not this visitor's, and show as one "loading" note on the list line.
-  for (const b of list.slice().reverse())                 // oldest first, so the newest ends up on top
-    if (kept.includes(b.id)) bulkShow(b.id, b.kind, b.total);
-  liveLoading(list.some(b => b.state === "running" && b.kind === "jobs" && !kept.includes(b.id)));
-  for (const id of kept) if (!list.some(b => b.id === id)) bulkKeep(id, false);
+    let list;
+    try {
+        list = (await bulkApi("/v1/bulk", "GET")).data;
+    }
+    catch (e) {
+        $("bmerr").textContent = "could not check for running batches: " + messageOf(e, "something broke");
+        return;
+    }
+    const kept = bulkKept();
+    // Only batches started from this browser get a card. The live list (--live) loads through the same
+    // door in batches of 100: those are not this visitor's, and show as one "loading" note on the list line.
+    for (const b of list.slice().reverse()) // oldest first, so the newest ends up on top
+        if (kept.includes(b.id))
+            bulkShow(b.id, b.kind, b.total);
+    liveLoading(list.some(b => b.state === "running" && b.kind === "jobs" && !kept.includes(b.id)));
+    for (const id of kept)
+        if (!list.some(b => b.id === id))
+            bulkKeep(id, false);
 }
 
 // ---------------------------------------------------------------- generate
-
 let controller = null;
 function setBusy(busy) {
-  $("go").disabled = busy;
-  $("stop").disabled = !busy;
-  $("out").classList.toggle("live", busy);
-  $("bench").classList.toggle("running", busy);
+    $("go").disabled = busy;
+    $("stop").disabled = !busy;
+    $("out").classList.toggle("live", busy);
+    $("bench").classList.toggle("running", busy);
 }
-
 async function run() {
-  const prompt = $("prompt").value;
-  $("err").textContent = "";
-  if (!prompt.trim()) { $("err").textContent = "type something first"; return; }
-
-  const out = $("out");
-  out.textContent = "";
-  const you = document.createElement("span"); you.className = "you"; you.textContent = prompt;
-  const gen = document.createElement("span"); gen.className = "gen";
-  const cur = document.createElement("span"); cur.className = "cur";
-  out.append(you, gen, cur);
-
-  const go = $("go");
-  go.classList.remove("fire"); void go.offsetWidth; go.classList.add("fire");
-
-  controller = new AbortController();
-  setBusy(true);
-
-  try {
-    const res = await fetch("/v1/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: "gpt2", prompt, stream: true,
-        max_tokens: +$("max").value, temperature: +$("temp").value, top_k: +$("topk").value,
-      }),
-    });
-    if (!res.ok) {
-      const e = await res.json().catch(() => null);
-      throw new Error(e && e.error ? e.error.message : "server said " + res.status);
+    const prompt = $("prompt").value;
+    $("err").textContent = "";
+    if (!prompt.trim()) {
+        $("err").textContent = "type something first";
+        return;
     }
-
-    // The server sends "data: {json}" events one token at a time. Read them as they land.
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      let cut;
-      while ((cut = buffer.indexOf("\n\n")) >= 0) {
-        const line = buffer.slice(0, cut);
-        buffer = buffer.slice(cut + 2);
-        if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
-        const msg = JSON.parse(line.slice(6));
-        const piece = msg.choices[0].text;
-        if (piece) {                             // each token lands as its own span so it can glow, then settle
-          const tok = document.createElement("span");
-          tok.className = "tok";
-          tok.textContent = piece;
-          gen.appendChild(tok);
+    const out = $("out");
+    out.textContent = "";
+    const you = document.createElement("span");
+    you.className = "you";
+    you.textContent = prompt;
+    const gen = document.createElement("span");
+    gen.className = "gen";
+    const cur = document.createElement("span");
+    cur.className = "cur";
+    out.append(you, gen, cur);
+    const go = $("go");
+    go.classList.remove("fire");
+    void go.offsetWidth;
+    go.classList.add("fire");
+    controller = new AbortController();
+    setBusy(true);
+    try {
+        const res = await fetch("/v1/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+                model: "gpt2", prompt, stream: true,
+                max_tokens: +$("max").value, temperature: +$("temp").value, top_k: +$("topk").value,
+            }),
+        });
+        if (!res.ok) {
+            const e = await res.json().catch(() => null);
+            throw new Error(e && e.error ? e.error.message : "server said " + res.status);
         }
-      }
+        // The server sends "data: {json}" events one token at a time. Read them as they land.
+        if (!res.body)
+            throw new Error("the server sent nothing back");
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done)
+                break;
+            buffer += decoder.decode(value, { stream: true });
+            let cut;
+            while ((cut = buffer.indexOf("\n\n")) >= 0) {
+                const line = buffer.slice(0, cut);
+                buffer = buffer.slice(cut + 2);
+                if (!line.startsWith("data: ") || line === "data: [DONE]")
+                    continue;
+                const msg = JSON.parse(line.slice(6));
+                const piece = msg.choices[0].text;
+                if (piece) { // each token lands as its own span so it can glow, then settle
+                    const tok = document.createElement("span");
+                    tok.className = "tok";
+                    tok.textContent = piece;
+                    gen.appendChild(tok);
+                }
+            }
+        }
     }
-  } catch (e) {
-    if (e.name !== "AbortError") $("err").textContent = e.message || "something broke";
-  } finally {
-    setBusy(false);
-    controller = null;
-  }
+    catch (e) {
+        if (!(e instanceof Error && e.name === "AbortError"))
+            $("err").textContent = messageOf(e, "something broke");
+    }
+    finally {
+        setBusy(false);
+        controller = null;
+    }
 }
-
 $("go").addEventListener("click", run);
-$("stop").addEventListener("click", () => { if (controller) controller.abort(); });
+$("stop").addEventListener("click", () => { if (controller)
+    controller.abort(); });
 $("prompt").addEventListener("keydown", e => {
-  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !$("go").disabled) run();
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !$("go").disabled)
+        run();
 });
 $("copy").addEventListener("click", async () => {
-  const text = $("out").textContent;
-  try {
-    await navigator.clipboard.writeText(text);
-    $("copy").textContent = "copied";
-  } catch (e) { $("copy").textContent = "select and copy"; }
-  setTimeout(() => { $("copy").textContent = "copy"; }, 1200);
+    const text = $("out").textContent;
+    try {
+        await navigator.clipboard.writeText(text);
+        $("copy").textContent = "copied";
+    }
+    catch (e) {
+        $("copy").textContent = "select and copy";
+    }
+    setTimeout(() => { $("copy").textContent = "copy"; }, 1200);
 });
 </script>
 </body>
