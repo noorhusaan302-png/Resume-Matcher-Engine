@@ -1,5 +1,5 @@
-# The public demo on Hugging Face Spaces: the engine, the MiniLM weights and the web page, on CPU.
-# A Space builds this file by itself; only this folder (Dockerfile and README.md) is uploaded there.
+# The public demo: the engine, the MiniLM weights and the web page, on CPU. Written for a Hugging Face
+# Space (only this folder is uploaded there) and also works on any host that builds a Dockerfile, like Render.
 # The code comes from GitHub at REF, so the Space runs exactly what is in the repository.
 ARG REF=main
 
@@ -32,4 +32,5 @@ USER user
 EXPOSE 7860
 # --public: matching only. Nobody can add or remove jobs, upload in bulk or leave a resume on the server.
 # --live: the internship list is loaded at the start and again every 6 hours.
-CMD ["./engine", "--serve", "--host", "0.0.0.0", "--port", "7860", "--public", "--live"]
+# Some hosts (Render) say which port to listen on in PORT. A Hugging Face Space uses 7860.
+CMD ["sh", "-c", "exec ./engine --serve --host 0.0.0.0 --port ${PORT:-7860} --public --live"]
