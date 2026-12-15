@@ -23,6 +23,10 @@ jobs:
         run: make test_retrieval
       - name: Bulk tests (queue, retries, failed list, restart)
         run: make test_bulk
+      - name: Scoring rules (years, licences and degrees, listed or used)
+        run: make test_rules
+      - name: The evaluation scripts (statistics, the split, no network)
+        run: python3 eval/test_eval.py
       - name: The job fetcher (lists, feeds, cache, failures; no network)
         run: python3 tests/test_fetch_jobs.py
 
