@@ -85,5 +85,7 @@ jobs:
         run: python tests/test_fetch_push.py
       - name: Public mode (matching only, writes refused, the list still loads)
         run: python tests/test_public_server.py
+      - name: Usage count (matches and browsers, kept across a restart)
+        run: python tests/test_usage.py
       - name: Recall bench (prints the table)
         run: python bench/bench_recall.py
