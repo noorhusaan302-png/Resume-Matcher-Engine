@@ -45,6 +45,7 @@ SOURCES = {
 # The finished list that .github/workflows/fetch-jobs.yml publishes every 6 hours. Taking it costs one download;
 # building the same list here costs a request to every job's site.
 READY_URL = "https://raw.githubusercontent.com/noorhusaan302-png/Resume-Matcher-Engine/live-jobs/data/live_jobs.json"
+RETRY_AFTER = 300                 # seconds before a load that failed is tried again (with --every)
 READY_MAX_AGE = 24 * 3600         # an older ready-made list is not trusted: the roles are fetched here instead
 USER_AGENT = "Resume-Matcher-Engine job fetcher (+https://github.com/noorhusaan302-png/Resume-Matcher-Engine)"
 CATEGORIES = ("software", "ai", "quant", "hardware", "product", "other")
@@ -1090,7 +1091,9 @@ def main(argv=None):
                     ok = False
                 if not args.every:
                     return 0 if ok else 1
-                if not _sleep(args.every, args.while_pid):
+                # A load that did not go through (the engine was busy, or restarting) is tried again in a few
+                # minutes, not at the next round hours away.
+                if not _sleep(args.every if ok else min(args.every, RETRY_AFTER), args.while_pid):
                     return 0
                 continue
             print("live jobs: %s, so the roles are fetched here (about an hour the first time)" % why)

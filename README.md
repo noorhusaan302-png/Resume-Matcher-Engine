@@ -30,7 +30,7 @@ Add a resume, press Match, and press "View highlights" on a job. Your resume ope
 
 Why check tools by name too: an embedding knows PostgreSQL and MySQL are similar, which is exactly why it can't tell you which one you're missing.
 
-The internship list comes from [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships). The online copy reads both lists itself every hour and only fetches the pages of roles it hasn't seen. A GitHub Action builds the same list every 6 hours as a backup.
+The internship list comes from [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships). A GitHub Action reads both lists every 6 hours and fetches each job's description, and the site loads the result by itself.
 
 ## Numbers
 
