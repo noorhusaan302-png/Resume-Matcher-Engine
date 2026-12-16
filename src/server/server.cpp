@@ -55,6 +55,7 @@
 #include <map>
 #include <mutex>
 #include <netinet/in.h>
+#include <set>
 #include <sstream>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -92,11 +93,72 @@ struct Server {
     std::unique_ptr<LlmJudge> llm;               // the optional language model. Null without --llm.
     std::atomic<long> n_llm{0};                  // verdicts given
     std::string admin_token;                     // --public: requests with this X-Admin-Token may still write
+    // How many people used the page: matches, and the browsers they came from. A browser is a random id the page
+    // makes once and keeps (localStorage), never an address, and nothing of the resume is counted or kept. With
+    // --state the numbers are written to usage.json there, so they survive a restart.
+    struct Usage {
+        std::mutex mu;
+        std::string file;
+        long long since = 0;                     // unix seconds of the first count
+        long matches = 0;                        // every /v1/match
+        long page_matches = 0;                   // the ones the page sent (they carry a browser id)
+        std::set<std::string> browsers;
+    } usage;
     std::unique_ptr<BulkManager> bulk;           // background batches. Declared last: its workers stop first.
 
     Server(Engine *e, const Tokenizer *t, const Model *m, Matcher *mt, EmbedCache *c, const ServerOptions &o)
         : engine(e), tok(t), model(m), matcher(mt), cache(c), opt(o) {}
 };
+
+// The page's browser id: 8 to 64 letters, digits, '-' or '_'. Anything else is not counted as a browser.
+bool good_browser_id(const std::string &s) {
+    if (s.size() < 8 || s.size() > 64) return false;
+    for (char c : s) if (!(isalnum((unsigned char)c) || c == '-' || c == '_')) return false;
+    return true;
+}
+
+// Writes usage.json through a temporary file, so a crash mid-write never leaves half a file. Caller holds mu.
+void usage_save(Server::Usage &u) {
+    if (u.file.empty()) return;
+    std::string out = "{\"since\":" + std::to_string(u.since) + ",\"matches\":" + std::to_string(u.matches) +
+                      ",\"page_matches\":" + std::to_string(u.page_matches) + ",\"browsers\":[";
+    bool first = true;
+    for (const std::string &b : u.browsers) { out += (first ? "\"" : ",\"") + b + "\""; first = false; }
+    out += "]}\n";
+    std::string tmp = u.file + ".tmp";
+    FILE *f = fopen(tmp.c_str(), "wb");
+    if (!f) return;
+    bool ok = fwrite(out.data(), 1, out.size(), f) == out.size();
+    ok = fclose(f) == 0 && ok;
+    if (ok) rename(tmp.c_str(), u.file.c_str());
+    else remove(tmp.c_str());
+}
+
+void usage_load(Server::Usage &u) {
+    u.since = (long long)time(nullptr);
+    if (u.file.empty()) return;
+    std::ifstream in(u.file, std::ios::binary);
+    if (!in) return;
+    std::stringstream ss;
+    ss << in.rdbuf();
+    Json j;
+    std::string err;
+    if (!json_parse(ss.str(), j, err) || !j.is_object()) { printf("  usage:          %s cannot be read (%s), counting from 0\n", u.file.c_str(), err.c_str()); return; }
+    if (j["since"].is_number() && j["since"].n > 0) u.since = (long long)j["since"].n;
+    if (j["matches"].is_number() && j["matches"].n >= 0) u.matches = (long)j["matches"].n;
+    if (j["page_matches"].is_number() && j["page_matches"].n >= 0) u.page_matches = (long)j["page_matches"].n;
+    for (const Json &b : j["browsers"].a) if (b.is_string() && good_browser_id(b.s)) u.browsers.insert(b.s);
+}
+
+void usage_count(Server &sv, const Json &req) {
+    std::lock_guard<std::mutex> g(sv.usage.mu);
+    sv.usage.matches++;
+    if (req["browser"].is_string() && good_browser_id(req["browser"].s)) {
+        sv.usage.page_matches++;
+        sv.usage.browsers.insert(req["browser"].s);
+    }
+    usage_save(sv.usage);
+}
 
 double now_s() {
     using namespace std::chrono;
@@ -839,6 +901,7 @@ void handle_match(Server &sv, int fd, const std::string &body) {
         r = sv.matcher->match(resume, (int)top_k, (float)threshold, mo);
     }
     sv.n_matches++;
+    usage_count(sv, j);
     // min_fit: the list is best first, so everything from the first job under the bar goes. Done before
     // the language model, so it never reads a job the reply will not show.
     int below_min_fit = 0;
@@ -1154,6 +1217,11 @@ std::string stats_json(Server &sv) {
              sv.model ? sv.model->cfg.max_pos : 0);
     std::string o = b;
     o += sv.opt.public_mode ? ",\"public\":true" : ",\"public\":false";
+    {
+        std::lock_guard<std::mutex> g(sv.usage.mu);
+        o += ",\"usage\":{\"since\":" + std::to_string(sv.usage.since) + ",\"matches\":" + std::to_string(sv.usage.matches) +
+             ",\"page_matches\":" + std::to_string(sv.usage.page_matches) + ",\"browsers\":" + std::to_string(sv.usage.browsers.size()) + "}";
+    }
     if (sv.matcher) {
         EmbedCache::Stats c = sv.cache->stats();
         snprintf(b, sizeof(b),
@@ -1433,6 +1501,8 @@ int run_server(Engine *e, const Tokenizer *tok, const Model *m, Matcher *matcher
                const ServerOptions &o) {
     Server sv(e, tok, m, matcher, cache, o);
     sv.started = now_s();
+    sv.usage.file = o.state_dir.empty() ? "" : o.state_dir + "/usage.json";
+    usage_load(sv.usage);
 
     std::ifstream page("demo.html", std::ios::binary);
     if (page) { std::stringstream ss; ss << page.rdbuf(); sv.demo_page = ss.str(); }
