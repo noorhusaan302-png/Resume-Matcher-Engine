@@ -1397,8 +1397,13 @@ void start_live_jobs(const ServerOptions &o) {
     std::string host = o.host == "0.0.0.0" ? "127.0.0.1" : o.host;
     std::string push = "http://" + host + ":" + std::to_string(o.port);
     std::string parent = std::to_string((long)getpid());
-    std::vector<std::string> args = {"python3", script, "--ready", "--push", push, "--every", o.live_every, "--while-pid", parent};
+    std::vector<std::string> args = {"python3", script, o.live_source == "lists" ? "--fallback-ready" : "--ready",
+                                     "--push", push, "--every", o.live_every, "--while-pid", parent};
     if (!o.live_url.empty()) { args.push_back("--ready-url"); args.push_back(o.live_url); }
+    if (!o.state_dir.empty()) {                // the list and the fetched descriptions survive a restart too
+        args.push_back("--out"); args.push_back(o.state_dir + "/live_jobs.json");
+        args.push_back("--cache"); args.push_back(o.state_dir + "/live_cache");
+    }
     std::vector<char *> argv;                      // built before the fork: the child may only close, exec and exit
     for (std::string &a : args) argv.push_back(&a[0]);
     argv.push_back(nullptr);
@@ -1416,7 +1421,10 @@ void start_live_jobs(const ServerOptions &o) {
         _exit(127);
     }
     signal(SIGCHLD, SIG_IGN);                      // the helper is not waited for: let the system clear it when it ends
-    printf("  live jobs:      on, the internship list is loaded now and again every %s (%s)\n", o.live_every.c_str(), script);
+    if (o.live_source == "lists")
+        printf("  live jobs:      on, %s reads the SimplifyJobs and vanshb03 lists now and again every %s (the ready-made list is the backup)\n", script, o.live_every.c_str());
+    else
+        printf("  live jobs:      on, the internship list is loaded now and again every %s (%s)\n", o.live_every.c_str(), script);
 }
 
 }  // namespace

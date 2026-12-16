@@ -24,7 +24,7 @@ A description is fetched once and kept in --cache, so a second run only asks for
 Requests to one site are spaced --delay seconds apart. Only Python's standard library is needed
 (--browser needs the playwright package).
 """
-import argparse, hashlib, html, http.client, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, hashlib, html, http.client, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from html.parser import HTMLParser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -912,6 +912,58 @@ def ready_list(http, url, now, max_age=READY_MAX_AGE):
     return jobs, at, ""
 
 
+READY_BACKUP_AGE = 7 * 86400      # with --fallback-ready the ready-made list is only a backup, so an older one still helps
+
+
+def fill_from_ready(jobs, ready):
+    """Roles this run kept with the title only, whose description the ready-made list has (the workflow that
+    builds it also uses a browser, so it gets some pages this run could not): their text is taken from there.
+    Matched by the posting's link, or else by the same title and company. -> how many were filled."""
+    by_link, by_name = {}, {}
+    for r in ready:
+        if r.get("title_only") or not isinstance(r.get("text"), str) or len(r["text"]) < MIN_DESCRIPTION:
+            continue
+        if r.get("url"): by_link.setdefault(url_key(r["url"]), r)
+        by_name.setdefault((norm(r.get("title", "")), norm(r.get("company", ""))), r)
+    n = 0
+    for j in jobs:
+        if not j.get("title_only"):
+            continue
+        r = by_link.get(url_key(j.get("url", ""))) or by_name.get((norm(j["title"]), norm(j.get("company", ""))))
+        if r is None:
+            continue
+        j["text"], j["title_only"] = r["text"], False
+        j.update(job_facts.facts(j))
+        n += 1
+    return n
+
+
+def seed_cache(cache, ready, now):
+    """Puts the descriptions of the ready-made list into the description cache, for the postings it has none for.
+    The first run in a new place then only asks the sites the ready-made list could not describe: minutes,
+    not an hour. -> how many were put in."""
+    if not cache.folder:
+        return 0
+    n = 0
+    for r in ready:
+        url, text = r.get("url"), r.get("text")
+        if r.get("title_only") or not url or not isinstance(text, str) or len(text) < MIN_DESCRIPTION:
+            continue
+        if cache.get(url, now) is None:
+            cache.put(url, url, text, "ready-made list", now)
+            n += 1
+    return n
+
+
+def engine_count(base):
+    """How many jobs the engine holds, or None when it cannot be asked."""
+    try:
+        code, st = _call(base, "/stats", timeout=10)
+    except OSError:
+        return None
+    return st.get("jobs") if code == 200 and isinstance(st, dict) and isinstance(st.get("jobs"), int) else None
+
+
 def engine_has(base, at, n_jobs):
     """Does the engine already hold the list of that time? (It keeps its jobs across a restart, so loading
     the same list again would only cost time.) Any doubt, or an engine that cannot be asked, counts as no."""
@@ -969,6 +1021,8 @@ def main(argv=None):
     ap.add_argument("--load", metavar="FILE", help="do not fetch: read a job list this script wrote earlier (use with --push)")
     ap.add_argument("--ready", action="store_true", help="take the list the repo's workflow already built; fetch here only if that fails or is over a day old")
     ap.add_argument("--ready-url", default=READY_URL, metavar="URL", help="where the ready-made list is")
+    ap.add_argument("--fallback-ready", action="store_true", help="read the lists here, but load the ready-made list first when the engine is empty, "
+                    "use it when no list can be read, and take from it the descriptions this run could not fetch")
     ap.add_argument("--while-pid", type=int, metavar="PID", help="stop when that process is gone (the engine passes its own)")
     ap.add_argument("--every", type=parse_every, metavar="6h", help="run again and again with this gap (m, h or d)")
     ap.add_argument("--days", type=int, default=30, help="only roles posted within this many days (0 = all)")
@@ -982,6 +1036,8 @@ def main(argv=None):
     ap.add_argument("--browser-minutes", type=float, default=30, help="with --browser: stop opening pages after this many minutes in one run")
     ap.add_argument("--source-file", action="append", default=[], metavar="NAME=PATH", help="read a list from a saved file instead of GitHub")
     args = ap.parse_args(argv)
+    if args.ready and args.fallback_ready:
+        ap.error("--ready and --fallback-ready cannot be used together")
     if args.load:
         if not args.push or args.every:
             ap.error("--load needs --push, and cannot be used with --every")
@@ -1004,6 +1060,15 @@ def main(argv=None):
 
     try: sys.stdout.reconfigure(line_buffering=True)          # progress lines show at once, also in a log file
     except (AttributeError, ValueError): pass
+    if args.while_pid:
+        # A run that reads every role's page can take an hour. When the engine that started us is gone, leave
+        # at once, not at the end of the run: a watcher looks every two seconds.
+        def watch(pid=args.while_pid):
+            while pid_alive(pid):
+                time.sleep(2)
+            print("live jobs: the engine stopped, so this helper stops too")
+            os._exit(0)
+        threading.Thread(target=watch, daemon=True).start()
     while True:
         now = time.time()
         if args.while_pid and not pid_alive(args.while_pid):
@@ -1029,9 +1094,45 @@ def main(argv=None):
                     return 0
                 continue
             print("live jobs: %s, so the roles are fetched here (about an hour the first time)" % why)
+        backup = None
+        if args.fallback_ready:
+            backup, backup_at, why = ready_list(Http(delay=0, tries=2), args.ready_url, now, max_age=READY_BACKUP_AGE)
+            if backup is None:
+                print("live jobs: no backup list (%s)" % why)
+            elif args.push and engine_count(args.push) == 0:
+                # An empty engine (a first start, or a new disk) gets the ready-made list at once, so people can
+                # match while this run reads every role's page. The run's own list replaces it when it is done.
+                print("live jobs: the engine is empty, loading the ready-made list of %s first (%d jobs)"
+                      % (time.strftime("%Y-%m-%d %H:%M", time.localtime(backup_at)), len(backup)))
+                try:
+                    r = push(args.push, backup, backup_at)
+                    print("live jobs: %d loaded, %d refused" % (r["added"], r["failed"]))
+                except RuntimeError as e:
+                    print("live jobs: stopped: %s" % e)
+        if backup and not args.no_descriptions:
+            seeded = seed_cache(Cache(args.cache), backup, now)
+            if seeded:
+                print("live jobs: %d descriptions taken into the cache from the ready-made list" % seeded)
         print("fetching the lists  (%s)" % time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)))
         try:
-            jobs, stats = run(args, now=now)
+            try:
+                jobs, stats = run(args, now=now)
+            except RuntimeError as e:
+                if not backup:
+                    raise
+                print("  %s: using the ready-made list instead" % e)
+                r = push(args.push, backup, backup_at) if args.push else None
+                if r: print("  engine: %d loaded, %d refused, %d old ones removed" % (r["added"], r["failed"], r["removed"]))
+                if not args.every:
+                    return 0
+                if not _sleep(args.every, args.while_pid):
+                    return 0
+                continue
+            if backup:
+                stats["filled_from_ready"] = fill_from_ready(jobs, backup)
+                if stats["filled_from_ready"]:
+                    stats["jobs_title_only"] -= stats["filled_from_ready"]
+                    print("  %d descriptions this run could not fetch were taken from the ready-made list" % stats["filled_from_ready"])
             write_file(args.out, jobs, stats, now)
             print("  %d roles after merging the lists (%d were on both)" % (stats["merged"], stats["shared_by_both"]))
             print("  %d jobs written to %s: %d with a description %s, %d with the title only; %d fetched now, %d from the cache"

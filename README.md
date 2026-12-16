@@ -30,7 +30,7 @@ Add a resume, press Match, and press "View highlights" on a job. Your resume ope
 
 Why check tools by name too: an embedding knows PostgreSQL and MySQL are similar, which is exactly why it can't tell you which one you're missing.
 
-The internship list comes from [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships). A GitHub Action reads both lists every 6 hours and fetches each job's description. The engine loads the result.
+The internship list comes from [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships). The online copy reads both lists itself every hour and only fetches the pages of roles it hasn't seen. A GitHub Action builds the same list every 6 hours as a backup.
 
 ## Numbers
 
@@ -65,7 +65,8 @@ Python is only for setup and tests. The engine is C++.
 
 Useful flags:
 
-- `--live` keeps the engine loaded with the open internships.
+- `--live` keeps the engine loaded with the open internships. Add `--live-source lists` to have it read the two lists itself instead of the ready-made list.
+- `--state /var/data` keeps the jobs, the embeddings and the fetched pages in one folder, so a restart is loaded in seconds.
 - `--public` is how the online copy runs: matching only, every write is refused.
 - `make engine_cuda` and `--gpu` run on an NVIDIA GPU.
 - `--qdrant http://127.0.0.1:6333` keeps the vectors in Qdrant instead of in memory.

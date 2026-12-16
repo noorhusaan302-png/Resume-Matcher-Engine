@@ -102,6 +102,13 @@ def listed():
         return json.loads(r.read().decode())["data"]
 
 
+def up():
+    try:
+        return urllib.request.urlopen(BASE + "/health", timeout=1).status == 200
+    except OSError:
+        return False
+
+
 def stats():
     with urllib.request.urlopen(BASE + "/stats", timeout=30) as r:
         return json.loads(r.read().decode())
@@ -308,6 +315,70 @@ try:
     stop()
     check("--live: stopped again, no helper left", wait_for(lambda: helpers() == [], 15), helpers())
 
+    # --fallback-ready: the lists are read here, and the ready-made list is only the backup. Run with the saved
+    # lists and no descriptions, so nothing goes to the network except the local "ready-made list".
+    lists = ["--source-file", "SimplifyJobs=" + os.path.join(FIX, "simplify_listings.json"),
+             "--source-file", "vanshb03=" + os.path.join(FIX, "vansh_listings.json"), "--no-descriptions", "--days", "0", "--cache", ""]
+    fj.write_file(os.path.join(site, "live_jobs.json"), ready_jobs, {"jobs": len(ready_jobs)}, fresh)
+    empty_dir = tempfile.mkdtemp(prefix="empty_", dir=work)
+    proc = subprocess.Popen([ENGINE, *FLAGS, "--serve", "--port", str(PORT), "--jobs", empty_dir + "/jobs.json", "--bulk-dir", empty_dir + "/bulk"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    wait_for(up, 30)
+    out = subprocess.run([sys.executable, "tools/fetch_jobs.py", "--fallback-ready", "--ready-url", ready_url, "--push", BASE, *lists,
+                          "--out", os.path.join(work, "self.json")], capture_output=True, text=True, timeout=300, cwd=ROOT)
+    got = [j for j in listed() if j["source"]]
+    check("--fallback-ready, empty engine: the ready-made list is loaded first, then the lists read here replace it",
+          out.returncode == 0 and "the engine is empty, loading the ready-made list" in out.stdout and len(got) >= 10 and
+          all(j["fetched"] != fresh for j in got), out.stdout[-500:] + out.stderr[-300:])
+    check("--fallback-ready: a role this run kept with its title only takes its description from the ready-made list",
+          "descriptions this run could not fetch were taken from the ready-made list" in out.stdout and
+          sum(1 for j in got if not j.get("title_only")) >= 5, (out.stdout[-300:], sum(1 for j in got if not j.get("title_only"))))
+    out = subprocess.run([sys.executable, "tools/fetch_jobs.py", "--fallback-ready", "--ready-url", ready_url, "--push", BASE, "--only", "SimplifyJobs",
+                          "--source-file", "SimplifyJobs=" + os.path.join(work, "no_such_file.json"), "--no-descriptions", "--cache", "",
+                          "--out", os.path.join(work, "self2.json")], capture_output=True, text=True, timeout=300, cwd=ROOT)
+    got = [j for j in listed() if j["source"]]
+    check("--fallback-ready, no list can be read: the ready-made list is loaded instead, and the engine is not emptied",
+          out.returncode == 0 and "using the ready-made list instead" in out.stdout and len(got) >= len(ready_jobs) - 1,
+          out.stdout[-400:] + out.stderr[-300:])
+    out = subprocess.run([sys.executable, "tools/fetch_jobs.py", "--fallback-ready", "--ready", "--push", BASE], capture_output=True, text=True, cwd=ROOT)
+    check("--ready and --fallback-ready together are refused", out.returncode != 0 and "cannot be used together" in out.stderr, out.stderr[-200:])
+    stop()
+
+    # --state DIR: everything a restart needs is in one folder, so a restart has the jobs at once
+    state = os.path.join(work, "state", "deeper")
+    def start_state(*extra):
+        global proc
+        proc = subprocess.Popen([ENGINE, *FLAGS, "--serve", "--port", str(PORT), "--state", state, *extra],
+                                stdout=open(os.path.join(work, "state.log"), "a"), stderr=subprocess.STDOUT, cwd=ROOT)
+        return wait_for(up, 30)
+    start_state()
+    r = fj.push(BASE, ready_jobs, fresh, log=lambda *a: None)
+    n = len([j for j in listed() if j["source"]])
+    stop()
+    t0 = time.time()
+    start_state()
+    n2 = len([j for j in listed() if j["source"]])
+    check("--state: the folder is made, and the jobs, the cache and the bulk batches are kept in it",
+          all(os.path.exists(os.path.join(state, x)) for x in ("jobs.json", "embed_cache.bin", "bulk")), sorted(os.listdir(state)))
+    check("--state: after a restart the jobs are there at once, with nothing loaded again", n >= 5 and n2 == n and time.time() - t0 < 30, (n, n2))
+    check("--state: a new folder starts from ./embed_cache.bin when there is one", not os.path.exists(os.path.join(ROOT, "embed_cache.bin")) or
+          "started " in open(os.path.join(work, "state.log")).read(), open(os.path.join(work, "state.log")).read()[-300:])
+    stop()
+
+    # --live --live-source lists: the server starts the helper in that mode, with the list and the descriptions
+    # kept in --state. (It is stopped at once: reading the real lists would need the network.)
+    start_state("--live", "--live-source", "lists", "--live-url", ready_url, "--live-every", "6h")
+    lists_helper = lambda: subprocess.run(["pgrep", "-f", "fetch_jobs.py --fallback-ready --push " + BASE], capture_output=True, text=True).stdout.split()
+    ok = wait_for(lambda: len(lists_helper()) == 1, 15)
+    cmd = subprocess.run(["pgrep", "-af", "fetch_jobs.py --fallback-ready"], capture_output=True, text=True).stdout
+    log = open(os.path.join(work, "state.log")).read()
+    check("--live-source lists: one helper reads the lists itself, keeping its list and descriptions in --state",
+          ok and "reads the SimplifyJobs and vanshb03 lists" in log and (state + "/live_cache") in cmd and (state + "/live_jobs.json") in cmd, (cmd, log[-300:]))
+    stop()
+    check("--live-source lists: the helper stops with the server", wait_for(lambda: lists_helper() == [], 15), lists_helper())
+    bad = subprocess.run([ENGINE, "--serve", "--live-source", "everything"], capture_output=True, text=True, cwd=ROOT)
+    check("--live-source with an unknown value is refused", bad.returncode != 0 and "--live-source takes ready or lists" in bad.stdout, bad.stdout[-200:])
+
     # the ready-made list cannot be had: the loader falls back to building the list itself. Run here with the
     # saved lists and no descriptions, so the fallback needs no network.
     web.shutdown()
@@ -336,6 +407,7 @@ try:
 finally:
     stop()
     subprocess.run(["pkill", "-f", "fetch_jobs.py --ready --push " + BASE])
+    subprocess.run(["pkill", "-f", "fetch_jobs.py --fallback-ready --push " + BASE])
     shutil.rmtree(work, ignore_errors=True)
 
 print("\n%s" % ("all passed" if not failed else "%d FAILED" % failed))
