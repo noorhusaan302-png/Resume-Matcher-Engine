@@ -27,6 +27,11 @@ struct ServerOptions {
     bool live = false;
     std::string live_every = "6h";           // a number and m, h or d
     std::string live_url;                    // where the ready-made list is; empty = the script's own default
+    // Where the helper gets the list. "ready": the list the repo's workflow builds every 6 hours (one download).
+    // "lists": it reads the SimplifyJobs and vanshb03 lists itself and fetches each new role's description, with
+    // the ready-made list as the backup (used at once when the engine is empty, and when the lists cannot be read).
+    std::string live_source = "ready";
+    std::string state_dir;                   // --state DIR: the helper keeps its list and descriptions there too
     // --public: for a server anyone on the internet can reach. Matching works for everyone; adding or removing
     // jobs, bulk uploads and GPT-2 are refused, so one visitor cannot change what the next one sees and no
     // resume is ever kept on the server. The --live helper still loads jobs: it sends a secret header
