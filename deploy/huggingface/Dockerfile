@@ -24,13 +24,17 @@ RUN mkdir /out && cp -r engine minilm.bin minilm_vocab.txt scorer.txt demo.html 
 
 # ---- run
 FROM python:3.12-slim
-RUN useradd -m -u 1000 user
 WORKDIR /app
-COPY --from=build --chown=user /out ./
-RUN chown user /app
-USER user
+COPY --from=build /out ./
 EXPOSE 7860
 # --public: matching only. Nobody can add or remove jobs, upload in bulk or leave a resume on the server.
-# --live: the internship list is loaded at the start and again every 6 hours.
+# --live --live-source lists: the engine reads the SimplifyJobs and vanshb03 lists itself, every LIVE_EVERY
+# (1 hour by default), and fetches the description of each new role. The ready-made list from the repo's
+# workflow is its backup: loaded at once when the engine is empty, and used when the lists cannot be read.
+# --state: the jobs, the embeddings and the fetched descriptions are kept in STATE_DIR. Point it at a disk
+# that outlives the container (on Render: a disk mounted at /var/data) and a restart is loaded in seconds.
+# Without a disk the folder is inside the container and a restart starts from the cache built above.
+# The server runs as root so it can write to a disk the host mounts.
 # Some hosts (Render) say which port to listen on in PORT. A Hugging Face Space uses 7860.
-CMD ["sh", "-c", "exec ./engine --serve --host 0.0.0.0 --port ${PORT:-7860} --public --live"]
+ENV STATE_DIR=/var/data LIVE_EVERY=1h
+CMD ["sh", "-c", "exec ./engine --serve --host 0.0.0.0 --port ${PORT:-7860} --public --live --live-source lists --live-every ${LIVE_EVERY} --state ${STATE_DIR}"]
