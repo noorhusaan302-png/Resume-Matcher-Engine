@@ -556,6 +556,10 @@ That is all a person runs. The jobs are already in the engine when somebody pres
 - **A match never waits for a fetch.** The server answers from what is loaded. While a new list is being loaded, matches use the jobs that are already there, and the page's count updates by itself.
 - **It keeps what it has.** The engine saves its jobs and their embeddings, so a restart does not load the same list again. If the published list cannot be had or is over a day old, the helper builds the list itself, the slow way.
 
+**Reading the lists itself.** `./engine --serve --live --live-source lists --live-every 1h` is how the online copy runs. The helper reads both lists every hour and fetches the description of each role it has not seen (descriptions are kept, so after the first run an hour's check asks only the new roles' sites). The ready-made list is its backup, in three ways: an empty engine gets it at once so people can match while the first run reads every page, a run that cannot read either list loads it instead, and a role whose page this run could not read takes its description from it. Its descriptions are also put into the description cache first, so the first run in a new place asks about a third of the sites (464 of 1,569 roles on 15 December 2026).
+
+**Keeping it across a restart.** `--state DIR` puts the jobs, the embedding cache, the bulk batches, the fetched list and the descriptions in one folder. On Render that folder is a disk mounted at `/var/data`, so a restart or a deploy has every job back at once. A new folder starts from the image's `embed_cache.bin`.
+
 Without `--live`, the same things can be run by hand:
 
 ```bash
