@@ -16,26 +16,9 @@ Try it: [resume-matcher-engine.onrender.com](https://resume-matcher-engine.onren
 
 It's on a free server with a tenth of a CPU core, so the first visit can take a minute to wake up and a match takes 10 to 20 seconds. On a laptop it's under a second. Your resume isn't saved.
 
-<p align="center">
-  <img src="docs/og.png" alt="A resume ranked against open internships" width="720" />
-</p>
+https://github.com/user-attachments/assets/8c1dafe8-b9ce-42b1-85f6-37db1d29ba15
 
-## What you get
-
-```text
-Software Engineering Intern                               63% fit
-Acme Avionics                        11 of 19 requirements met
-
-IN THE RESUME       Python  C++  Rust  Linux  Git  networking
-NOT IN THE RESUME   signal processing  simulation  observability
-
- 98%  Familiarity with Linux, concurrency, networking ...
-      resume: "Backend & Systems: ... socket programming, Linux"
- 41%  Develop embedded and real-time software
-      nothing in the resume comes close
-```
-
-Press "View highlights" and your resume opens with the matching lines marked in yellow, right on the PDF.
+Add a resume, press Match, and press "View highlights" on a job. Your resume opens with the lines that answer each requirement marked in yellow, right on the PDF.
 
 ## How it works
 
