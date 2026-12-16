@@ -9,6 +9,10 @@
 //                                               jobs of each match a score and a one-sentence reason (--llm-top N)
 //   ./engine --serve --live                     keep the internship list loaded and fresh by itself (tools/fetch_jobs.py
 //                                               is started next to the server; --live-every 6h, --live-url URL)
+//   ./engine --serve --live --live-source lists  the helper reads the SimplifyJobs and vanshb03 lists itself
+//                                               (new roles only after the first run); the ready-made list is its backup
+//   ./engine --serve --state /data              keep everything that should survive a restart in one folder: the
+//                                               jobs, the embedding cache, bulk batches, the fetched descriptions
 //   ./engine --serve --public                   for a server on the internet: matching only, no adding or removing
 //                                               jobs, no bulk uploads, no GPT-2 (the --live helper still loads jobs)
 //   ./engine --serve --llm ... --llm-rag        the model reads only the resume lines the matcher retrieved for each
@@ -56,6 +60,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <cerrno>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 static double now() {
     using namespace std::chrono;
@@ -114,6 +121,32 @@ static bool file_exists(const char *path) {
     return f != nullptr;
 }
 
+// mkdir -p. True when the folder is there afterwards.
+static bool make_dirs(const std::string &path) {
+    for (size_t i = 1; i <= path.size(); i++) {
+        if (i == path.size() || path[i] == '/') {
+            std::string part = path.substr(0, i);
+            if (mkdir(part.c_str(), 0755) != 0 && errno != EEXIST) return false;
+        }
+    }
+    struct stat st;
+    return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+// Copies a file through a temporary name, so a half-written copy is never taken for the real one.
+static bool copy_file(const std::string &from, const std::string &to) {
+    std::ifstream in(from, std::ios::binary);
+    if (!in) return false;
+    std::string tmp = to + ".tmp";
+    {
+        std::ofstream out(tmp, std::ios::binary);
+        if (!out) return false;
+        out << in.rdbuf();
+        if (!out) { std::remove(tmp.c_str()); return false; }
+    }
+    return std::rename(tmp.c_str(), to.c_str()) == 0;
+}
+
 // Everything the resume matcher needs, loaded together.
 struct MatchStack {
     Encoder enc;
@@ -127,6 +160,7 @@ struct MatchStack {
     bool have_reranker = false;
     static bool use_rerank, no_scorer; // --reranker turns the second stage on; --no-scorer uses the hand-tuned formula
 
+    static std::string cache_path;     // embed_cache.bin, or inside --state
     static int fail_store;             // --fail-store N: the store refuses its next N writes (to test retries)
     static MatchOptions retrieval;     // --retrieve, --dense-weight, --keyword-weight
 
@@ -140,7 +174,7 @@ struct MatchStack {
             return false;
 #endif
         }
-        cache.open("embed_cache.bin", enc.cfg.hidden);
+        cache.open(cache_path.c_str(), enc.cfg.hidden);
         if (!qdrant_url.empty()) {
             std::string err;
             store = make_qdrant_store(qdrant_url, collection, enc.cfg.hidden, err);
@@ -172,6 +206,7 @@ struct MatchStack {
 
 bool MatchStack::use_rerank = false, MatchStack::no_scorer = false;
 int MatchStack::fail_store = 0;
+std::string MatchStack::cache_path = "embed_cache.bin";
 MatchOptions MatchStack::retrieval;
 
 static int match_cli(MatchStack &ms, const char *resume_path, int top_k) {
@@ -271,7 +306,8 @@ int main(int argc, char **argv) {
     int gen_ids = 0;
     bool do_bench = false, use_gpu = false, have_prompt = false, do_serve = false;
     ServerOptions so;
-    std::string qdrant_url, collection = "job_requirements", jobs_file = "jobs.json";
+    std::string qdrant_url, collection = "job_requirements", jobs_file = "jobs.json", state_dir;
+    bool jobs_given = false, bulk_given = false;
     const char *match_path = nullptr, *lm_score_path = nullptr;
     std::string rr_query, rr_passage;
     bool have_rr = false;
@@ -296,7 +332,7 @@ int main(int argc, char **argv) {
         else if (a == "--host") so.host = next();
         else if (a == "--qdrant") qdrant_url = next();
         else if (a == "--collection") collection = next();
-        else if (a == "--jobs") jobs_file = next();
+        else if (a == "--jobs") { jobs_file = next(); jobs_given = true; }
         else if (a == "--llm") so.llm_url = next();
         else if (a == "--llm-model") so.llm_model = next();
         else if (a == "--llm-top") so.llm_top = atoi(next());
@@ -306,7 +342,9 @@ int main(int argc, char **argv) {
         else if (a == "--public") so.public_mode = true;
         else if (a == "--live-every") so.live_every = next();
         else if (a == "--live-url") so.live_url = next();
-        else if (a == "--bulk-dir") so.bulk_dir = next();
+        else if (a == "--bulk-dir") { so.bulk_dir = next(); bulk_given = true; }
+        else if (a == "--state") state_dir = next();
+        else if (a == "--live-source") so.live_source = next();
         else if (a == "--bulk-tries") so.bulk_tries = atoi(next());
         else if (a == "--bulk-backoff-ms") so.bulk_backoff_ms = atol(next());
         else if (a == "--fail-store") MatchStack::fail_store = atoi(next());
@@ -335,6 +373,24 @@ int main(int argc, char **argv) {
         else if (a == "--bench-embed") do_bench_embed = true;
         else if (a[0] == '-' && a.size() > 1) { printf("unknown option %s\n", a.c_str()); return 1; }
         else { prompt_text = a; have_prompt = true; }
+    }
+
+    if (so.live_source != "ready" && so.live_source != "lists") {
+        printf("--live-source takes ready or lists\n");
+        return 1;
+    }
+    if (!state_dir.empty()) {              // --state DIR: one folder for everything a restart should find again
+        while (state_dir.size() > 1 && state_dir.back() == '/') state_dir.pop_back();
+        if (!make_dirs(state_dir)) { printf("--state: cannot make the folder %s\n", state_dir.c_str()); return 1; }
+        if (!jobs_given) jobs_file = state_dir + "/jobs.json";
+        if (!bulk_given) so.bulk_dir = state_dir + "/bulk";
+        MatchStack::cache_path = state_dir + "/embed_cache.bin";
+        // A fresh folder starts from the cache the image was built with (if there is one here), so the first
+        // start after a disk is added does not embed every job again.
+        if (!file_exists(MatchStack::cache_path.c_str()) && file_exists("embed_cache.bin")) {
+            if (copy_file("embed_cache.bin", MatchStack::cache_path)) printf("--state: started %s from ./embed_cache.bin\n", MatchStack::cache_path.c_str());
+        }
+        so.state_dir = state_dir;
     }
 
     if (have_wp) {                         // --wordpiece: MiniLM tokenizer only
