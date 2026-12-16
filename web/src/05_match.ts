@@ -20,6 +20,21 @@ function drawLive(list: JobList | undefined) {
   drawAppliedCount();
 }
 
+// A random id this browser keeps, sent with a match so the server can count how many browsers used the page.
+// It is made here, says nothing about the person, and the resume is never part of the count.
+function browserId(): string {
+  try {
+    let id = localStorage.getItem("browser-id") || "";
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+      const b = new Uint8Array(12);
+      crypto.getRandomValues(b);
+      id = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("browser-id", id);
+    }
+    return id;
+  } catch (e) { return ""; }                 // storage is off: the match still counts, the browser does not
+}
+
 // "Applied" marks live in this browser only (localStorage): no account, nothing sent to the server
 // except the ids to leave out when "hide roles I marked applied" is ticked.
 const APPLIED_KEY = "applied-jobs";
@@ -306,7 +321,7 @@ async function match() {
     // listed roles, so they are matched in a request of their own (no list filters apply to them) and shown first.
     const ownN = J.jobs ? J.jobs.length : 0, split = !$("live").hidden && ownN > 0;
     const r = await api<MatchResult>("/v1/match", "POST", Object.assign({ resume, threshold: MATCH_AT, top_k: $("live").hidden ? 25 : 50 }, filters,
-      split ? { jobs_from: "lists" } : {}));
+      split ? { jobs_from: "lists" } : {}, browserId() ? { browser: browserId() } : {}));
     const mine = split ? await api<MatchResult>("/v1/match", "POST", { resume, threshold: MATCH_AT, top_k: 50, jobs_from: "own" }) : null;
     if (split) { r.jobs_hidden = Math.max(0, r.jobs_hidden - ownN); r.listed_total = Math.max(0, r.jobs_total - ownN); }   // the own jobs are not "hidden by your filters"
     const cards = $("cards");
