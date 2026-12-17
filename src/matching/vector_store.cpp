@@ -50,8 +50,8 @@ class BruteStore : public VectorStore {
         n_search++;
         hits.clear();
         for (const StoredPoint &p : pts) {
-            if (p.vec.size() != query.size()) continue;
-            hits.push_back({p.id, p.job_id, dot(query.data(), p.vec.data(), (int)query.size())});
+            if (!p.vec || p.vec->size() != query.size()) continue;
+            hits.push_back({p.id, p.job_id, dot(query.data(), p.vec->data(), (int)query.size())});
         }
         size_t keep = std::min(hits.size(), (size_t)std::max(k, 0));
         std::partial_sort(hits.begin(), hits.begin() + keep, hits.end(),
@@ -115,7 +115,7 @@ class QdrantStore : public VectorStore {
         std::string body = "{\"points\":[";
         for (size_t i = 0; i < points.size(); i++) {
             if (i) body += ',';
-            body += "{\"id\":" + std::to_string(points[i].id) + ",\"vector\":" + json_floats(points[i].vec) +
+            body += "{\"id\":" + std::to_string(points[i].id) + ",\"vector\":" + json_floats(*points[i].vec) +
                     ",\"payload\":{\"job_id\":" + json_string(points[i].job_id) + "}}";
         }
         body += "]}";

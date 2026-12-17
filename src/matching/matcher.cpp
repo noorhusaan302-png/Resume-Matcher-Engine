@@ -1057,12 +1057,14 @@ std::vector<std::string> find_skills(const std::string &text_in) {
 
 // ---------------------------------------------------------------- embedding with the cache
 
-std::vector<std::vector<float>> Matcher::embed_all(const std::vector<std::string> &texts, size_t *hits, size_t *misses,
-                                                   long *tokens) {
-    std::vector<std::vector<float>> out(texts.size());
+std::vector<SharedVec> Matcher::embed_shared(const std::vector<std::string> &texts, size_t *hits, size_t *misses,
+                                             long *tokens) {
+    std::vector<SharedVec> out(texts.size());
     std::vector<size_t> todo;
-    for (size_t i = 0; i < texts.size(); i++)
-        if (!cache_.get(texts[i], out[i])) todo.push_back(i);
+    for (size_t i = 0; i < texts.size(); i++) {
+        out[i] = cache_.get(texts[i]);
+        if (!out[i]) todo.push_back(i);
+    }
     if (hits) *hits += texts.size() - todo.size();
     if (misses) *misses += todo.size();
 
@@ -1074,21 +1076,19 @@ std::vector<std::vector<float>> Matcher::embed_all(const std::vector<std::string
             n_tok += (long)ids.back().size();
         }
         std::vector<std::vector<float>> vecs = batch_->embed_batch(ids);
-        for (size_t k = 0; k < todo.size(); k++) {
-            out[todo[k]] = std::move(vecs[k]);
-            cache_.put(texts[todo[k]], out[todo[k]]);
-        }
+        for (size_t k = 0; k < todo.size(); k++) out[todo[k]] = cache_.put(texts[todo[k]], std::move(vecs[k]));
         if (tokens) *tokens += n_tok;
         return out;
     }
 
     // The encoder keeps no shared state, so several threads can run it at once.
+    std::vector<std::vector<float>> fresh(todo.size());
     std::atomic<size_t> next{0};
     std::atomic<long> tok{0};
     auto work = [&]() {
         for (size_t k = next++; k < todo.size(); k = next++) {
             int n = 0;
-            out[todo[k]] = enc_.embed(texts[todo[k]], &n);
+            fresh[k] = enc_.embed(texts[todo[k]], &n);
             tok += n;
         }
     };
@@ -1099,12 +1099,28 @@ std::vector<std::vector<float>> Matcher::embed_all(const std::vector<std::string
     if (!todo.empty()) work();
     for (std::thread &t : pool) t.join();
 
-    for (size_t i : todo) cache_.put(texts[i], out[i]);
+    for (size_t k = 0; k < todo.size(); k++) out[todo[k]] = cache_.put(texts[todo[k]], std::move(fresh[k]));
     if (tokens) *tokens += tok.load();
     return out;
 }
 
+std::vector<std::vector<float>> Matcher::embed_all(const std::vector<std::string> &texts, size_t *hits, size_t *misses,
+                                                   long *tokens) {
+    std::vector<SharedVec> shared = embed_shared(texts, hits, misses, tokens);
+    std::vector<std::vector<float>> out(shared.size());
+    for (size_t i = 0; i < shared.size(); i++) out[i] = *shared[i];
+    return out;
+}
+
 // ---------------------------------------------------------------- jobs
+
+// Everything a job list says about a post, apart from what the engine works out itself.
+static bool same_meta(const JobMeta &a, const JobMeta &b) {
+    return a.location == b.location && a.source == b.source && a.category == b.category && a.posted == b.posted &&
+           a.fetched == b.fetched && a.no_sponsorship == b.no_sponsorship && a.citizen_only == b.citizen_only &&
+           a.title_only == b.title_only && a.regions == b.regions && a.remote == b.remote && a.levels == b.levels &&
+           a.grad_from == b.grad_from && a.grad_to == b.grad_to && a.size == b.size && a.facts == b.facts;
+}
 
 bool Matcher::add_job(const std::string &title, const std::string &company, const std::string &url,
                       const std::string &text, Job &out, std::string &err, const JobMeta &meta) {
@@ -1134,9 +1150,30 @@ bool Matcher::add_job(const std::string &title, const std::string &company, cons
     job.meta.category = lower(trim(meta.category));
     job.id = job_id_for(job.title, job.company, text);
 
+    // The id is a hash of the title, company and text, so a job that is already here under this id reads
+    // the same and would embed the same. A list that is loaded again every few hours is mostly such jobs:
+    // doing them over would build a second copy of each before the first is let go.
+    {
+        std::lock_guard<std::mutex> g(mu_);
+        for (std::shared_ptr<const Job> &have : jobs_) {
+            if (have->id != job.id || have->title != job.title || have->company != job.company || have->text != job.text) continue;
+            if (have->url != job.url || !same_meta(have->meta, job.meta)) {      // only the facts around it changed
+                Job next = *have;                                                // lines and vectors are shared, not redone
+                next.url = job.url;
+                bool incomplete = next.meta.incomplete;                          // worked out from the text, which is the same
+                next.meta = job.meta;
+                next.meta.incomplete = incomplete;
+                have = std::make_shared<const Job>(std::move(next));
+                save_file();
+            }
+            out = *have;
+            return true;
+        }
+    }
+
     std::vector<std::string> texts;
     for (const TextChunk &c : chunks) texts.push_back(c.text);
-    std::vector<std::vector<float>> vecs = embed_all(texts);
+    std::vector<SharedVec> vecs = embed_shared(texts);       // shared with the cache: one copy in memory
 
     std::vector<StoredPoint> points;
     for (size_t i = 0; i < chunks.size(); i++) {
@@ -1152,7 +1189,7 @@ bool Matcher::add_job(const std::string &title, const std::string &company, cons
         jc.rules_only = chunks[i].rules_only;
         bool scored = labelled ? (jc.kind != Kind::Other && jc.kind != Kind::Boilerplate) : (jc.kind != Kind::Boilerplate);
         if (!scored && jc.kind == Kind::Other) jc.kind = Kind::Boilerplate;      // intro text outside the sections
-        if (scored && !jc.rules_only) { job.n_scored++; points.push_back({jc.id, job.id, jc.vec}); }
+        if (scored && !jc.rules_only) { job.n_scored++; points.emplace_back(jc.id, job.id, jc.vec); }
         job.chunks.push_back(std::move(jc));
     }
     if (job.n_scored == 0) { err = "the job text has no requirements to score (only boilerplate was found)"; return false; }
@@ -1474,7 +1511,7 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
             Top t;
             if (c.kind != Kind::Boilerplate) {
                 for (size_t i = 0; i < rvecs.size(); i++) {
-                    float sc = cosine(c.vec, rvecs[i]);
+                    float sc = cosine(*c.vec, rvecs[i]);
                     int at = t.n;
                     while (at > 0 && sc > t.cos[at - 1]) at--;            // keep the three best, in order
                     if (at >= 3) continue;

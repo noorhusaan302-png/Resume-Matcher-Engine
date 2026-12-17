@@ -15,7 +15,13 @@
 struct StoredPoint {
     uint64_t id;               // unique per chunk
     std::string job_id;        // which job the chunk belongs to
-    std::vector<float> vec;    // unit-length embedding
+    // Unit-length embedding. Shared, not copied: the job line and the embedding cache
+    // point at the same numbers, so a vector is in memory once.
+    std::shared_ptr<const std::vector<float>> vec;
+    StoredPoint(uint64_t i, std::string j, std::shared_ptr<const std::vector<float>> v)
+        : id(i), job_id(std::move(j)), vec(std::move(v)) {}
+    StoredPoint(uint64_t i, std::string j, std::vector<float> v)
+        : id(i), job_id(std::move(j)), vec(std::make_shared<const std::vector<float>>(std::move(v))) {}
 };
 
 struct SearchHit {

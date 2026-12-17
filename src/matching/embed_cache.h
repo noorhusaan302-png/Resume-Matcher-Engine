@@ -3,14 +3,21 @@
 // An LRU cache: a hash map for instant lookup plus a linked list ordered by
 // last use. When it is full, the least recently used entry is dropped.
 // Optionally saved to disk (append-only), so a restart starts warm.
+//
+// An embedding is held once and shared: the cache, the job line it belongs to and the
+// vector store all point at the same numbers. A line the cache drops stays alive for as
+// long as a job still uses it.
 #pragma once
 #include <cstdint>
 #include <cstdio>
 #include <list>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+typedef std::shared_ptr<const std::vector<float>> SharedVec;
 
 class EmbedCache {
   public:
@@ -31,7 +38,7 @@ class EmbedCache {
                 Key k;
                 std::vector<float> v(dim);
                 while (fread(&k, sizeof(k), 1, f) == 1 && fread(v.data(), sizeof(float), dim, f) == (size_t)dim)
-                    insert(k, v);
+                    insert(k, std::make_shared<const std::vector<float>>(v));
                 loaded_ = map_.size();
                 fclose(f);
                 file_ = fopen(path.c_str(), "ab");
@@ -50,26 +57,31 @@ class EmbedCache {
         }
     }
 
-    bool get(const std::string &text, std::vector<float> &out) {
+    // The remembered embedding of this text, or nullptr. Nothing is copied.
+    SharedVec get(const std::string &text) {
         std::lock_guard<std::mutex> g(mu_);
         auto it = map_.find(key_of(text));
-        if (it == map_.end()) { misses_++; return false; }
+        if (it == map_.end()) { misses_++; return nullptr; }
         order_.splice(order_.begin(), order_, it->second);    // mark as just used
-        out = it->second->second;
         hits_++;
-        return true;
+        return it->second->second;
     }
 
-    void put(const std::string &text, const std::vector<float> &v) {
+    // Remembers v and returns the copy every holder should share. If the text is already
+    // known, the one that is kept is returned and v is dropped.
+    SharedVec put(const std::string &text, std::vector<float> v) {
         std::lock_guard<std::mutex> g(mu_);
         Key k = key_of(text);
-        if (map_.count(k)) return;
-        insert(k, v);
-        if (file_ && (int)v.size() == dim_) {
+        auto it = map_.find(k);
+        if (it != map_.end()) return it->second->second;
+        SharedVec sv = std::make_shared<const std::vector<float>>(std::move(v));
+        insert(k, sv);
+        if (file_ && (int)sv->size() == dim_) {
             fwrite(&k, sizeof(k), 1, file_);
-            fwrite(v.data(), sizeof(float), v.size(), file_);
+            fwrite(sv->data(), sizeof(float), sv->size(), file_);
             fflush(file_);
         }
+        return sv;
     }
 
     struct Stats { size_t entries, capacity, hits, misses, loaded_from_disk; };
@@ -87,7 +99,7 @@ class EmbedCache {
         bool operator==(const Key &o) const { return a == o.a && b == o.b && len == o.len; }
     };
     struct KeyHash { size_t operator()(const Key &k) const { return (size_t)(k.a ^ (k.b * 0x9E3779B97F4A7C15ull)); } };
-    typedef std::pair<Key, std::vector<float>> Entry;
+    typedef std::pair<Key, SharedVec> Entry;
 
     static Key key_of(const std::string &s) {
         uint64_t a = 1469598103934665603ull;           // FNV-1a
@@ -99,7 +111,7 @@ class EmbedCache {
         return {a, b, (uint64_t)s.size()};
     }
 
-    void insert(const Key &k, const std::vector<float> &v) {    // caller holds the lock
+    void insert(const Key &k, const SharedVec &v) {             // caller holds the lock
         auto it = map_.find(k);
         if (it != map_.end()) { it->second->second = v; return; }
         order_.emplace_front(k, v);
