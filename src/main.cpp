@@ -43,6 +43,7 @@
 #include "encoder.h"
 #include "generate.h"
 #include "matcher.h"
+#include "mem.h"
 #include "scorer.h"
 #include "model.h"
 #include "server.h"
@@ -199,6 +200,7 @@ struct MatchStack {
         std::string err;
         matcher->load_file(err);
         if (!err.empty()) printf("warning: %s\n", err.c_str());
+        give_back_memory();                // reading the saved file built a copy of it that is gone now
         *refuse = fail_store;              // only now: loading the saved jobs above must not use up the refusals
         return true;
     }
