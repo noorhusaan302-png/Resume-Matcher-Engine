@@ -1,6 +1,7 @@
 // bulk.cpp - batches of work that survive failures and restarts. See bulk.h.
 #include "bulk.h"
 #include "json.h"
+#include "mem.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -318,7 +319,10 @@ void BulkManager::run_item(const std::shared_ptr<Batch> &b, size_t index) {
         b->retries++;
         enqueue(b, index, wait);                                   // not written down: a restart retries it anyway
     }
-    if (is_finished(*b) && b->finished == 0) b->finished = wall_s();
+    if (is_finished(*b) && b->finished == 0) {
+        b->finished = wall_s();
+        give_back_memory();                                        // a whole batch was just let go of
+    }
     changed_.notify_all();
 }
 
