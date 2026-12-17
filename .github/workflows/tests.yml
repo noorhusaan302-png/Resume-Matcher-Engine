@@ -87,5 +87,7 @@ jobs:
         run: python tests/test_public_server.py
       - name: Usage count (matches and browsers, kept across a restart)
         run: python tests/test_usage.py
+      - name: Memory (a loaded job is not built twice, the same list again costs nothing)
+        run: python tests/test_memory.py
       - name: Recall bench (prints the table)
         run: python bench/bench_recall.py
