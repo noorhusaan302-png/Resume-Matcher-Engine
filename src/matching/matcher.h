@@ -61,7 +61,7 @@ struct JobChunk {
     uint64_t id = 0;
     std::string text;
     Kind kind = Kind::Other;
-    std::vector<float> vec;
+    SharedVec vec;                         // the line's embedding: the one copy the cache and the vector store also hold
     std::vector<std::string> skills;
     // What fit_rules.h reads from the line, once, when the job is added.
     MustHave must;                         // a licence, certification, degree or initials the line insists on
@@ -218,6 +218,9 @@ class Matcher {
     const MatchOptions &match_defaults() const { return defaults_; }
 
     // Embed texts, using the cache and several threads. Counts what the cache did.
+    // embed_shared hands back the cache's own copies (nothing is duplicated); embed_all copies them out.
+    std::vector<SharedVec> embed_shared(const std::vector<std::string> &texts, size_t *hits = nullptr,
+                                        size_t *misses = nullptr, long *tokens = nullptr);
     std::vector<std::vector<float>> embed_all(const std::vector<std::string> &texts, size_t *hits = nullptr,
                                               size_t *misses = nullptr, long *tokens = nullptr);
 
