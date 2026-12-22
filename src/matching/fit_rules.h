@@ -40,7 +40,7 @@ const float LISTED_SKILL_CREDIT = 1.0f;
 
 // "5+ years of Java", "three to five years", "at least 2 years", "18 months of ..." -> the years a line asks
 // for or states (the lower end of a range). 0 = none. Ages ("21 years old") and time windows ("in the last
-// three years") are not years of experience.
+// three years") are not years of experience, and neither are years at school ("one year of education").
 double years_in(const std::string &line);
 
 // What a job line insists on.

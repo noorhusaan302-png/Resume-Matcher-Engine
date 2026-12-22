@@ -399,6 +399,35 @@ void date_ranges(const std::string &line, double today, std::vector<std::pair<do
 
 }  // namespace
 
+// Years at school, not at work: "one year of education", "2 years of undergraduate study", "a four year degree",
+// "1+ years of academic experience". `at` is the word "year(s)". Read as work, a post that asked students for one
+// finished year of college cut every student's fit by up to 40%. "Two years of university teaching experience" is work.
+static bool school_years(const std::vector<Word> &w, size_t at, const std::string &line) {
+    auto study = [](const std::string &l) {
+        return is_one_of(l, {"education", "study", "studies", "studying", "college", "university", "undergraduate", "undergrad", "school",
+                             "schooling", "coursework", "curriculum", "degree", "bachelor", "bachelor's", "bachelors", "master's", "masters",
+                             "postsecondary", "secondary", "academic"});
+    };
+    for (size_t i = at + 1; i < w.size() && i <= at + 7; i++) {
+        for (size_t c = w[i - 1].at + w[i - 1].raw.size(); c < w[i].at; c++)       // another clause: about something else
+            if (strchr(".,;:(", line[c])) return false;
+        const std::string &l = w[i].low;
+        if (is_one_of(l, {"experience", "work", "working", "professional", "industry", "employment", "and", "with", "as", "in"})) return false;
+        if (l == "or" && i != at + 1) return false;                             // "a four year or advanced degree" is read on
+        if (!study(l)) continue;
+        // What follows says whether the school word is the thing itself ("of college", "of study in ...") or only
+        // describes a job ("of school nursing", "of university teaching experience").
+        if (i + 1 >= w.size()) return true;
+        for (size_t c = w[i].at + w[i].raw.size(); c < w[i + 1].at; c++)
+            if (strchr(".,;:()", line[c])) return true;
+        const std::string &next = w[i + 1].low;
+        if (next == "experience") return is_one_of(l, {"academic", "college", "undergraduate"});
+        return study(next) || is_one_of(next, {"in", "of", "at", "for", "to", "by", "before", "from", "and", "or", "with", "prior", "toward",
+                                               "towards", "completed", "level", "program", "programs", "credit", "credits", "institution", "is", "required"});
+    }
+    return false;
+}
+
 double years_in(const std::string &line) {
     // "3-5 years": the dash is a "to"
     std::string s = line;
@@ -435,7 +464,7 @@ double years_in(const std::string &line) {
         if (k > 0 && is_one_of(w[k - 1].low, {"in", "last", "past", "within", "every", "previous", "next"})) continue;
         if (months) { if (v < 6) continue; v /= 12; }
         else if (i + 3 < w.size() && w[i + 1].low == "and" && w[i + 2].low == "a" && w[i + 3].low == "half") v += 0.5;
-        if (v > 40) continue;
+        if (v > 40 || school_years(w, i, s)) continue;
         best = std::max(best, v);
     }
     return best;
