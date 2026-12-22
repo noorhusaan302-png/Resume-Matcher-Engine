@@ -222,19 +222,21 @@ Kind heading_kind(const std::string &line, bool &is_heading) {
           "company overview", "how to apply", "application process", "interview process", "hiring process",
           "diversity", "disclaimer", "work authorization", "sponsorship", "life at ", "a day in the life",
           "what you'll gain", "what you will gain", "what you'll get", "what's in it for you", "timeline", "rewards",
-          "eeo statement", "our commitment", "how we work", "our culture", "next steps"},
+          "eeo statement", "our commitment", "how we work", "our culture", "next steps", "pay transparency", "pay information",
+          "our core values", "get to know us", "how we support"},
          {"location", "locations", "eeo", "the team", "team", "about", "company", "culture"}},
         {Kind::Preferred,
          {"preferred", "nice to have", "nice-to-have", "bonus points", "a plus", "desired", "extra credit",
           "it would be great", "even better", "stand out", "good to have", "may work on", "example projects", "sample projects",
-          "what will impress", "extra points"},
+          "what will impress", "extra points", "strong plus"},
          {"plus", "pluses", "ideally"}},
         {Kind::Required,
          {"requirement", "required", "qualification", "what you bring", "what you'll bring", "what you will bring",
           "what we're looking for", "what we are looking for", "who you are", "must have", "must-have", "about you",
           "what you need", "what you'll need", "you should have", "your background", "your profile",
           "we're looking for", "skills and experience", "skills & experience", "experience and skills",
-          "you might be a fit", "you may be a fit", "you'd be a great fit", "excited to meet", "students who",
+          "you might be a fit", "you may be a fit", "you'd be a great fit", "a good fit if", "a great fit if", "a strong fit if",
+          "what sets you apart", "the ideal candidate", "what it takes", "excited to meet", "students who",
           "candidates who", "you'll need", "what we look for", "what we're seeking", "what we need to see",
           "what you need to succeed", "what we expect", "we'd love to see", "you will need"},
          {"skills", "technical skills", "experience", "education", "minimum", "basic", "you have", "you are",
@@ -257,6 +259,8 @@ Kind heading_kind(const std::string &line, bool &is_heading) {
         for (const char *k : r.strong)
             if (l.find(k) != std::string::npos) { is_heading = true; return r.kind; }
     }
+    // "Why Goaly", "Why this role?": the company's pitch. Read last, so "Why you might stand out" stays what it is.
+    if (l.compare(0, 4, "why ") == 0) { is_heading = true; return Kind::Boilerplate; }
     return Kind::Other;
 }
 
@@ -353,6 +357,13 @@ bool is_filler(const std::string &line) {
             "wins deserve", "for the full internship", "entire program duration", "valued, respected",
             "customers count on us", "largest bank", "everywhere we do business", "reach new milestones",
             "broaden your skillset", "each other's differences", "boldly grow",
+            // perks and offers under a heading no rule knows, read off the same posts on 22 December 2026
+            "stipend", "discount program", "employee discount", "assistance program", "death benefits", "free parking",
+            "competitive pay", "competitive salary", "competitive compensation", "lunch and learn", "lunch-and-learn",
+            "team outings", "group lunches", "catered", "subsidized housing", "full-time offer", "return offer", "fitness center",
+            "sick leave", "one-on-one mentorship", "one on one mentorship", "mentorship and support:", "mentorship will be provided", "mentorship provided for",
+            "h-1b", "opt/cpt", "cpt/opt", "sponsor visas", "employment visa", "immigration visas", "of cookies", "accept cookies",
+            "geographic differentials", "commutable distance", "exhaustive list", "accessible workplace",
             // catch-alls that are no requirement
             "other duties as assigned", "duties as assigned", "projects as needed", "as requested by", "as needed by",
             "day-to-day functions within the department", "specific project needs"}))
@@ -419,6 +430,11 @@ std::vector<TextChunk> split_text(const std::string &text, bool job) {
     std::vector<RawChunk> raw;
     Kind kind = Kind::Other;
     bool open = false;          // can the last chunk still take a wrapped continuation line?
+    // Under a "Why <company>" heading. No list of headings knows them all, so the next one that is not known ends
+    // the pitch: without this, everything after it would be dropped as pitch too.
+    bool pitch = false;
+    auto unknown_heading = [&]() { if (pitch) { kind = Kind::Other; pitch = false; } open = false; };
+    auto is_pitch = [](const std::string &h) { return lower(h).find("why ") < 3; };
 
     for (std::string line : split_lines(text)) {
         if (line.empty()) { open = false; continue; }
@@ -432,16 +448,16 @@ std::vector<TextChunk> split_text(const std::string &text, bool job) {
                 size_t colon = line.find(':');
                 if (colon != std::string::npos && colon < 50 && colon + 1 < line.size()) {
                     Kind k = heading_kind(line.substr(0, colon), is_h);
-                    if (is_h) { kind = k; line = trim(line.substr(colon + 1)); open = false; }
+                    if (is_h) { kind = k; pitch = is_pitch(line); line = trim(line.substr(colon + 1)); open = false; }
                 }
                 // "Requirements" or "What you'll do:" on a line of its own
                 bool sentence = line.back() == '.' || line.back() == '!' || line.back() == '?';
                 if (!is_h && !sentence) {
                     Kind k = heading_kind(line, is_h);
-                    if (is_h) { kind = k; open = false; continue; }
-                    if (looks_like_title(line) && find_skills(line).empty()) { open = false; continue; }
+                    if (is_h) { kind = k; pitch = is_pitch(line); open = false; continue; }
+                    if (looks_like_title(line) && find_skills(line).empty()) { unknown_heading(); continue; }
                     // "What we need to see:" in words no rule knows: still a heading, not a requirement.
-                    if (line.back() == ':' && content_words(line) <= 9 && line.size() <= 80) { open = false; continue; }
+                    if (line.back() == ':' && content_words(line) <= 9 && line.size() <= 80) { unknown_heading(); continue; }
                 }
             } else if (all_caps(line) && content_words(line) <= 6) {
                 open = false;                                           // EDUCATION, SKILLS, the name line
@@ -485,7 +501,11 @@ std::vector<TextChunk> split_text(const std::string &text, bool job) {
             if (tiny && !(job && p.size() >= 4 && (r.kind == Kind::Required || r.kind == Kind::Preferred || says_required(p)) &&
                           must_have_of(p, !find_skills(p).empty()).any()))
                 continue;
-            if (p.size() > 1000) p.resize(1000);
+            if (p.size() > 1000) {
+                size_t cut = 1000;                             // not in the middle of a character: half a dash is not valid UTF-8
+                while (cut > 0 && ((unsigned char)p[cut] & 0xC0) == 0x80) cut--;
+                p.resize(cut);
+            }
             Kind k = r.kind;
             if (job && (looks_boilerplate(p) || is_logistics(p) || is_filler(p))) k = Kind::Boilerplate;
             if (job && p.back() == ':' && content_words(p) <= 9) k = Kind::Boilerplate;      // a heading written as a bullet
@@ -631,6 +651,14 @@ bool is_any_of(const std::string &line) {
 
 bool is_soft(const std::string &line) {
     std::string l = lower(line);
+    // A short line about how somebody works. In a long line these words sit next to what is really asked for.
+    if (content_words(line) <= 20 &&
+        has_any(l, {"curiosity", "curious", "humility", "grit,", "grit and", "initiative", "work ethic", "motivated", "enthusias", "positive attitude",
+                    "willingness", "eager", "adaptab", "adapt quickly", "time management", "organizational skills", "problem-solving",
+                    "problem solving", "problem solver", "ownership", "proactive", "detail-oriented", "detail oriented", "learn quickly",
+                    "learning quickly", "fast learner", "quick learner", "multitask", "multi-task", "thrive", "collaborative",
+                    "team environment", "team setting", "team-oriented", "work in teams", "critical thinking", "critical-thinking"}))
+        return true;
     return has_any(l, {"returning to school", "return to school", "communicat", "interpersonal", "team player",
                        "self-starter", "self starter", "passion", "eager to learn", "willing to", "attention to detail",
                        "work independently", "fast-paced", "fast paced", "authorized to work", "available to work",
@@ -754,6 +782,9 @@ const std::set<std::string> &job_speak() {
         "arizona", "georgia", "ohio", "michigan", "illinois", "massachusetts", "pennsylvania", "carolina", "minnesota",
         "utah", "maryland", "indiana", "tennessee", "missouri", "jersey", "ontario", "quebec", "vancouver", "montreal",
         "insatiable", "impulse", "transformative", "potential", "era", "behind", "readiness",
+        // sizes and rankings: "broader AI community" showed up as the keyword "broader ai"
+        "broader", "broad", "bigger", "deeper", "larger", "better", "greater", "greatest", "superior", "important",
+        "particular", "above", "listed", "workplace", "tuesday", "monday", "wednesday", "thursday", "friday",
     };
     return w;
 }

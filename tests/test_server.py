@@ -271,6 +271,41 @@ ok = code == 200 and p["name"] == "Jane Q. Doe" and p["email"] == "jane.doe@exam
      and p["experience"][0]["org"] == "Acme Corp" and p["experience"][0]["dates"] == "Jun 2025 - Aug 2025" \
      and "Docker" in p["recognised_skills"]
 check("POST /v1/parse reads name, contact, education, skills, projects and jobs", ok, (code, text[:500]))
+# A company's pitch is not a list of requirements, and a year of college is not a year of work.
+PITCH = """What you'll do
+Build REST services in Python for the billing team.
+Why Acme
+Publish work used by the broader AI community.
+Own meaningful problems from day one with a small group of founders.
+You may be a good fit if you have
+Must have completed at least one year of education.
+Experience with Python and SQL.
+Genuine curiosity and a willingness to work hard.
+Perks
+A monthly stipend and catered lunch every day.
+"""
+code, text = call("/v1/jobs", {"title": "Pitch Test Intern", "company": "Acme", "text": PITCH})
+pitch_id = json.loads(text).get("id") if code in (200, 201) else None
+code, text = call("/v1/match", {"resume": "SKILLS\nPython, SQL\nPROJECTS\n- Built a REST API in Python with a SQL database.\n", "top_k": 50, "llm": False})
+got = next((j for j in json.loads(text)["jobs"] if j["id"] == pitch_id), None) if code == 200 else None
+lines = [r["text"] for r in got["requirements"]] if got else []
+check("a \"Why <company>\" section and perks are not scored", got is not None and len(lines) == 4
+      and not any("broader" in l or "founders" in l or "stipend" in l for l in lines), lines)
+check("what comes after the pitch is read as required",
+      got is not None and all(r["kind"] == "required" for r in got["requirements"] if "SQL" in r["text"] or "education" in r["text"]), got)
+check("a year of education is not a year of work", got is not None and got["years_asked"] == 0, got and got["years_asked"])
+check("no keyword from the pitch", got is not None and not any("broader" in k for k in got["keywords_missing"] + got["keywords_weak"]), got)
+long_line = "Experience with Python " + "x" * 976 + "\u2014" * 20      # a dash sits on the 1,000th byte
+code, text = call("/v1/jobs", {"title": "Long Line Intern", "company": "Acme", "text": "Requirements\n" + long_line})
+long_id = json.loads(text).get("id") if code in (200, 201) else None
+raw = urllib.request.urlopen(urllib.request.Request(BASE + "/v1/match", data=json.dumps({"resume": "Python", "top_k": 50, "llm": False}).encode(),
+                                                    headers={"Content-Type": "application/json"})).read()
+try: raw.decode("utf-8"); whole = True
+except UnicodeDecodeError: whole = False
+check("a long line is not cut in the middle of a character", whole)
+for i in (pitch_id, long_id):
+    if i: call("/v1/jobs/%s" % i, method="DELETE")
+
 code, text = call("/v1/parse", {"resume": 7})
 check("400 when a resume to parse is not a string", code == 400, code)
 
