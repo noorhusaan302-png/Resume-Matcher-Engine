@@ -38,6 +38,19 @@ static void test_years() {
     printf("years a line asks for\n");
     years("5+ years of professional Java development", 5);
     years("Five years of welding, at least one as a lead", 5);
+    // years at school are not years of work
+    years("Must have completed at least one year of education", 0);
+    years("Completed at least one year of college-level coursework in programming", 0);
+    years("Two years of undergraduate study by the start of the program", 0);
+    years("One year of law school before the internship starts", 0);
+    years("Working toward a four year degree in biology", 0);
+    years("1+ years of academic experience with Verilog", 0);
+    years("High school diploma and two years of office experience", 2);
+    years("Two years of university teaching experience", 2);
+    years("Three years as a school nurse", 3);
+    years("Four years of school nursing", 4);
+    years("Three years in higher education", 3);
+    years("One year of college, and 2 years of retail experience", 2);
     years("3-5 years of experience with payroll", 3);
     years("Three to five years in retail management", 3);
     years("3\xE2\x80\x93" "5 years in a call centre", 3);
