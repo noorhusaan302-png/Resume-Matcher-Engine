@@ -355,6 +355,29 @@ try:
         assert code == 200 and len(m["jobs"]) == 1, m
         return m["jobs"][0]
 
+    mixed = add("Cloud Alternatives", "Requirements\n- Experience with Python and AWS or Azure\n")
+    python_only = "Jane Example\nSkills: Python\nExperience\n- Built production applications in Python."
+    cloud_only = "Jane Example\nSkills: AWS\nExperience\n- Built production applications using AWS."
+    python_cloud = "Jane Example\nSkills: Python, AWS\nExperience\n- Built production applications in Python and AWS."
+    j = only(mixed, resume=python_only)
+    check("mixed and/or: Python alone still lacks the AWS or Azure requirement",
+          {"AWS", "Azure"} <= set(j["skills_missing"]), j["skills_missing"])
+    check("mixed and/or: missing a required clause cannot appear met or receive a strong fit",
+          not j["requirements"][0]["matched"] and j["fit"] < 0.5, j["requirements"])
+    j = only(mixed, resume=cloud_only)
+    check("mixed and/or: AWS alone still lacks Python, and Azure is an alternative",
+          "Python" in j["skills_missing"] and "Azure" not in j["skills_missing"], j["skills_missing"])
+    j = only(mixed, resume=python_cloud)
+    check("mixed and/or: Python and AWS meet the requirement without listing Azure as missing",
+          not ({"Python", "AWS", "Azure"} & set(j["skills_missing"])), j["skills_missing"])
+    j = only(mixed, resume=python_only, threshold=0.1)
+    check("mixed and/or: lowering the score threshold does not mark a missing clause met",
+          not j["requirements"][0]["matched"], j["requirements"])
+    listed = add("Cloud List", "Requirements\n- Experience with Python and at least one of AWS, Azure and GCP\n")
+    j = only(listed, resume=python_cloud)
+    check("mixed and/or: an explicit list joined by 'and' still accepts one cloud platform",
+          not ({"Python", "AWS", "Azure", "GCP"} & set(j["skills_missing"])), j["skills_missing"])
+
     # Lines every posting of a company carries are not requirements.
     filler = [
         "This posting is for an existing vacancy.",

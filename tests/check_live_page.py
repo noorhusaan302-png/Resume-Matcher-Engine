@@ -352,6 +352,25 @@ def main():
         page.keyboard.press("Escape")
         check("Esc closes the highlighted resume even when the focus is on nothing inside it", page.locator(".viewer.on").count() == 0)
 
+        pdf_columns = page.evaluate("""async () => {
+          const previous = pdfjsReady;
+          const item = (str, x, width) => ({ str, transform: [1, 0, 0, 1, x, 700], width, height: 10 });
+          const fakePage = {
+            getViewport: () => ({ width: 600, height: 800, convertToViewportPoint: (x, y) => [x, 800 - y] }),
+            getTextContent: async () => ({ items: [item("Skills:", 40, 30), item("Python", 74, 30),
+                                                    item("Education: Biology", 340, 90)] }),
+          };
+          pdfjsReady = Promise.resolve({ getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => fakePage }) }) });
+          try {
+            const info = {}, text = await pdfText(new ArrayBuffer(1), info);
+            return { text, rows: info.pdf.rows };
+          } finally { pdfjsReady = previous; }
+        }""")
+        check("PDF columns: separate text at the same height while keeping words together",
+              pdf_columns["text"] == "Skills: Python\nEducation: Biology", pdf_columns["text"])
+        check("PDF columns: highlight boxes cover each column separately",
+              len(pdf_columns["rows"]) == 2 and pdf_columns["rows"][0]["l"] + pdf_columns["rows"][0]["w"] < pdf_columns["rows"][1]["l"], pdf_columns["rows"])
+
         check("the page threw no script errors", errors == [], errors[:2])
         browser.close()
 

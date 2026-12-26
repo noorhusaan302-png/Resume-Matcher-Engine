@@ -843,21 +843,33 @@ async function pdfText(buf, info) {
         rows.sort((a, b) => b.y - a.y);
         for (const r of rows) {
             r.parts.sort((a, b) => a.x - b.x);
-            let line = "";
-            let last = null;
-            for (const p of r.parts) {
-                if (last && p.x - last.end > p.h * 0.18 && !line.endsWith(" ") && !p.str.startsWith(" "))
-                    line += " ";
-                line += p.str;
-                last = p;
+            const groups = [];
+            for (const part of r.parts) {
+                let group = groups[groups.length - 1];
+                const last = group && group[group.length - 1];
+                // Separate columns sharing a baseline, keeping their highlight boxes apart.
+                if (!last || part.x - last.end > Math.max(30, Math.max(part.h, last.h) * 3)) {
+                    group = [];
+                    groups.push(group);
+                }
+                group.push(part);
             }
-            line = line.replace(/\s+/g, " ").trim();
-            out.push(line);
-            // The box as fractions of the page, so it still fits when the page is drawn at any size.
-            const x0 = r.parts[0].x, x1 = Math.max(...r.parts.map(p => p.end)), h = Math.max(...r.parts.map(p => p.h));
-            const a = vp.convertToViewportPoint(x0, r.y + h * 0.86), b = vp.convertToViewportPoint(x1, r.y - h * 0.26);
-            where.push({ page: n, text: line, l: Math.min(a[0], b[0]) / vp.width, t: Math.min(a[1], b[1]) / vp.height,
-                w: Math.abs(b[0] - a[0]) / vp.width, h: Math.abs(b[1] - a[1]) / vp.height });
+            for (const parts of groups) {
+                let line = "";
+                let last = null;
+                for (const p of parts) {
+                    if (last && p.x - last.end > p.h * 0.18 && !line.endsWith(" ") && !p.str.startsWith(" "))
+                        line += " ";
+                    line += p.str;
+                    last = p;
+                }
+                line = line.replace(/\s+/g, " ").trim();
+                out.push(line);
+                const x0 = parts[0].x, x1 = Math.max(...parts.map(p => p.end)), h = Math.max(...parts.map(p => p.h));
+                const a = vp.convertToViewportPoint(x0, r.y + h * 0.86), b = vp.convertToViewportPoint(x1, r.y - h * 0.26);
+                where.push({ page: n, text: line, l: Math.min(a[0], b[0]) / vp.width, t: Math.min(a[1], b[1]) / vp.height,
+                    w: Math.abs(b[0] - a[0]) / vp.width, h: Math.abs(b[1] - a[1]) / vp.height });
+            }
         }
         out.push("");
     }

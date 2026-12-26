@@ -1627,13 +1627,48 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
             rm.semantic = stretch(best_s);
             if (best >= 0) { rm.resume_line = texts[best]; rm.resume_line_index = best; }
             bool use_skills = !c.skills.empty() && !is_degree_line(c.text);
+            std::map<std::string, float> alternatives_met;
+            std::set<std::string> required_missing;
+            bool mixed_skill_clauses = false;
+            if (use_skills && is_any_of(c.text)) {
+                // An "or" applies within its own clause. In "Python and AWS or Azure",
+                // Python alone must not erase the missing cloud requirement.
+                const std::string lowered = lower(c.text);
+                size_t start = 0;
+                while (start < c.text.size()) {
+                    size_t end = lowered.find(" and ", start);
+                    // In "at least one of AWS, Azure and GCP", the final "and"
+                    // belongs to the alternatives rather than a new requirement.
+                    for (const char *marker : {"at least one", "any of", "one or more"}) {
+                        size_t at = lowered.find(marker, start);
+                        if (at != std::string::npos && (end == std::string::npos || at < end)) {
+                            end = std::string::npos;
+                            break;
+                        }
+                    }
+                    const std::string clause = c.text.substr(start, end == std::string::npos ? end : end - start);
+                    const std::vector<std::string> skills = find_skills(clause);
+                    bool satisfied = is_any_of(clause) && std::any_of(skills.begin(), skills.end(),
+                        [&](const std::string &skill) { return have.count(skill) > 0; });
+                    float alternative_credit = LISTED_SKILL_CREDIT;
+                    for (const std::string &skill : skills)
+                        if (have.count(skill) && used.count(skill)) alternative_credit = 1;
+                    for (const std::string &skill : skills) {
+                        if (have.count(skill)) continue;
+                        if (satisfied) alternatives_met[skill] = std::max(alternatives_met[skill], alternative_credit);
+                        else required_missing.insert(skill);
+                    }
+                    if (end == std::string::npos) break;
+                    mixed_skill_clauses = true;
+                    start = end + 5;
+                }
+            }
             if (use_skills)
                 for (const std::string &s : c.skills) {
                     if (have.count(s)) rm.skills_have.push_back(s);
-                    else rm.skills_missing.push_back(s);
+                    else if (required_missing.count(s) || !alternatives_met.count(s)) rm.skills_missing.push_back(s);
                 }
-            // "X, Y or Z" is met by any one of them, so the others are not gaps.
-            // A skill that is only in the skills list counts LISTED_SKILL_CREDIT of one shown in a line of work.
+            // Preserve the distinction between a listed skill and evidence of using it.
             float n_have = 0;
             bool any_used = false;
             for (const std::string &sk : rm.skills_have) {
@@ -1641,7 +1676,18 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
                 else { n_have += LISTED_SKILL_CREDIT; rm.skills_listed.push_back(sk); job_listed.insert(sk); }
             }
             float skill_part = use_skills ? n_have / c.skills.size() : 0;
-            if (!rm.skills_have.empty() && is_any_of(c.text)) { skill_part = any_used ? 1 : LISTED_SKILL_CREDIT; rm.skills_missing.clear(); }
+            if (use_skills && is_any_of(c.text)) {
+                if (!mixed_skill_clauses && !rm.skills_have.empty()) {
+                    skill_part = any_used ? 1 : LISTED_SKILL_CREDIT;
+                } else {
+                    for (const std::string &sk : c.skills) {
+                        auto covered = alternatives_met.find(sk);
+                        if (covered != alternatives_met.end() && !required_missing.count(sk)) n_have += covered->second;
+                    }
+                    skill_part = n_have / c.skills.size();
+                }
+            }
+
             rm.feat.skill = skill_part;
             rm.feat.has_skills = use_skills ? 1.0f : 0.0f;
             for (const std::string &s : rm.skills_have) job_have.insert(s);
@@ -1672,7 +1718,10 @@ MatchResult Matcher::match(const std::string &resume, int top_k, float threshold
                 }
                 if (c.demanded && c.kind != Kind::Preferred) jm.years_asked = std::max(jm.years_asked, c.years);
             }
-            rm.matched = rm.score >= threshold;
+            const bool missing_clause = mixed_skill_clauses && !rm.skills_missing.empty();
+            if (missing_clause) rm.score = std::min(rm.score, 0.49f);
+            rm.matched = !missing_clause && rm.score >= threshold;
+
             float w = kind_weight(c.kind);
             if (!use_skills && is_soft(c.text)) w *= SOFT_WEIGHT;
             sum += w * rm.score;
